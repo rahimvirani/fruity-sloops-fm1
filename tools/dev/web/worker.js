@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Fruity Sloops (2026-12-29): the emulated FM-1 (fm1-emu's WebAssembly), run at real time: the sound's clock paces it.
-import { jitImports } from "/jit.js";
+import { jitImports } from "./jit.js";
 const RATE = 44117.647, N = 256, SECTOR = 4096;
 let x, base, savedRev = 0, rev = -1, made = 0, t0 = 0, said = 0, ms0 = 0, w0 = 0;
 const mem = (p, n) => new Uint8Array(x.memory.buffer, p, n);
@@ -25,9 +25,8 @@ function changed() {
   return new Uint8Array(out.flatMap(r => [...r]));
 }
 async function boot({ chip, mhz = 120, wipe }) {
-  const [w, fw] = await Promise.all(["/fm1.wasm", "/fw.area"].map(async u => { const r = await fetch(u); if (!r.ok) throw new Error(await r.text()); return r.arrayBuffer(); }));
-  if (wipe) await db("readwrite", s => s.delete(chip));
-  const kept = await db("readonly", s => s.get(chip));
+  const [w, fw] = await Promise.all(["./fm1.wasm", "./fw.bin"].map(async u => { const r = await fetch(u); if (!r.ok) throw new Error(await r.text()); return r.arrayBuffer(); }));
+  let kept; try { if (wipe) await db("readwrite", s => s.delete(chip)); kept = await db("readonly", s => s.get(chip)); } catch { }   /* (no storage here: nothing kept) */
   x = (await WebAssembly.instantiate(w, { env: jitImports(() => x) })).instance.exports;
   x.fm1_jit(1, 16); x.fm1_flash_part(chip);
   const b = new Uint8Array(fw); x.fm1_boot(give(b), b.length, 0x02000120, mhz);

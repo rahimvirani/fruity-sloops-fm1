@@ -25,14 +25,15 @@ for feasibility on 2026-12-29, with no FM-1 at hand.
 
 ## The room on the FM-1
 
-Measured with `sh tools/dev/size.sh`, on the unmodified 3.4.5 build and after BREAK went (16):
+Measured with `sh tools/dev/size.sh`, on the unmodified 3.4.5 build and now, with BREAK out (16: 16,376 bytes
+free then) and the new main screen in (22):
 
 | | Free in 3.4.5 | Free now |
 |---|---|---|
-| Flash for firmware, before the sample bank | 32 bytes | 16,376 bytes |
+| Flash for firmware, before the sample bank | 32 bytes | 12,248 bytes |
 | Flash after the sample bank | 118 bytes | 246 bytes |
-| Flash window (address room for code run from flash) | 72,796 bytes | 72,848 bytes |
-| RAM, in three areas | 812 bytes (476 + 184 + 152) | 1,172 bytes (668 + 184 + 320) |
+| Flash window (address room for code run from flash) | 72,796 bytes | 68,732 bytes |
+| RAM, in three areas | 812 bytes (476 + 184 + 152) | 1,132 bytes (644 + 184 + 304) |
 
 **RAM is the tightest limit**: every firmware item must reuse memory SLOOP already has, or free some first (moving
 rarely used code from RAM to flash).
@@ -84,7 +85,7 @@ rarely used code from RAM to flash).
 
 | # | Item | Where | Verdict | What was checked, what it needs |
 |---|---|---|---|---|
-| 22 | Repaint the main screen, drum grid, piano roll, mixer | FM-1 | Tight | Drawing code runs from flash, so it costs flash more than RAM. The screen takes about 77 ms to redraw whole, so animation must stay small |
+| 22 | Repaint the main screen, drum grid, piano roll, mixer | FM-1 | **Main screen done**, the rest to do | COLOR has FRUITY first (the default), SLOOP's six palettes kept. The main screen, the colours and the knobs everywhere: 4.1 KB of flash (1.9 of it a smaller size of the font), 40 bytes of RAM. Drawing code runs from flash, so it costs flash more than RAM. The screen takes about 77 ms to redraw whole, so animation must stay small |
 | 23 | Editable Playlist in place of the song list | FM-1 | Tight | The song data stays as it is (96 lines, 64 bars), so saving and the editor keep working; one screen is replaced |
 | 24 | Insert, split, duplicate song sections | FM-1 | Feasible | Edits to the same list; no new memory |
 | 25 | Level meter and clip warning | Both | Feasible | The meters exist and are already sent over USB. The clip warning is new |

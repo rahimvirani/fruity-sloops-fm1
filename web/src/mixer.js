@@ -49,7 +49,7 @@ liveHooks.push(st => MIX.upd(st));
 /* the settings */
 const HS_NAMES = ['ACCEL', 'LIGHTS', 'KEYS', 'NOTES', 'SPEAKER', 'USB', 'RATE', 'RESO', 'PREVIEW', 'CORE 2'];
 const HS_VALS = [null, ['OFF', 'LOW', 'MID', 'HIGH'], ['OFF', 'C KEYS', 'WHITE', 'ALL'], null, null, ['MASTER', 'FULL'], ['AUTO', '44.1k', '48k'], null, null, null];
-const THEMES = ['NIGHT', 'GREEN', 'AMBER', 'CYAN', 'RED', 'MONO'];
+const THEMES = ['FRUITY', 'GREEN', 'AMBER', 'CYAN', 'RED', 'SOFT'];   /* (as app/ui.c; then yours, then SLOOP's MONO) */
 const SET = { ctl: [] };
 function setCtl(parent, name, id, vals, help) {           /* a setting: a select of its values */
   const w = el('div', 'pgroup'); w.style.minWidth = '150px';
@@ -65,7 +65,7 @@ function drawSettings() {
   const g = (title, help) => { const c = card(cards, title, '', help); const r = el('div', 'row'); r.style.alignItems = 'flex-start'; c.appendChild(r); return r; };
   const onoff = ['OFF', 'ON'];
   let r = g(L('sScreen'));
-  setCtl(r, L('color'), 40, () => [...THEMES, L('yours')]); setCtl(r, HS_NAMES[0], 0, () => onoff, L('hsHelp')[0]);
+  setCtl(r, L('color'), 40, () => [...THEMES, L('yours'), 'MONO']); setCtl(r, HS_NAMES[0], 0, () => onoff, L('hsHelp')[0]);
   r = g(L('sLights')); for (const i of [1, 2, 3]) setCtl(r, HS_NAMES[i], i, () => HS_VALS[i] || onoff, L('hsHelp')[i]);
   r = g(L('sAudio')); for (const i of [4, 5, 6, 7, 8, 9]) setCtl(r, HS_NAMES[i], i, () => i === 7 ? ['OFF', ...[...Array(10)].map((_, k) => String(k + 1))] : HS_VALS[i] || onoff, L('hsHelp')[i]);
   r = g(L('sMidi'), L('mHelp'));

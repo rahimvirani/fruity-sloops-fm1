@@ -1,22 +1,52 @@
 <!DOCTYPE html>
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Fruity Sloops dev FM-1</title>
+<title>Fruity Sloops on an emulated FM-1</title>
+<meta name="claude:search" content="A playable emulated M-VAVE FM-1 pocket synth running the Fruity Sloops firmware in the browser: press its buttons, turn its knobs, hear it and see its screen enlarged. Slate grey and orange, like a music workstation. Also called: FM-1 emulator, virtual synth, SLOOP fork preview.">
 <style>
-body{margin:0;background:#15171a;color:#cdd2d8;font:14px/1.5 system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;gap:10px;padding:12px}
-canvas{width:min(100%,1100px);touch-action:none;border-radius:14px}
-.bar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:center}
-button,select{font:inherit;background:#2b2f35;color:inherit;border:1px solid #444b54;border-radius:6px;padding:6px 12px}
-a{color:#8ec5ff}#st{font-variant-numeric:tabular-nums}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;color-scheme:dark;background:#20262b;color:#e6ecef;font:16px/1.5 system-ui,sans-serif;overflow-x:clip}
+header{background:#2d353b;border-bottom:2px solid #151a1e;padding:12px 16px}
+h1{margin:0 auto;max-width:1100px;font-size:22px;line-height:1.15;color:#ff9d3d}
+main{max-width:1100px;margin:0 auto;padding:16px;display:grid;gap:16px}
+.top{display:grid;grid-template-columns:minmax(0,440px) minmax(0,1fr);gap:20px;align-items:start}
+#lcd{width:100%;aspect-ratio:1;display:block;image-rendering:pixelated;background:#000;border:8px solid #151a1e;border-radius:10px}
+#panel{width:100%;display:block;touch-action:none;border-radius:14px}
+h2{font-size:17px;margin:0 0 6px}ul{margin:0 0 14px;padding-left:20px}li{margin:4px 0}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+button,select{font:inherit;min-height:44px;background:#46525a;color:inherit;border:1px solid #151a1e;border-radius:6px;padding:6px 14px}
+#snd{background:#ff9d3d;color:#20160a;font-weight:700}
+button:focus-visible,select:focus-visible{outline:3px solid #a5e65a;outline-offset:2px}
+a{color:#a5e65a}#st{color:#a3b0b8;font-size:14px;font-variant-numeric:tabular-nums;margin:10px 0 0}
+@media(max-width:720px){main{padding:10px;display:flex;flex-direction:column;gap:12px}.top,.top>div:not(.bar){display:contents}#lcd{max-width:360px;margin:0 auto}.help{order:2}#st{margin:0}}
 </style></head><body>
-<canvas id="panel"></canvas>
-<div class="bar">
-  <button id="snd">Sound on</button>
-  <label>Flash chip <select id="chip"><option value="0">Older (Puya P25Q80)</option><option value="1">Newer (UCUN UC25HQ80)</option></select></label>
-  <button id="wipe">Erase saves and restart</button>
-  <a href="/editor" target="_blank">Web editor</a>
-  <span id="st">Starting</span>
-</div>
-<div>Drag or scroll a knob to turn it. Computer keys Z to M and Q to T play notes; Space is PLAY.</div>
-<script type="module" src="/emu.js"></script>
+<header><h1>Fruity Sloops on an emulated FM-1</h1></header>
+<main>
+  <div class="top">
+    <canvas id="lcd" width="240" height="240" role="img" aria-label="The FM-1's screen, enlarged"></canvas>
+    <div>
+      <div class="bar">
+        <button id="snd">Turn sound on</button>
+        <button id="play">PLAY</button>
+        <button id="home">HOME</button>
+      </div>
+      <p id="st" role="status">Loading the FM-1</p>
+      <div class="help">
+        <h2>Try it</h2>
+        <ul>
+          <li>Press the buttons and keys on the picture of the FM-1. HOME brings back the main screen.</li>
+          <li>Drag a knob up or down to turn it. A mouse wheel works too.</li>
+          <li>On a computer, Z to M and Q to T play notes and Space is PLAY.</li>
+        </ul>
+        <div class="bar">
+          <label>Flash chip <select id="chip"><option value="0">Older (P25Q80)</option><option value="1">Newer (UC25HQ80)</option></select></label>
+          <button id="wipe">Erase saves and restart</button>
+          <a id="ed" href="/editor" target="_blank" hidden>Web editor</a>
+        </div>
+      </div>
+    </div>
+  </div>
+  <canvas id="panel" role="application" aria-label="The FM-1's buttons, knobs and keys"></canvas>
+</main>
+<script type="module" src="./emu.js"></script>
 </body></html>

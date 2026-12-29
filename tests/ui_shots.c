@@ -46,7 +46,7 @@ static void tile(ui_view *v, int i, const char *text, int style, int flags, uint
 {
     snprintf(v->tile[i].text, sizeof v->tile[i].text, "%s", text); v->tile[i].style = (uint8_t)style; v->tile[i].flags = (uint8_t)flags; v->tile[i].col = col;
 }
-static const uint16_t C[5] = { RGB(80, 160, 255), RGB(80, 230, 120), RGB(255, 220, 60), RGB(255, 150, 40), RGB(240, 120, 220) };
+static const uint16_t C[5] = { RGB(90, 169, 255), RGB(79, 220, 130), RGB(255, 216, 74), RGB(255, 134, 220), RGB(255, 157, 61) };
 static const char *const PADS[16] = { "KICK", "KICK2", "SNARE", "CLAP", "HAT", "OPEN", "PEDAL", "RIM",
                                       "SNR 2", "TOM L", "TOM H", "CRASH", "RIDE", "SHAKE", "CONGA", "BELL" };
 /* the visualiser: a made-up mix at 22 kHz (a kick on the beats, a bass, chords, hats, a little stereo) */
@@ -99,18 +99,19 @@ static void splash_shots(void)
 }
 int main(void)
 {
-    static const char *const S[5] = { "ROUND BASS", "SOFT PAD", "BRIGHT LEAD", "808", "WIDE PAD" };
-    static const char *const K[5] = { "ANALOG", "ANALOG", "ANALOG", "DRUMS", "ANALOG" };
+    static const char *const S[5] = { "ROUND BASS", "SOFT PAD", "BRIGHT LEAD", "WIDE PAD", "808" };
+    static const char *const K[5] = { "ANALOG", "ANALOG", "ANALOG", "ANALOG", "DRUMS" };
     ui_view v; memset(&v, 0, sizeof v);
     v.ntrk = 5; v.trk = 0; v.bpm = 92; v.playing = 1; v.bar = 2; v.beat = 4; v.blink = 1;
     snprintf(v.status, sizeof v.status, "P1");
-    for (int t = 0; t < 5; t++) { v.sound[t] = S[t]; v.kind[t] = K[t]; v.col[t] = C[t]; v.level[t] = (uint8_t)(81 - t * 6); }
-    static const char *const P[5] = { "x.xx.x.xx.x.x.x.", "x...............", "..x...x...x.x...", "x...x...x...x...", "x.......x......." };
+    for (int t = 0; t < 5; t++) { v.sound[t] = S[t]; v.kind[t] = K[t]; v.col[t] = C[t]; v.level[t] = (uint8_t)(81 - t * 6); v.meter[t] = (uint8_t)((t * 37 + 60) % 100); }
+    static const char *const P[5] = { "x.xx.x.xx.x.x.x.", "x...............", "..x...x...x.x...", "x.......x.......", "x...x...x...x.x." };
     for (int t = 0; t < 5; t++) for (int i = 0; i < 16; i++) v.cells[t][i] = (uint8_t)((P[t][i] == 'x' ? UC_NOTE : 0) | (i == 6 ? UC_PLAY : 0));
-    v.cells[0][5] |= UC_LOCK; v.mute[4] = 1; v.solo[2] = 0; v.edited[1] = 1;
+    v.cells[0][5] |= UC_LOCK; v.mute[3] = 1; v.meter[3] = 0; v.solo[2] = 0; v.edited[1] = 1;
     knob(&v, 0, "SWING", "0", 0, 0); knob(&v, 1, "LEVEL", "81", 81, 0); knob(&v, 2, "STEPS", "16", 12, 0); knob(&v, 3, "PAN", "0", 50, 0);
     v.batt = 72;                                   /* (3.3.6) the battery's line along the bottom */
-    v.page = UI_TRACKS; shoot(&v, "01-tracks");
+    v.pat_next = 255; v.page = UI_TRACKS; shoot(&v, "01-tracks");
+    { ui_view u = v; u.playing = 0; u.bpm = 174; u.trk = 3; u.mute[3] = 0; u.solo[3] = 1; u.sound[3] = "WWWWWWWW WWWWWW"; u.pat_badge = 4; u.pat_next = 6; shoot(&u, "01a-stopped"); }
     { ui_view u = v; u.batt = 22; shoot(&u, "01b-batt-22"); u.batt = 5; shoot(&u, "01c-batt-5"); u.batt_usb = 3; shoot(&u, "01d-batt-usb"); }
     v.recording = 1; v.rec[0] = 1; snprintf(v.status, sizeof v.status, "REC"); v.status_col = RGB(255, 80, 80);
     shoot(&v, "02-tracks-rec"); v.recording = 0; v.rec[0] = 0; snprintf(v.status, sizeof v.status, "P1→3"); v.status_col = RGB(255, 210, 60);
@@ -178,7 +179,7 @@ int main(void)
     v.page = UI_FX; snprintf(v.page_name, sizeof v.page_name, "FX"); v.dly_beats8 = 6; v.dly_fb = 45; v.rev_size = 82; v.send_dly = 35; v.send_rev = 50;
     knob(&v, 0, "ECHO", "35", 35, 0); knob(&v, 1, "REV", "50", 50, 0); knob(&v, 2, "TIME", "1/8.", 75, 0); knob(&v, 3, "FDBK", "45", 45, 0);
     shoot(&v, "15-fx");
-    v.page = UI_KIT; v.trk = 3; v.engine = 1; v.pad_names = PADS; v.pad_hit = 2; snprintf(v.page_name, sizeof v.page_name, "KIT · 16 SOUNDS");
+    v.page = UI_KIT; v.trk = 4; v.engine = 1; v.pad_names = PADS; v.pad_hit = 2; snprintf(v.page_name, sizeof v.page_name, "KIT · 16 SOUNDS");
     knob(&v, 0, "TUNE", "0", 50, 0); knob(&v, 1, "DEC", "55", 55, 0); knob(&v, 2, "TONE", "50", 50, 0); knob(&v, 3, "DRIVE", "35", 35, 0);
     shoot(&v, "16-kit");
     v.page = UI_MIXER; v.trk = 1; snprintf(v.page_name, sizeof v.page_name, "GLOBAL");
@@ -231,7 +232,7 @@ int main(void)
     knob(&v, 0, "SWING", "0", 0, 0); knob(&v, 1, "LEVEL", "81", 81, 0); knob(&v, 2, "STEPS", "16", 12, 0); knob(&v, 3, "PAN", "0", 50, 0);
     v.info = "TAKE 3.4s · 2 BARS 96"; shoot(&v, "30-prise"); v.info = 0;
     /* beta 4: DRUMS (SEQ tapped on the drums), the arpeggiator, the sends */
-    v.toast = 0; v.playing = 1; v.trk = 3; v.page = UI_DRUMS; v.pad_names = PADS; v.drum_sel = 4; v.drum_at = 6;
+    v.toast = 0; v.playing = 1; v.trk = 4; v.page = UI_DRUMS; v.pad_names = PADS; v.drum_sel = 4; v.drum_at = 6;
     static const char *const DG[16] = { "x...x...x...x...", "", "....x.......x...", "............x..x", "..x...x...x...x.", "......x.......x.", "", "", "", "", "", "x...............", "", "", "", "" };
     for (int r = 0; r < 16; r++) { v.drum_row[r] = 0; for (int i = 0; DG[r][i]; i++) if (DG[r][i] == 'x') v.drum_row[r] |= (uint16_t)(1u << i); }
     knob(&v, 0, "SOUND", "HAT", 26, 0); knob(&v, 1, "QUANT", "100", 100, 0); knob(&v, 2, "GATE", "100", 50, 0); knob(&v, 3, "STEPS", "16", 12, 0);
@@ -250,7 +251,7 @@ int main(void)
     shoot(&v, "34-digital");
     v.info = "KEYS · DIGITAL · 9/74"; shoot(&v, "35-preset"); v.info = 0;
     /* beta 6: the drums' sound page */
-    v.page = UI_KIT; v.trk = 3; v.pad_hit = 2; v.pad_mute = 0x0081; snprintf(v.page_name, sizeof v.page_name, "SOUND 2/2 · SNARE");
+    v.page = UI_KIT; v.trk = 4; v.pad_hit = 2; v.pad_mute = 0x0081; snprintf(v.page_name, sizeof v.page_name, "SOUND 2/2 · SNARE");
     knob(&v, 0, "SOUND", "SNARE", 13, 0); knob(&v, 1, "TUNE", "-3", 38, 0); knob(&v, 2, "DEC", "+2", 62, 0); knob(&v, 3, "MUTE", "OFF", 0, 0);
     shoot(&v, "39-son-batterie");
     /* beta 8: MIDI */

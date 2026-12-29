@@ -60,6 +60,7 @@ typedef struct {
     const char *kind[UI_NTRK];                     /* its engine, in words */
     uint8_t mute[UI_NTRK], solo[UI_NTRK], rec[UI_NTRK], level[UI_NTRK], edited[UI_NTRK];
     uint8_t cells[UI_NTRK][16];
+    uint8_t meter[UI_NTRK];                        /* TRACKS: what each track plays now, 0..100 */
     /* a layer: its title, a line beside it, its tiles */
     char title[12], sub[40]; uint16_t title_col;
     ui_tile tile[16];
@@ -104,11 +105,11 @@ typedef struct {
 } ui_view;
 
 void ui_draw(const ui_view *v);
-/* the screen's colours (HOME > SCREEN > COLOR): NIGHT, SLOOP's GREEN AMBER CYAN RED MONO, or your theme */
+/* the screen's colours (HOME > SCREEN > COLOR): FRUITY, SLOOP's GREEN AMBER CYAN RED SOFT, your theme, SLOOP's MONO */
 typedef struct { uint16_t bg, panel, panel2, line, txt, dim; } ui_palette;
 extern ui_palette ui_pal;
-#define UI_NTHEMES 6
+#define UI_NTHEMES 8
+#define UI_YOURS 6                                         /* (its number as SLOOP 3 saves it) */
 extern const char *const ui_theme_name[UI_NTHEMES];
 void ui_theme(int i);                                      /* a built-in one */
 void ui_theme_own(const uint16_t c[5], uint16_t bg);       /* yours: five steps faintest .. strongest, the background */
-extern const uint16_t ui_knob_col[4];

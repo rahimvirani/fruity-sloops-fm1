@@ -1,22 +1,31 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Fruity Sloops (2026-12-29): the emulated FM-1's page: fm1-emu's own panel, the hands on it, the sound, and its USB on
 // the channel tools/dev/web/midi-bridge.js listens to.
-const $ = i => document.getElementById(i), P = (await WebAssembly.instantiate(await (await fetch("/fm1.wasm")).arrayBuffer(), { env: { fm1_jit_compile: () => 0 } })).instance.exports;
+const $ = i => document.getElementById(i), P = (await WebAssembly.instantiate(await (await fetch("./fm1.wasm")).arrayBuffer(), { env: { fm1_jit_compile: () => 0 } })).instance.exports;
 const W = P.panel_width(), H = P.panel_height(), cv = $("panel"), cx = cv.getContext("2d"); cv.width = W; cv.height = H;
-const w = new Worker("/worker.js", { type: "module" }), usb = new BroadcastChannel("fm1-usb"), q = new URLSearchParams(location.search);
+const lx = $("lcd").getContext("2d"), li = lx.createImageData(240, 240);
+let w; const usb = new BroadcastChannel("fm1-usb"), q = new URLSearchParams(location.search);
 const state = window.FM1 = { ms: 0, late: 0, usb: 0, speed: 0, peak: 0, halted: 0, error: null, kept: 0, lcd: null };
-const chip = +(q.get("chip") ?? 0); $("chip").value = chip;
-w.postMessage({ boot: { chip, mhz: +(q.get("mhz") || 120), wipe: q.has("wipe") } });
-if (q.has("wipe")) history.replaceState(null, "", "?chip=" + chip);
-let node = null;
-w.onmessage = ({ data: d }) => {
+let chip = +(q.get("chip") ?? 0), node = null; $("chip").value = chip;
+function start(wipe) {                                    /* a fresh start, on the chip chosen */
+  if (w) w.terminate();
+  w = new Worker("./worker.js", { type: "module" }); w.onmessage = heard; w.onerror = e => { $("st").textContent = "Stopped: " + (e.message || "the emulator did not load"); };
+  Object.assign(state, { ms: 0, late: 0, usb: 0, speed: 0, halted: 0, error: null });
+  w.postMessage({ boot: { chip, mhz: +(q.get("mhz") || 120), wipe } });
+}
+function heard({ data: d }) {
   if (d.l) { for (const v of d.l) if (Math.abs(v) > state.peak) state.peak = Math.abs(v); if (node) node.port.postMessage(d); return; }
   if (d.midi) { usb.postMessage({ from: Array.from(d.midi) }); return; }
   Object.assign(state, d);
-  if (d.lcd) new Uint16Array(P.memory.buffer, P.panel_lcd(), 240 * 240).set(d.lcd);
+  if (d.lcd) {
+    new Uint16Array(P.memory.buffer, P.panel_lcd(), 240 * 240).set(d.lcd);
+    for (let i = 0; i < 57600; i++) { const v = d.lcd[i], r = v >> 11, g = v >> 5 & 63, b = v & 31, o = i * 4; li.data[o] = r << 3 | r >> 2; li.data[o + 1] = g << 2 | g >> 4; li.data[o + 2] = b << 3 | b >> 2; li.data[o + 3] = 255; }
+    lx.putImageData(li, 0, 0);
+  }
   if (d.leds) new Float32Array(P.memory.buffer, P.panel_leds(), 41).set(d.leds);
   $("st").textContent = state.error ? "Stopped: " + state.error : `${(state.ms / 1000).toFixed(0)} s, speed ${(state.speed * 100).toFixed(0)}%, late sound blocks ${state.late}, USB ${state.usb ? "connected" : "waiting"}`;
-};
+}
+start(q.has("wipe"));
 usb.onmessage = ({ data }) => { if (data.to) w.postMessage({ midi: data.to }); };
 (function draw() { const p = P.panel_draw(); if (p) cx.putImageData(new ImageData(new Uint8ClampedArray(P.memory.buffer, p, W * H * 4).slice(), W, H), 0, 0); requestAnimationFrame(draw); })();
 
@@ -36,10 +45,12 @@ const KEYS = {}; ["KeyZ","KeyS","KeyX","KeyD","KeyC","KeyV","KeyG","KeyB","KeyH"
 addEventListener("keydown", e => { if (KEYS[e.code] === undefined || e.repeat || e.ctrlKey || e.metaKey) return; e.preventDefault(); key(KEYS[e.code], 1); });
 addEventListener("keyup", e => { if (KEYS[e.code] !== undefined) key(KEYS[e.code], 0); });
 $("snd").onclick = async () => {
-  if (node) { node.disconnect(); node = null; $("snd").textContent = "Sound on"; return; }
-  const a = new AudioContext({ sampleRate: 44100 }); await a.audioWorklet.addModule("/audio.js");
-  node = new AudioWorkletNode(a, "fm1-out", { outputChannelCount: [2] }); node.connect(a.destination); $("snd").textContent = "Sound off";
+  if (node) { node.disconnect(); node = null; $("snd").textContent = "Turn sound on"; return; }
+  const a = new AudioContext({ sampleRate: 44100 }); await a.audioWorklet.addModule("./audio.js");
+  node = new AudioWorkletNode(a, "fm1-out", { outputChannelCount: [2] }); node.connect(a.destination); $("snd").textContent = "Turn sound off";
 };
-$("chip").onchange = () => location.search = "?chip=" + $("chip").value;
-$("wipe").onclick = () => location.search = "?wipe&chip=" + $("chip").value;
+$("chip").onchange = () => { chip = +$("chip").value; start(false); };
+$("wipe").onclick = () => start(true);
+for (const [b, id] of [["play", 12], ["home", 8]]) { $(b).onpointerdown = () => key(id, 1); $(b).onpointerup = $(b).onpointerleave = () => key(id, 0); }
+$("ed").hidden = location.hostname !== "localhost";
 state.key = key; state.turn = turn;

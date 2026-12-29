@@ -303,7 +303,8 @@ tabs on the left, FR / EN, **view: essentials / all**, **full screen** at the to
   one after the other.
 - **Settings**: everything in HOME + SELECT and the MIDI pages (COLOR, ACCEL, LIGHTS, KEYS, NOTES, SPEAKER, USB, RATE,
   RESO, PREVIEW, CORE 2; MIDI IN, SYNC, OUT, CLOCK OUT, DRUM MAP, REMOTE, FX, BEND; the REC mode, bars and count-in).
-- **Theme**: your colours, with a preview, then chosen in HOME > SCREEN > COLOR (YOURS).
+- **Theme**: your colours, with a preview, then chosen in HOME > SCREEN > COLOR (YOURS; FRUITY is this firmware's own,
+  MONO is SLOOP 3's).
 
 SLOOP 2.8's FM6 bank and SYN kits are never written: at the first save, SLOOP 3 keeps its own (after the application
 area) and plays them instead. Until you save anything, they are SLOOP 2.8's.

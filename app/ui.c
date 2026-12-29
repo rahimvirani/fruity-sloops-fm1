@@ -15,24 +15,33 @@
 #include "../engine/engine.h"   /* (SP_*: which value is which) */
 
 /* ---------------------------------------------------------------- the colours */
-/* SLOOP 2.8.5's: the screen in five steps of one colour (MONO by default) on black, white the accent, its greys for the
- * tiles and the dials, the tracks' colours in three strengths */
-ui_palette ui_pal = { 0, RGB(40, 40, 40), RGB(80, 80, 80), RGB(40, 40, 40), RGB(226, 226, 226), RGB(130, 130, 130) };
-const char *const ui_theme_name[UI_NTHEMES] = { "MONO", "GREEN", "AMBER", "CYAN", "RED", "SOFT" };
+/* SLOOP 2.8.5's: the screen in five steps of one colour on a background, white the accent, its greys for the tiles and
+ * the dials, the tracks' colours in three strengths. (Fruity Sloops) FRUITY, the first: slate panels, the default;
+ * SLOOP's own first one, MONO, comes after YOURS, whose number (6) settings and themes already saved hold */
+#define FRUITY_BG RGB(32, 38, 43)
+ui_palette ui_pal = { FRUITY_BG, RGB(58, 69, 76), RGB(90, 104, 112), RGB(58, 69, 76), RGB(230, 236, 239), RGB(140, 154, 163) };
+const char *const ui_theme_name[UI_NTHEMES] = { "FRUITY", "GREEN", "AMBER", "CYAN", "RED", "SOFT", "YOURS", "MONO" };
 static const uint16_t PAL5[UI_NTHEMES][5] = {
-    { RGB(40, 40, 40), RGB(80, 80, 80), RGB(130, 130, 130), RGB(186, 186, 186), RGB(226, 226, 226) },
+    { RGB(58, 69, 76), RGB(90, 104, 112), RGB(140, 154, 163), RGB(195, 206, 212), RGB(230, 236, 239) },
     { RGB(0, 40, 12), RGB(0, 84, 30), RGB(16, 140, 54), RGB(56, 200, 92), RGB(120, 255, 146) },
     { RGB(60, 26, 0), RGB(110, 50, 0), RGB(170, 82, 0), RGB(225, 120, 8), RGB(255, 166, 40) },
     { RGB(0, 30, 50), RGB(0, 62, 96), RGB(16, 112, 160), RGB(56, 172, 222), RGB(140, 222, 255) },
     { RGB(52, 8, 8), RGB(100, 18, 14), RGB(170, 36, 26), RGB(226, 64, 48), RGB(255, 112, 92) },
-    { RGB(36, 36, 44), RGB(70, 70, 84), RGB(120, 120, 140), RGB(176, 176, 196), RGB(220, 220, 236) } };
-static uint16_t P[5] = { RGB(40, 40, 40), RGB(80, 80, 80), RGB(130, 130, 130), RGB(186, 186, 186), RGB(226, 226, 226) };
+    { RGB(36, 36, 44), RGB(70, 70, 84), RGB(120, 120, 140), RGB(176, 176, 196), RGB(220, 220, 236) },
+    { 0 },                                               /* (YOURS: ui_theme_own) */
+    { RGB(40, 40, 40), RGB(80, 80, 80), RGB(130, 130, 130), RGB(186, 186, 186), RGB(226, 226, 226) } };
+static uint16_t P[5] = { RGB(58, 69, 76), RGB(90, 104, 112), RGB(140, 154, 163), RGB(195, 206, 212), RGB(230, 236, 239) };
+static uint8_t classic;                                  /* a palette of SLOOP's, or yours: its knobs' colours */
 void ui_theme_own(const uint16_t c[5], uint16_t bg)
 {
     for (int k = 0; k < 5; k++) P[k] = c[k];
-    ui_pal.bg = bg; ui_pal.line = c[0]; ui_pal.panel = c[0]; ui_pal.panel2 = c[1]; ui_pal.dim = c[2]; ui_pal.txt = c[4];
+    classic = 1; ui_pal.bg = bg; ui_pal.line = c[0]; ui_pal.panel = c[0]; ui_pal.panel2 = c[1]; ui_pal.dim = c[2]; ui_pal.txt = c[4];
 }
-void ui_theme(int i) { ui_theme_own(PAL5[i >= 0 && i < UI_NTHEMES ? i : 0], 0); }
+void ui_theme(int i)
+{
+    if (i < 0 || i >= UI_NTHEMES || i == UI_YOURS) i = 0;
+    ui_theme_own(PAL5[i], i ? 0 : FRUITY_BG); classic = i != 0;
+}
 #define BG      ui_pal.bg
 #define C_LINE  P[0]                       /* rules, separators */
 #define C_DIM   P[1]                       /* inactive, empty steps, units */
@@ -52,7 +61,17 @@ static uint16_t G(int k)                   /* the greys of the tiles: 1 tiles, 2
 #define G3 G(3)
 #define G4 G(4)
 /* the knobs' colours, SLOOP 2.8.5's (the colours of tracks 1 .. 4) */
-const uint16_t ui_knob_col[4] = { RGB(40, 124, 255), RGB(30, 204, 112), RGB(255, 198, 24), RGB(255, 98, 26) };
+static const uint16_t KCOL[2][4] = { { RGB(90, 169, 255), RGB(79, 220, 130), RGB(255, 216, 74), RGB(255, 157, 61) },
+                                     { RGB(40, 124, 255), RGB(30, 204, 112), RGB(255, 198, 24), RGB(255, 98, 26) } };
+#define ui_knob_col KCOL[classic]
+/* (Fruity Sloops) the panels' greys, from the background: raised, lit, sunk; the numbers green, what waits orange */
+#define F_PANEL gfx_mix(BG, WHITE, 2)
+#define F_LIT   gfx_mix(BG, WHITE, 4)
+#define F_RAISE gfx_mix(BG, WHITE, 6)
+#define F_WELL  gfx_mix(BG, 0, 8)
+#define F_DIM   gfx_mix(BG, WHITE, 20)
+#define F_GRN   RGB(165, 230, 90)
+#define F_ORG   RGB(255, 157, 61)
 static uint16_t scale565(uint16_t c, int num, int den)
 {
     int r = (c >> 11) & 31, g = (c >> 5) & 63, b = c & 31;
@@ -70,6 +89,14 @@ static int tm(int x, int y, const char *s, uint16_t c) { gfx_condense(CX_S); int
 static int ws(const char *s) { gfx_condense(pend ? pend : CX_S); int r = gfx_text_w(&font_s, s); gfx_condense(100); return r; }
 static int wl(const char *s) { gfx_condense(CX_L); int r = gfx_text_w(&font_l, s); gfx_condense(100); return r; }
 static int wm(const char *s) { gfx_condense(CX_S); int r = gfx_text_w(&font_m, s); gfx_condense(100); return r; }
+/* (Fruity Sloops) the panels' small type, by the top of its capitals (10 px); w: the room it has, narrower to fit, then cut */
+static int wt(const char *s) { return gfx_text_w(&font_t, s); }
+static int tt(int x, int y, const char *s, uint16_t c) { return gfx_text(&font_t, x, y, s, c); }
+static void ttc(int cx, int y, const char *s, int w, uint16_t c)
+{
+    for (int k = 96; k >= 70 && wt(s) > w; k -= 6) gfx_condense(k);
+    tt(cx - wt(s) / 2, y, s, c); gfx_condense(100);
+}
 static void tsc(int cx, int y, const char *s, uint16_t c) { ts(cx - ws(s) / 2, y, s, c); }
 static void tsr(int rx, int y, const char *s, uint16_t c) { ts(rx - ws(s), y, s, c); }
 /* s cut to n characters and to w px (b holds 24) */
@@ -130,7 +157,13 @@ static void battery(const ui_view *v, int rx, int y)
     rect(bx + 17, y + 6, 2, 5, c);
     for (int k = 0; k < lvl; k++) rect(bx + 2 + k * 5, y + 6, 3, 5, !v->batt_usb && v->batt < 15 ? (v->blink ? TE_RED : C_DIM) : C_HI);
 }
-static void dial3(int cx, int cy, int r, int t, int val, uint16_t c, uint16_t needle);
+/* a raised key: its top edge catches the light, its foot in shadow */
+static void bev(int x, int y, int w, int h, uint16_t c)
+{
+    if (!gfx_visible(x, y, w, h)) return;
+    rect(x, y, w, h, c); rect(x, y, w, 1, gfx_mix(c, WHITE, 6)); rect(x, y + h - 1, w, 1, gfx_mix(c, 0, 11));
+}
+static void dial3(int cx, int cy, int r, int t, int val, uint16_t c, uint16_t needle, uint16_t bg);
 /* the dial strip of the live screens and the layers, from y0: KNOB 1 .. 4, a dial, its label, its value (white while
  * turned); a message takes its place (a white bar) */
 static void dials(const ui_view *v, int y0, const char *msg, int bad)
@@ -138,19 +171,22 @@ static void dials(const ui_view *v, int y0, const char *msg, int bad)
     if (!gfx_visible(0, y0, GFX_W, GFX_H - y0)) return;
     if (msg && msg[0]) {
         char b[64];
+        rect(0, y0, 240, 56, F_PANEL); rect(0, y0, 240, 1, F_WELL);
         rect(0, y0 + 10, 240, 32, bad ? TE_RED : WHITE);
         tsc(120, y0 + 18, CUTMSG(b, msg), bad ? WHITE : RGB(0, 0, 0));
         return;
     }
+    uint16_t pn = F_PANEL;
+    rect(0, y0, 240, 56, pn); rect(0, y0, 240, 1, F_WELL);
     for (int k = 0; k < 4; k++) {
         const ui_knob *kn = &v->knob[k];
         int cx = 30 + 60 * k;
         char b[24];
         if (!kn->label || !kn->label[0]) continue;
-        if (kn->dial && kn->bar >= 0) dial3(cx, y0 + 12, 11, 4, kn->bar, ui_knob_col[k], hot(v, k) ? RGB(255, 210, 60) : WHITE);   /* (4.0.1: SLOOP 3's dials) */
-        else gfx_rframe(cx - 11, y0 + 1, 22, 22, 11, 2, gfx_mix(BG, ui_knob_col[k], 12));
-        tsc(cx, y0 + 24, cut(b, kn->label, 7, 58), G3);
-        tsc(cx, y0 + 40, cut(b, kn->value, 7, 58), hot(v, k) ? WHITE : G4);
+        if (kn->dial && kn->bar >= 0) dial3(cx, y0 + 13, 11, 3, kn->bar, ui_knob_col[k], hot(v, k) ? RGB(255, 210, 60) : WHITE, pn);   /* (4.0.1: SLOOP 3's dials) */
+        else gfx_rframe(cx - 11, y0 + 2, 22, 22, 11, 2, gfx_mix(pn, ui_knob_col[k], 12));
+        ttc(cx, y0 + 27, kn->label, 58, F_DIM);
+        tsc(cx, y0 + 38, cut(b, kn->value, 7, 58), hot(v, k) ? RGB(255, 210, 60) : WHITE);
     }
 }
 static void play_icon(int x, int y, int playing)
@@ -429,36 +465,89 @@ static void page_frame(const ui_view *v)
 }
 
 /* ---------------------------------------------------------------- TRACKS */
+/* (Fruity Sloops) the transport bar: the tempo, play / stop, bar.beat over the four beats, the battery (REC in its
+ * place while recording), the pattern's square (the one waiting for the bar blinks, yellow) */
+static void transport(const ui_view *v)
+{
+    if (!gfx_visible(0, 0, GFX_W, 37)) return;
+    char b[16];
+    rect(0, 0, 240, 36, F_PANEL); rect(0, 36, 240, 1, F_WELL);
+    gfx_rfill(4, 4, 70, 28, 3, F_WELL);
+    *put_u(b, v->bpm) = 0;
+    int x = tm(8, 9, b, F_GRN);
+    if (x > 41) gfx_condense(82);                        /* (three digits: it narrows) */
+    tt(x + 2, 17, "BPM", F_DIM); gfx_condense(100);
+    bev(77, 7, 22, 22, v->playing ? RGB(59, 125, 58) : F_RAISE);
+    if (v->playing) gfx_play(83, 12, 12, WHITE); else rect(83, 13, 10, 10, G4);
+    gfx_rfill(104, 4, 60, 28, 3, F_WELL);
+    if (v->playing) { char *p = put_u(b, v->bar); *p++ = '.'; *put_u(p, v->beat) = 0; ts(110, 6, b, F_ORG); }
+    else ts(110, 6, v->status[0] == 'S' && v->status[1] == ' ' ? "SONG" : "LOOP", F_DIM);
+    for (int k = 0; k < 4; k++) rect(110 + k * 12, 25, 10, 3, v->playing && v->beat == k + 1 ? (k ? WHITE : TE_RED) : F_RAISE);
+    if (v->recording || v->armed) {
+        gfx_disc(171, 18, 4, v->recording || v->blink ? TE_RED : dimc(TE_RED));
+        tt(177, 13, "REC", TE_RED);
+    } else battery(v, 195, 10);
+    if (v->pat_badge >= 0) {
+        int nx = v->pat_next < 8;
+        char sb[3] = { 'P', (char)('1' + ((nx ? v->pat_next : v->pat_badge) & 7)), 0 };
+        uint16_t bc = nx ? RGB(255, 198, 24) : v->playing ? tcol(v) : gfx_mix(F_PANEL, tcol(v), 20);
+        if (!nx || v->blink) bev(206, 7, 30, 22, bc); else frame1(206, 7, 30, 22, bc);
+        tm(221 - wm(sb) / 2, 9, sb, !nx || v->blink ? gfx_mix(bc, 0, 26) : bc);
+    }
+}
+/* a level standing up in its well, 0..100: green, its top orange */
+static void vbar(int x, int y, int w, int h, int lv, int quiet)
+{
+    int f = lv * h / 100, g = h * 7 / 10;
+    rect(x, y, w, h, F_WELL);
+    if (f > h) f = h;
+    if (f > g) rect(x, y + h - f, w, f - g, quiet ? G3 : F_ORG);
+    if (f > 0) rect(x, y + h - (f < g ? f : g), w, f < g ? f : g, quiet ? G3 : F_GRN);
+}
 static void page_tracks(const ui_view *v)
 {
-    te_header(v, "", G3);                                /* (4.0.3, Sam: no title, the pattern's square in the corner) */
-    int n = v->ntrk ? v->ntrk : 4, rh = 144 / n;     /* (five tracks: 28 px each, SLOOP 2.8.5's four: 36) */
+    transport(v);
+    int n = v->ntrk ? v->ntrk : 4, rh = 145 / n;     /* (five tracks: 29 px each) */
     for (int i = 0; i < n; i++) {
-        int y = 40 + i * rh, sel = i == v->trk, silent = v->mute[i] || !v->level[i];
+        int y = 38 + i * rh, sel = i == v->trk, silent = v->mute[i] || !v->level[i];
         if (!gfx_visible(0, y, GFX_W, rh)) continue;
-        uint16_t col = v->col[i], dm = dimc(col);
-        char b[24], e[24], nm[2] = { (char)('1' + i), 0 };
-        int big = rh >= 34, th = big ? 30 : rh - 4, sy = big ? 21 : rh - 11, sh = big ? 9 : 6;
-        rect(2, y + 2, 26, th, sel ? col : dm);
-        ts(11, y + 2 + (th - 16) / 2, nm, sel ? RGB(0, 0, 0) : col);
-        cut(b, v->sound[i] ? v->sound[i] : "", 13, 160); { int pn = pend;
-        ts(34, y + (big ? 1 : 0), b, sel ? WHITE : G4); if (pn) e[0] = 0; }
-        { int i2 = 0; const char *kd = v->kind[i] ? v->kind[i] : ""; for (; kd[i2] && i2 < 23; i2++) e[i2] = kd[i2]; e[i2] = 0; }
-        if (34 + ws(b) + 6 + ws(e) < 196) ts(34 + ws(b) + 6, y + (big ? 1 : 0), e, sel ? col : G3);
-        if (v->rec[i]) { rect(200, y + 2, 36, 15, TE_RED); ts(206, y + 1, "REC", WHITE); }
-        else if (v->solo[i]) { rect(200, y + 2, 36, 15, WHITE); ts(202, y + 1, "SOLO", RGB(0, 0, 0)); }
-        else if (v->mute[i]) ts(204, y + 1, "MUTE", G3);
-        for (int j = 0; j < 16; j++) {
-            uint8_t f = v->cells[i][j];
-            int x = 34 + j * 10;
-            if (f & UC_OUT) continue;
-            uint16_t cc = (f & UC_NOTE) ? (silent ? G3 : sel ? col : dm) : G1;
-            rect(x, y + sy, 8, sh, cc);
-            if ((f & UC_NOTE) && !sel && !silent) rect(x, y + sy, 8, 2, col);
-            if (f & UC_PLAY) rect(x, y + sy + sh + 1, 8, 2, WHITE);
+        uint16_t col = v->col[i], pn = sel ? F_LIT : F_PANEL;
+        char b[24], nm[2] = { (char)('1' + i), 0 };
+        const char *tag = v->rec[i] ? "REC" : v->solo[i] ? "SOLO" : v->mute[i] ? "MUTE" : 0;
+        int end = 200;                                   /* the name's room: up to its tag */
+        gfx_rfill(2, y, 236, rh - 2, 3, pn);
+        if (sel) gfx_rframe(2, y, 236, rh - 2, 3, 1, col);
+        gfx_disc(10, y + 7, 3, silent ? F_RAISE : F_GRN);    /* its light: on while it sounds */
+        tt(7, y + 14, nm, col);
+        if (tag) {
+            int w = wt(tag), box = v->rec[i] || v->solo[i]; end -= w + 6;
+            if (box) rect(end, y + 1, w + 6, 12, v->rec[i] ? TE_RED : WHITE);
+            tt(end + 3, y + 2, tag, v->rec[i] ? WHITE : box ? RGB(0, 0, 0) : F_ORG);
+            end -= 4;
         }
-        rect(198, y + sy + 2, 38, 5, G1);
-        if (!silent) rect(198, y + sy + 2, v->level[i] * 38 / 100, 5, sel ? col : G3);
+        int xe = 19;
+        if (v->sound[i]) {
+            int c = 0, room = end - 19;
+            for (; v->sound[i][c] && c < 23; c++) b[c] = v->sound[i][c];
+            b[c] = 0;
+            for (int k = 96; k >= 70 && wt(b) > room; k -= 6) gfx_condense(k);
+            while (c && wt(b) > room) { do c--; while (c && ((uint8_t)b[c] & 0xC0) == 0x80); b[c] = 0; }
+            xe = tt(19, y + 3, b, silent ? F_DIM : WHITE); gfx_condense(100);
+        }
+        const char *kd = v->kind[i];                     /* its engine, on the track you are on */
+        if (sel && kd && xe + 6 + wt(kd) <= end) tt(xe + 6, y + 3, kd, F_DIM);
+        for (int j = 0; j < 16; j++) {                   /* its steps, raised keys, every other beat tinted */
+            uint8_t f = v->cells[i][j];
+            int x = 19 + j * 11 + j / 4 * 2;
+            if (f & UC_OUT) continue;
+            uint16_t cc = f & UC_NOTE ? C_HI : C_DIM;
+            if (j & 4) cc = gfx_mix(cc, f & UC_NOTE ? RGB(255, 120, 80) : RGB(190, 20, 10), 9);
+            if (silent) cc = gfx_mix(pn, cc, 16);
+            bev(x, y + 16, 10, 8, cc);
+            if (f & UC_PLAY) rect(x, y + 25, 10, 1, F_ORG);
+        }
+        vbar(209, y + 3, 11, rh - 8, v->mute[i] ? 0 : v->level[i], !sel);   /* its level; what it plays now */
+        vbar(223, y + 3, 11, rh - 8, v->meter[i], 0);
     }
     dials(v, 184, v->toast ? v->toast : v->info, v->toast && v->toast_kind);
 }
@@ -756,7 +845,7 @@ static float atan2_(float y, float x)                    /* radians, to about 1e
     if (x < 0.0f) r = 3.1415927f - r;
     return y < 0.0f ? -r : r;
 }
-static void dial3(int cx, int cy, int r, int t, int val, uint16_t c, uint16_t needle)
+static void dial3(int cx, int cy, int r, int t, int val, uint16_t c, uint16_t needle, uint16_t bg)
 {
     if (!gfx_visible(cx - r - 1, cy - r - 1, 2 * r + 3, 2 * r + 3)) return;
     /* a ring of 270 degrees open at the bottom, lit up to the value: each pixel's distance (the ring, its edges
@@ -771,12 +860,13 @@ static void dial3(int cx, int cy, int r, int t, int val, uint16_t c, uint16_t ne
         float a = atan2_(dy, dx) * 57.29578f;                 /* degrees, from the right, counter-clockwise */
         float pos = (225.0f - (a < -90.0f ? a + 360.0f : a)) / 270.0f;   /* 0 at its start (down left) .. 1 */
         if (pos < 0.0f || pos > 1.0f) continue;               /* the gap at the bottom */
-        uint16_t px = pos <= u + 0.004f ? c : gfx_mix(BG, c, 9);
-        gfx_fill(x, y, 1, 1, gfx_mix(BG, px, (unsigned)(cov * 32.0f + 0.5f)));
+        uint16_t px = pos <= u + 0.004f && val ? c : F_WELL;
+        gfx_fill(x, y, 1, 1, gfx_mix(bg, px, (unsigned)(cov * 32.0f + 0.5f)));
     }
+    gfx_disc(cx, cy, r - t - 1, gfx_mix(BG, WHITE, 9));    /* (Fruity Sloops) its cap */
     /* the needle, from the centre */
     float sn, cs; sincos_((225.0f - 270.0f * u) * 0.017453293f, &sn, &cs);
-    for (float s = 0.0f; s < ro - 1.5f; s += 0.5f) {
+    for (float s = 0.0f; s < ri; s += 0.5f) {
         float fx = (float)cx + cs * s, fy = (float)cy - sn * s;
         gfx_fill((int)(fx - 0.5f), (int)(fy - 0.5f), 2, 2, needle);
     }
@@ -784,15 +874,16 @@ static void dial3(int cx, int cy, int r, int t, int val, uint16_t c, uint16_t ne
 static void footer3(const ui_view *v)
 {
     if (!gfx_visible(0, FOOT_Y, GFX_W, GFX_H - FOOT_Y)) return;
+    rect(0, FOOT_Y, 240, GFX_H - FOOT_Y, F_PANEL); rect(0, FOOT_Y, 240, 1, F_WELL);
     for (int i = 0; i < 4; i++) {
         const ui_knob *k = &v->knob[i];
         int x = i * 60, top = FOOT_Y;
         if (!k->label || !k->label[0]) continue;
         uint16_t kc = ui_knob_col[i];
-        if (k->dial && k->bar >= 0) dial3(x + 30, top + 12, 12, 4, k->bar, kc, k->hot ? YEL : TXT);
-        else if (k->dial) gfx_rframe(x + 18, top, 24, 24, 12, 2, gfx_mix(BG, kc, 12));
+        if (k->dial && k->bar >= 0) dial3(x + 30, top + 13, 12, 4, k->bar, kc, k->hot ? YEL : TXT, F_PANEL);
+        else if (k->dial) gfx_rframe(x + 18, top, 24, 24, 12, 2, gfx_mix(F_PANEL, kc, 12));
         else gfx_rfill(x + 8, top + 9, 44, 5, 2, kc);
-        fit3(&font_s, x + 2, top + 26, 56, font_s.cap, k->label, k->hot ? YEL : DIM, 1);
+        ttc(x + 30, top + 27, k->label, 58, k->hot ? YEL : F_DIM);
         fit3(&font_m, x + 2, top + 40, 56, font_m.cap, k->value, k->hot ? YEL : TXT, 1);   /* (3.3.6: 2 px up, the battery's line under) */
     }
 }

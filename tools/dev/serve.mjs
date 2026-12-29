@@ -11,7 +11,7 @@ const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", "
 const files = {
   "/": "tools/dev/web/index.html", "/emu.js": "tools/dev/web/emu.js", "/worker.js": "tools/dev/web/worker.js",
   "/audio.js": "tools/dev/web/audio.js", "/midi-bridge.js": "tools/dev/web/midi-bridge.js",
-  "/jit.js": ".dev/emu-web/jit.js", "/fm1.wasm": ".dev/emu-web/fm1_web.wasm", "/fw.area": "build/fw/fw.area", "/editor": "web/editor.html",
+  "/jit.js": ".dev/emu-web/jit.js", "/fm1.wasm": ".dev/emu-web/fm1_web.wasm", "/fw.bin": "build/fw/fw.area", "/editor": "web/editor.html",
 };
 export function serve(port = 0) {
   const s = http.createServer(async (q, r) => {

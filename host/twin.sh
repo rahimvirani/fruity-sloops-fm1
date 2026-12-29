@@ -6,16 +6,26 @@ T=./build/twin; O=build/tw
 export ASAN_OPTIONS=detect_leaks=0:handle_segv=0:allow_user_segv_handler=1:handle_sigfpe=0
 export UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1
 MS=${1:-120}; SEEDS=${2:-"1 2 3"}; CUTS=${CUTS:-"11 12 13 14 15 16 17 18"}
-fail=0
+# (Fruity Sloops) TWIN_JOBS scenarios at once (one core left free); one that starts from the flash another left waits for it
+JOBS=${TWIN_JOBS:-$(n=$(nproc 2>/dev/null || echo 2); [ "$n" -gt 1 ] && echo $((n - 1)) || echo 1)}
+mkdir -p $O; rm -rf $O/.run; mkdir -p $O/.run
+trap 'kill $(jobs -p) 2>/dev/null; exit 130' INT TERM
+done_() { while [ ! -e $O/.run/$1.done ]; do sleep 0.4; done; }   # until scenario $1 has ended
+slot() { while :; do i=1; while [ $i -le $JOBS ]; do mkdir $O/.run/slot$i 2>/dev/null && { S_=$i; return; }; i=$((i + 1)); done; sleep 0.4; done; }
 same() {  # the state a scenario saved, found again by the next start
+  ( done_ $1; done_ $2
   if diff -q $O/$1/end-state.txt $O/$2/boot-state.txt > /dev/null 2>&1; then printf '%-22s ok  the state saved came back\n' "$1 = $2"
-  else printf '%-22s FAIL\n' "$1 = $2"; diff $O/$1/end-state.txt $O/$2/boot-state.txt | head -6; fail=1; fi
+  else printf '%-22s FAIL\n%s\n' "$1 = $2" "$(diff $O/$1/end-state.txt $O/$2/boot-state.txt 2>&1 | head -6)"; : > $O/.run/fail; fi ) &
 }
 run() {   # name scenario flash_in seed
-  mkdir -p $O/$1
+  rm -rf $O/$1; mkdir -p $O/$1
+  ( case $3 in $O/*/flash.bin) d=${3#$O/}; done_ ${d%/flash.bin};; esac
+  slot
   if timeout 900 $T $2 $O/$1 $3 ${4:-1} > $O/$1/log.txt 2>&1; then r=0; else r=$?; fi
-  printf '%-22s %s  %s\n' "$1" "$([ $r = 0 ] && echo ok || echo "FAIL ($r)")" "$(grep '^TWIN:' $O/$1/log.txt | tail -1 | cut -c7-)"
-  [ $r = 0 ] || { fail=1; grep -E "FAIL|ERROR|runtime error|TWIN: the|!! TWIN" $O/$1/log.txt | head -8; }
+  rmdir $O/.run/slot$S_; : > $O/.run/$1.done
+  [ $r = 0 ] || : > $O/.run/fail
+  printf '%-22s %s  %s%s\n' "$1" "$([ $r = 0 ] && echo ok || echo "FAIL ($r)")" "$(grep '^TWIN:' $O/$1/log.txt | tail -1 | cut -c7-)" \
+    "$([ $r = 0 ] || { echo; grep -E "FAIL|ERROR|runtime error|TWIN: the|!! TWIN" $O/$1/log.txt | head -8; })" ) &
 }
 run boot boot -
 TWIN_C1BAD=0 run core2-check core2 -     # 3.4.5, issues #40, #57: a second core that reads wrong: found at the start...
@@ -105,4 +115,5 @@ for s in $SEEDS $CUTS; do
   run aftercut-$s aftercut $O/cut-$s/flash.bin $s
 done
 for s in $SEEDS; do TWIN_DENORM=1 TWIN_SECS=$MS run monkey-$s monkey - $s; run monkey-$s-reboot reboot $O/monkey-$s/flash.bin; same monkey-$s monkey-$s-reboot; done
-exit $fail
+wait
+[ ! -e $O/.run/fail ]

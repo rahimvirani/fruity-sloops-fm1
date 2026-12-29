@@ -707,7 +707,7 @@ static void sc_editor(void)                   /* the editor reads and writes pro
     uint8_t th[40]; memcpy(th, "THM2", 4); memcpy(th + 4, "TWIN    ", 8);
     for (int i = 12; i < 36; i++) th[i] = (uint8_t)(i * 37);
     uint32_t tc = crc32_ieee(0, th, 36); th[36] = (uint8_t)tc; th[37] = (uint8_t)(tc >> 8); th[38] = (uint8_t)(tc >> 16); th[39] = (uint8_t)(tc >> 24);
-    EXPECT(tw_ed(ED_THEME, th, 40, rep, &rn, 3000) == ED_THEME && rep[0] == UI_NTHEMES, "THEME not taken");
+    EXPECT(tw_ed(ED_THEME, th, 40, rep, &rn, 3000) == ED_THEME && rep[0] == UI_YOURS, "THEME not taken");
     wait_saved(3000); wait_ms(500);
     shot("theme");
     /* a sample sent while a USER SOUND is chosen on the panel: the panel waits (EDITOR BUSY), nothing lost */
@@ -1893,7 +1893,7 @@ static void sc_selwalk(void)
     { uint8_t t[40] = { 0x54, 0x48, 0x4D, 0x32, 'T', 'W', 'I', 'N' }; for (int k = 0; k < 5; k++) { t[12 + 2 * k] = (uint8_t)(k * 40); t[13 + 2 * k] = (uint8_t)(k * 40); }
       t[34] = 0x1F; t[35] = 0xF8;                                        /* (magenta) */
       uint32_t c = crc32_ieee(0, t, 36); t[36] = (uint8_t)c; t[37] = (uint8_t)(c >> 8); t[38] = (uint8_t)(c >> 16); t[39] = (uint8_t)(c >> 24);
-      memcpy(us_theme, t, 40); scr_color = UI_NTHEMES; color_apply(); EXPECT(TRK_COL[4] == 0xF81F, "your theme: synth 4's colour %04X", TRK_COL[4]);
+      memcpy(us_theme, t, 40); scr_color = UI_YOURS; color_apply(); EXPECT(TRK_COL[4] == 0xF81F, "your theme: synth 4's colour %04X", TRK_COL[4]);
       t[34] = t[35] = 0; c = crc32_ieee(0, t, 36); t[36] = (uint8_t)c; t[37] = (uint8_t)(c >> 8); t[38] = (uint8_t)(c >> 16); t[39] = (uint8_t)(c >> 24);
       memcpy(us_theme, t, 40); color_apply(); EXPECT(TRK_COL[4] == RGB(240, 110, 200), "an older theme: synth 4 not its default (%04X)", TRK_COL[4]);
       scr_color = 0; color_apply(); }
