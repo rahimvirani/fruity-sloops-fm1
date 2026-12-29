@@ -73,7 +73,7 @@ memory SLOOP already has, or free some first (moving rarely used code from RAM t
 
 | # | Item | Where | Verdict | What was checked, what it needs |
 |---|---|---|---|---|
-| 16 | Free space by trimming factory samples | FM-1 | Feasible | Must come first. Dropping BREAK frees about 16 KB; it is used by a preset, which then needs another sound. Which samples go is a choice to listen to |
+| 16 | Free space by trimming factory sounds | FM-1 | Feasible | Must come first. Techno and alien-like sounds go first. Those are made by code, so they are small: 22 sounds and 8 drum kits are about 3 KB. The BREAK loop is 16 KB (with its sounds BREAK 16, CHOP 8, REVERSE; USR SLICE stays, for one's own samples). Together about 19 KB. SLOOP 3 projects using a removed sound need a check |
 | 17 | CoralFlower chords in place of SLOOP's chord mode | FM-1 | Tight | Its chord code was linked into a trial build: +8,380 bytes of flash (up to 1,670 back from what it replaces), +384 bytes of RAM, leaving 92 in the largest area. Not called or played yet. CoralFlower builds up to 12 notes and a SLOOP track plays 8 at most, so big chords are thinned |
 | 18 | Lock, Hold, second key layout | FM-1 | Tight | Part of the same chord code; a few bytes of RAM each |
 | 19 | Automatic inversions | FM-1 | Tight | As 18 |
