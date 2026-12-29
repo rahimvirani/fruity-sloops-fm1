@@ -775,7 +775,7 @@ static void usr_test(void)
     smp_user_scan(1, 0);
 }
 
-/* SLICE: BREAK's hits found; each slice sounds and ends at its length; ONE ignores the release, GATE does not; LOOP
+/* SLICE on a bar of drums (tests/data/break.slot, SLOOP 3's built-in BREAK as a user slot): its hits found; each slice sounds and ends at its length; ONE ignores the release, GATE does not; LOOP
  * repeats; a slice backwards is that slice forwards reversed (sample for sample, the decoder states found along it);
  * a user slot slices too */
 static float slc_buf[96000];
@@ -819,11 +819,18 @@ static double corr(const float *a, const int16_t *b, int n)
     double c = sab - sa * sb / n, va = saa - sa * sa / n, vb = sbb - sb * sb / n;
     return va > 0 && vb > 0 ? c / sqrt(va * vb) : 0;
 }
+static void bar_load(uint8_t *s)                            /* the bar of drums into a slot's image */
+{
+    FILE *f = fopen("tests/data/break.slot", "rb");
+    memset(s, 0xFF, SMP_USR_SIZE);
+    CHECK(f && fread(s, 1, SMP_USR_SIZE, f) > 512, "tests/data/break.slot not read");
+    if (f) fclose(f);
+}
 static int slice_play(int e[8], int note, int hold_blocks, int blocks, float *keep);
 static void break_slots_test(void)
 {
-    /* the BREAK decoded (its material), cut at 8 points, each slice encoded from 0, 0 into USR1 at 44.1 kHz */
-    int bz = smp_break_zone(); const smp_zone *b0 = smp_zone_at(bz); const uint8_t *d = smp_data() + b0->off;
+    /* the bar decoded (its material), cut at 8 points, each slice encoded from 0, 0 into USR1 at 44.1 kHz */
+    static uint8_t bar[SMP_USR_SIZE]; bar_load(bar); const smp_zone *b0 = (const smp_zone *)(const void *)(bar + 32); const uint8_t *d = bar + 512 + b0->off;
     int n = b0->n < 32000u ? (int)b0->n : 32000, pred = 0, idx = 0;
     for (int i = 0; i < n; i++) {
         uint32_t c = (i & 1) ? d[i >> 1] >> 4 : d[i >> 1] & 15u; int step = smp_ima_step[idx], vd = step >> 3;
@@ -848,7 +855,7 @@ static void break_slots_test(void)
     }
     uslot[16] = (uint8_t)off; uslot[17] = (uint8_t)(off >> 8); uslot[18] = (uint8_t)(off >> 16); uslot[19] = 0;
     smp_user_scan(0, uslot);
-    const slc_tab *t = &slc_tabs[1];
+    const slc_tab *t = SLC_TAB(1);
     printf("  a break from the editor: %d slices (brk %d), %u samples\n", t->non, t->brk, t->len);
     CHECK(t->brk == nz && t->non == nz && t->len >= (uint32_t)cut[nz], "a slot of zones: its slices (brk %d, non %d)", t->brk, t->non);
     /* each slice is its zone: heard as the break's part there, ONE to its end; whatever DIV */
@@ -889,18 +896,23 @@ static void break_slots_test(void)
     CHECK(!dbad, "the drums' USR kit: %d pads not their slice", dbad);
     /* a single zone: as before (cut by DIV, its hits) */
     uslot[6] = 1; smp_user_scan(0, uslot);
-    CHECK(slc_tabs[1].brk == 0 && slc_tabs[1].len == (uint32_t)(cut[1] - cut[0]), "one zone taken as slices (brk %d)", slc_tabs[1].brk);
+    CHECK(SLC_TAB(1)->brk == 0 && SLC_TAB(1)->len == (uint32_t)(cut[1] - cut[0]), "one zone taken as slices (brk %d)", SLC_TAB(1)->brk);
     smp_user_scan(0, 0);
-    CHECK(slc_tabs[1].len == 0 && slc_tabs[1].brk == 0, "USR1 dropped (a break)");
+    CHECK(SLC_TAB(1)->len == 0 && SLC_TAB(1)->brk == 0, "USR1 dropped (a break)");
 }
 static void slice_test(void)
 {
     printf("slice\n");
-    const slc_tab *br = &slc_tabs[0];
+    /* NONE, or an empty slot: silent (SLOOP 3 played its BREAK) */
+    { int e0[8] = { 0, 2, 0, 0, 0, 0, 127, 127 }, e1[8] = { 1, 2, 0, 0, 0, 0, 127, 127 };
+      CHECK(slice_play(e0, 60, 40, 60, 0) < 0 && slice_play(e1, 60, 40, 60, 0) < 0, "SLICE without a sample sounds"); }
+    static uint8_t bar[SMP_USR_SIZE]; bar_load(bar); smp_user_scan(0, bar);
+    { int e0[8] = { 0, 2, 0, 0, 0, 0, 127, 127 }; CHECK(slice_play(e0, 60, 40, 60, 0) < 0, "SRC NONE sounds with USR1 filled"); }
+    const slc_tab *br = SLC_TAB(1);
     printf("  BREAK: %u samples, %d hits\n", br->len, br->non);
     CHECK(br->len > 20000 && br->non >= 6 && br->non <= 16, "BREAK: len %u, hits %d (its kicks and snares at least)", br->len, br->non);
     /* DIV 16 at 16 kHz, 120 BPM: a slice is 125 ms = 86 blocks; ONE plays it whole even when released at once */
-    int e[8] = { 0, 2, 0, 0, 0, 0, 127, 127 };
+    int e[8] = { 1, 2, 0, 0, 0, 0, 127, 127 };
     int one = slice_play(e, 60, 2, 200, 0);
     e[4] = 1; int gate = slice_play(e, 60, 10, 200, 0);
     e[4] = 2; int loop = slice_play(e, 60, 180, 220, 0);
@@ -910,12 +922,12 @@ static void slice_test(void)
     CHECK(loop >= 178, "LOOP: repeats while held (block %d)", loop);
     /* every slice of every division sounds */
     int silent = 0;
-    for (int dv = 0; dv <= 4; dv++) for (int j = 0; j < 8; j++) { int f[8] = { 0, dv, 0, 0, 0, 0, 127, 127 }; double a = 0;
+    for (int dv = 0; dv <= 4; dv++) for (int j = 0; j < 8; j++) { int f[8] = { 1, dv, 0, 0, 0, 0, 127, 127 }; double a = 0;
         slice_play(f, 60 + j, 4, 30, slc_buf); for (int i = 256; i < 30 * GB_BLOCK; i++) a += (double)slc_buf[i] * slc_buf[i]; if (a < 1e-6) silent++; }
     CHECK(!silent, "%d slices silent", silent);
     /* backwards = forwards reversed: slice 5 of 16 (TONE open, no DECAY), the whole slice at the material's rate x 2.756 */
     static float fw[96000], bw[96000];
-    int f1[8] = { 0, 2, 0, 0, 0, 0, 127, 127 }, f2[8] = { 0, 2, 0, 0, 0, 1, 127, 127 };
+    int f1[8] = { 1, 2, 0, 0, 0, 0, 127, 127 }, f2[8] = { 1, 2, 0, 0, 0, 1, 127, 127 };
     int lf = slice_play(f1, 65, 2, 120, fw), lb = slice_play(f2, 65, 2, 120, bw);
     float pf = 0, pb = 0; for (int i = 0; i < 120 * GB_BLOCK; i++) { pf = fmaxf(pf, fabsf(fw[i])); pb = fmaxf(pb, fabsf(bw[i])); }
     /* the hit is at the forward slice's start: backwards, its loudest part comes at the end */
@@ -924,7 +936,7 @@ static void slice_test(void)
     CHECK(pf > 0.03f && pb > 0.03f && fabsf(pf - pb) < 0.3f * pf && af < ab && abs(lf - lb) <= 3, "REV: not the slice reversed");   /* (3.3.1: the BREAK played with the right kit, slice 5 a hat: 0.05 -> 0.03) */
     /* AUTO: a slice per hit, each starting loud */
     int quiet = 0;
-    for (int j = 0; j < br->non; j++) { int f[8] = { 0, 4, 0, 0, 0, 0, 127, 127 }; slice_play(f, 60 + j, 2, 20, slc_buf);
+    for (int j = 0; j < br->non; j++) { int f[8] = { 1, 4, 0, 0, 0, 0, 127, 127 }; slice_play(f, 60 + j, 2, 20, slc_buf);
         float pk = 0; for (int i = 0; i < 12 * GB_BLOCK; i++) pk = fmaxf(pk, fabsf(slc_buf[i])); if (pk < 0.03f) quiet++; }
     CHECK(!quiet, "AUTO: %d slices do not start on a hit", quiet);
     /* a user slot: the bank's piano zone, sliced */
@@ -934,14 +946,14 @@ static void slice_test(void)
     memcpy(uslot + 512, smp_data() + z.off, nb); z.off = 0; z.lo = 0; z.hi = 127; memcpy(uslot + 32, &z, 28);
     uslot[16] = (uint8_t)nb; uslot[17] = (uint8_t)(nb >> 8); uslot[18] = (uint8_t)(nb >> 16); uslot[19] = 0;
     smp_user_scan(0, uslot);
-    CHECK(slc_tabs[1].len == z.n, "USR1 not scanned (%u)", slc_tabs[1].len);
+    CHECK(SLC_TAB(1)->len == z.n, "USR1 not scanned (%u)", SLC_TAB(1)->len);
     int us[8] = { 1, 3, 0, 0, 0, 0, 127, 127 }, ur[8] = { 1, 3, 0, 0, 0, 1, 127, 127 }; double ua = 0, ub = 0;
     slice_play(us, 60 + 20, 2, 60, slc_buf); for (int i = 0; i < 60 * GB_BLOCK; i++) ua += fabs(slc_buf[i]);
     slice_play(ur, 60 + 20, 2, 60, slc_buf); for (int i = 0; i < 60 * GB_BLOCK; i++) ub += fabs(slc_buf[i]);
-    printf("  USR1: %u samples, %d hits; slice 20 of 32: %.2f, backwards %.2f\n", slc_tabs[1].len, slc_tabs[1].non, ua, ub);
+    printf("  USR1: %u samples, %d hits; slice 20 of 32: %.2f, backwards %.2f\n", SLC_TAB(1)->len, SLC_TAB(1)->non, ua, ub);
     CHECK(ua > 1 && ub > 1, "USR1's slices silent");
     smp_user_scan(0, 0);
-    CHECK(slc_tabs[1].len == 0, "USR1 dropped");
+    CHECK(SLC_TAB(1)->len == 0, "USR1 dropped");
     break_slots_test();
 }
 

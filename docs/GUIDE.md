@@ -209,12 +209,12 @@ shows the level again within a second.
 
 ## SLICE: a sample in slices
 
-Choose BREAK 16, CHOP 8, REVERSE or USR SLICE in PRESETS (category FX). Each key plays a slice, **the lowest
+Send a sample to USR1 with the web editor, then choose USR SLICE in PRESETS (category FX). Each key plays a slice, **the lowest
 first** (in MIDI, note 60 is slice 1); the sequencer plays the slices in the order you write.
 
 | Value | What it does |
 |---|---|
-| SRC | **BREAK** (a bar of acoustic drums at 120 BPM, built in) or **USR1–4** (the slot's first sample, or a break cut in the editor: its slices; empty: BREAK) |
+| SRC | **USR1–4** (the slot's first sample, or a break cut in the editor: its slices; empty: silent), or **NONE** (silent: what a SLOOP 3 project on its built-in BREAK shows here) |
 | DIV | **4, 8, 16, 32** equal slices, or **AUTO**: one per hit (found for you); **EDIT**: a break cut in the editor, its own slices |
 | STRT | shifts the slices along the keys |
 | PTCH | faster = higher (the key doesn't change the pitch) |
@@ -223,7 +223,10 @@ first** (in MIDI, note 60 is slice 1); the sequencer plays the slices in the ord
 | DCAY | a fade over the slice (127: none) |
 | TONE | a gentle filter |
 
-At 120 BPM and DIV 16, the BREAK's slices fall on the steps: playing the 16 in order gives the bar back.
+One bar of drums at DIV 16: its slices fall on the steps, so playing the 16 in order gives the bar back.
+
+Fruity Sloops has no built-in drum loop: SLOOP 3's BREAK, with BREAK 16, CHOP 8 and REVERSE, made room for the chords
+and the Playlist. A SLOOP 3 project that used them opens with USR SLICE there, silent until you choose a slot.
 
 **Your own breaks (3.3.6), with the web editor:** Samples, **as a BREAK (slices)**, choose the file (or ● RECORD).
 Put START and END around the bars, then cut it: **AUTO** (a slice per hit, up to 8, 12 or 16), **GRID** (4, 8 or 16

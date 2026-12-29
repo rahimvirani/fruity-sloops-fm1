@@ -34,4 +34,5 @@ float preset_gain(int i);          /* (a synth track takes any synth sound, any 
 int preset_trans(int i);                                 /* its TRANS (semitones), 0 none */
 const uint8_t *preset_arp(int i);                        /* its arpeggio (MODE RATE OCT GATE, SLOOP's), 0 none */
 /* SLOOP 2.8's sound k of engine e (its order): ours, -1 none (a project of SLOOP's, its sounds) */
+int preset_old(int i);                                   /* a sound's number in a SLOOP 3 project or favourite: ours */
 int preset_of_sloop(int e, int k);

@@ -11,13 +11,12 @@ typedef struct { uint32_t magic; uint16_t ver, nsets, nzones, rsv; uint32_t data
 /* after the sets and the zones: each zone's first seek point (u32), then the seek points: the decoder's state every 512
  * samples of a zone from its start (predictor in bits 0..15, step index above) */
 #define SMP_MAGIC 0x42533353u               /* "S3SB" */
-enum { SK_PIANO, SK_ONESHOT, SK_SUS, SK_KIT, SK_SLICE };   /* SK_SLICE: SLICE's BREAK, after the others: not a set of SAMPLE / GRAIN */
+enum { SK_PIANO, SK_ONESHOT, SK_SUS, SK_KIT };
 extern const uint8_t *gb_bank;              /* the bank's image (0: none) */
 extern volatile uint8_t gb_flash_ok;        /* 0 while the flash window is off: nothing may read the bank */
 int smp_bank_ok(void);                      /* the bank is there and well formed (checked once: smp_bank_set) */
 void smp_bank_set(const uint8_t *img);      /* (main loop, the window on) */
-int smp_nsets(void);                        /* SAMPLE's and GRAIN's sets (BREAK is not one) */
-int smp_break_zone(void);                   /* SLICE's BREAK: its zone, -1 if the bank has none */
+int smp_nsets(void);                        /* SAMPLE's and GRAIN's sets */
 const smp_set *smp_set_at(int k);
 const smp_zone *smp_zone_at(int k);
 const uint8_t *smp_data(void);

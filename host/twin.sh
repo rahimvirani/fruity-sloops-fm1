@@ -69,6 +69,8 @@ run calib-reboot reboot $O/calib/flash.bin
 same calib calib-reboot
 run rescue rescue $O/boot/flash.bin
 run play play -
+run slice345 slice345 -                  # Fruity Sloops: a SLOOP 3 project on SLICE's sounds that are gone here
+run slice345-back slice345-back $O/slice345/flash.bin
 run play-reboot reboot $O/play/flash.bin
 same play play-reboot
 run sample sample -

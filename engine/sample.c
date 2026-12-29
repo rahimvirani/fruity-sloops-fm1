@@ -21,17 +21,13 @@ GB_SMALL void smp_bank_set(const uint8_t *img)
 {
     const smp_head *h = (const smp_head *)(const void *)img;
     gb_bank = img; bank_ok = 0;
-    for (int k = 0; k < SLC_SRCS; k++) slice_drop(k);          /* (SLICE's tables: in RAM written before read) */
+    for (int k = 1; k < SLC_SRCS; k++) slice_drop(k);          /* (SLICE's tables: in RAM written before read) */
     if (!img || h->magic != SMP_MAGIC || h->ver != 4 || !h->nsets || h->nsets > 32 || h->nzones > 512) return;
     if (h->data_off < 32u + 16u * h->nsets + 32u * h->nzones + 4u * h->nseek) return;
     const smp_zone *z = (const smp_zone *)(const void *)(img + 32 + 16 * h->nsets);
     for (int i = 0; i < h->nzones; i++)
         if (z[i].off + (z[i].n + 1u) / 2u > h->data_len || z[i].idx > 88 || !z[i].rate || z[i].ls > z[i].le) return;
     bank_ok = 1;
-    slice_scan(0);                                             /* (SLICE's BREAK: its hits) */
-#ifndef __PI32V2__
-    slice_scan_all();                                          /* (the PC: at once) */
-#endif
 }
 int smp_bank_ok(void) { return bank_ok; }
 #ifndef __PI32V2__
@@ -46,19 +42,7 @@ int smp_bank_load(const char *path)
     return bank_ok;
 }
 #endif
-int smp_nsets(void)
-{
-    if (!bank_ok) return 0;
-    int n = H()->nsets;
-    while (n > 0 && smp_set_at(n - 1)->kind == SK_SLICE) n--;     /* (BREAK, last: SLICE's only) */
-    return n;
-}
-int smp_break_zone(void)
-{
-    if (!bank_ok) return -1;
-    for (int k = H()->nsets - 1; k >= 0 && smp_set_at(k)->kind == SK_SLICE; k--) if (smp_set_at(k)->nz) return smp_set_at(k)->z0;
-    return -1;
-}
+int smp_nsets(void) { return bank_ok ? H()->nsets : 0; }
 const smp_set *smp_set_at(int k) { return (const smp_set *)(const void *)(gb_bank + 32 + 16 * k); }
 const smp_zone *smp_zone_at(int k) { return (const smp_zone *)(const void *)(gb_bank + 32 + 16 * H()->nsets + 28 * k); }
 const uint8_t *smp_data(void) { return gb_bank + H()->data_off; }

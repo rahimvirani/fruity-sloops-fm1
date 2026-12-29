@@ -1,11 +1,11 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * SLICE (slice.h): the voices. Note n plays slice (n - 60 + START) mod the slice count: the lowest key is slice 0.
- *   E0 SRC   BREAK USR1..USR4 (an empty slot: BREAK)     E1 DIV   4 8 16 32 AUTO      E2 START  0..31: the first slice
+ *   E0 SRC   NONE USR1..USR4 (NONE, an empty slot: silent)     E1 DIV   4 8 16 32 AUTO      E2 START  0..31: the first slice
  *   E3 PITCH -24..+24 semitones (varispeed: faster is higher; the note does not change it)
  *   E4 MODE  ONE (to the slice's end, the key's release ignored), GATE (until released: the ADSR), LOOP (while held)
  *   E5 REV   backwards          E6 DECAY  a fade over the slice (127: none)          E7 TONE   a gentle low-pass
- * A slice starts after its decoder state is found: the nearest known state before it (512 samples away at most in
- * the bank, a 32nd of a user slot), decoded forwards, 4096 samples a block at most (silent meanwhile: a few ms at
+ * A slice starts after its decoder state is found: the nearest known state before it (a 32nd of the
+ * slot away at most), decoded forwards, 4096 samples a block at most (silent meanwhile: a few ms at
  * worst). Backwards, that first pass runs on through the slice and keeps its state at 20 points: a window of 40
  * samples is decoded forwards from the nearest one and read from its top down. A new slice fades in over a block;
  * the last 1.5 ms of one fade out (no click at the cut). */
@@ -13,8 +13,8 @@
 #include "sample.h"
 #include "slice.h"
 
-slc_tab slc_tabs[SLC_SRCS] GB_LOWRAM;                      /* (written by slice_scan, len 0 until then: cleared at the start, fw/main.c) */
-static const gb_pd ED[8] = { { 0, 4, 0 }, { 0, 4, 2 }, { 0, 31, 0 }, { -24, 24, 0 }, { 0, 2, 0 }, { 0, 1, 0 }, { 0, 127, 127 }, { 0, 127, 127 } };
+slc_tab slc_tabs[SLC_SRCS - 1] GB_LOWRAM;                      /* (written by slice_scan, len 0 until then: cleared at the start, fw/main.c) */
+static const gb_pd ED[8] = { { 0, 4, 1 }, { 0, 4, 2 }, { 0, 31, 0 }, { -24, 24, 0 }, { 0, 2, 0 }, { 0, 1, 0 }, { 0, 127, 127 }, { 0, 127, 127 } };
 enum { PH_DEAD, PH_SEEK, PH_PLAY };
 enum { M_ONE, M_GATE, M_LOOP };
 #define SV(v) (v)->s.slc
@@ -26,11 +26,10 @@ _Static_assert(sizeof(((gb_voice *)0)->s.slc) <= 232, "a SLICE voice in the voic
 
 int slice_zone(int src)
 {
-    if (src <= 0) return smp_break_zone();
-    if (src > SMP_NUSR || !smp_user_nz(src - 1)) return -1;
+    if (src <= 0 || src > SMP_NUSR || !smp_user_nz(src - 1)) return -1;
     return (int)(SMP_USR | (uint32_t)(src - 1) << 5);
 }
-void slice_drop(int src) { if (src >= 0 && src < SLC_SRCS) { slc_tabs[src].len = 0; slc_tabs[src].non = 0xFF; slc_tabs[src].brk = 0; } }   /* (0xFF: a scan under way stops) */
+void slice_drop(int src) { if (src >= 1 && src < SLC_SRCS) { SLC_TAB(src)->len = 0; SLC_TAB(src)->non = 0xFF; SLC_TAB(src)->brk = 0; } }   /* (0xFF: a scan under way stops) */
 
 /* the decoder, one sample (the bank's IMA ADPCM, sample.c's tables) */
 __attribute__((noinline)) static int dec1(const uint8_t *d, uint32_t off, uint32_t pos, int16_t *pred, uint8_t *idx)
@@ -46,13 +45,12 @@ __attribute__((noinline)) static int dec1(const uint8_t *d, uint32_t off, uint32
     return *pred;
 }
 /* the nearest known decoder state at or before pos: its position, its state */
-static uint32_t known_state(int src, uint32_t zi, uint32_t len, uint32_t pos, uint32_t *st)
+static uint32_t known_state(int src, uint32_t len, uint32_t pos, uint32_t *st)
 {
-    if (!(zi & SMP_USR)) { uint32_t k = pos >> SMP_SEEK_SHIFT; *st = smp_seek((int)zi, k); return k << SMP_SEEK_SHIFT; }
     uint32_t k = (uint32_t)((uint64_t)pos * SLC_GRID / len), at;
     if (k >= SLC_GRID) k = SLC_GRID - 1;
     while (k && (at = (uint32_t)((uint64_t)k * len / SLC_GRID)) > pos) k--;
-    *st = slc_tabs[src].grid[k];
+    *st = SLC_TAB(src)->grid[k];
     return (uint32_t)((uint64_t)k * len / SLC_GRID);
 }
 
@@ -60,11 +58,10 @@ GB_SMALL static void slc_start(gb_voice *v, const gb_patch *p, int fresh)
 {
     (void)fresh;
     SV(v).phase = PH_DEAD;
-    if (!smp_bank_ok() || !gb_flash_ok) return;
+    if (!gb_flash_ok) return;
     int src = gb_ev(p, 0), zi = slice_zone(src);
-    if (zi < 0 || !slc_tabs[src].len) { src = 0; zi = slice_zone(0); }
-    if (zi < 0 || !slc_tabs[src].len) return;
-    const slc_tab *t = &slc_tabs[src];
+    if (zi < 0 || !SLC_TAB(src)->len) return;
+    const slc_tab *t = SLC_TAB(src);
     uint32_t len = t->len, div = (uint32_t)gb_ev(p, 1), n = div < 4u ? 4u << div : (t->non ? t->non : 1u), a, b;
     if (t->brk) n = t->brk;                               /* (3.3.6) its zones: slice j is zone j, from its start */
     int j = ((int)v->note - 60 + gb_ev(p, 2)) % (int)n; if (j < 0) j += (int)n;
@@ -78,7 +75,7 @@ GB_SMALL static void slc_start(gb_voice *v, const gb_patch *p, int fresh)
     else { a = (uint32_t)t->on[j] * 4u; b = (uint32_t)j + 1u < t->non ? (uint32_t)t->on[j + 1] * 4u : len; }
     if (b > len) b = len;
     if (b <= a + 16u) return;
-    uint32_t st, at = known_state(src, (uint32_t)zi, len, a, &st);
+    uint32_t st, at = known_state(src, len, a, &st);
     SV(v).zone = (uint16_t)zi; SV(v).src = (uint8_t)src; SV(v).a = a; SV(v).b = b;
     SV(v).pos = at; SV(v).pred = (int16_t)(st & 0xFFFFu); SV(v).idx = (uint8_t)((st >> 16) & 127u);
 go:
@@ -115,7 +112,7 @@ static int slc_render(gb_voice *v, const gb_patch *p, const gb_mod *m, float *ou
     if (!gb_flash_ok) return 1;                            /* (a save: the flash is not to be read; silent, waiting) */
     const smp_zone *z = smp_zone_of(SV(v).zone);
     const uint8_t *d = smp_zone_data(SV(v).zone);
-    if (!slc_tabs[SV(v).src].len || z->n < SV(v).b) { SV(v).phase = PH_DEAD; v->eg = EG_IDLE; return 0; }   /* (its slot rewritten) */
+    if (!SLC_TAB(SV(v).src)->len || z->n < SV(v).b) { SV(v).phase = PH_DEAD; v->eg = EG_IDLE; return 0; }   /* (its slot rewritten) */
     if (SV(v).phase == PH_SEEK) {
         uint32_t pos = SV(v).pos, tgt = SV(v).tgt, a = SV(v).a, len = SV(v).b - a; int left = SEEK_BUDGET;
         int16_t pr = SV(v).pred; uint8_t ix = SV(v).idx;

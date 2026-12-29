@@ -2,7 +2,7 @@
  * SLICE's tables (slice.h): run in the main loop, from the flash window (fw/ram.ld .xtext), when a material comes
  * (the start, a user slot written by the editor). Two passes over its first sample:
  *   1. the largest step between two samples (what a hat, a snare, a click make) and the largest sample;
- *   2. hops of 32 samples: a user slot's decoder states at 32 points; a hit where a hop's step peak (or its plain
+ *   2. hops of 32 samples: the slot's decoder states at 32 points; a hit where a hop's step peak (or its plain
  *      peak: low hits) rises past 1.75 x its follower (decaying a sixteenth / a sixty-fourth a hop: a low tone's
  *      cycles are not rises), above 1/12 (1/8) of the largest, at least 50 ms after the last hit. The slice starts
  *      a hop before (a little pre-roll, never after the hit).
@@ -29,8 +29,8 @@ static int dec(const uint8_t *d, uint32_t off, uint32_t pos, int *pred, int *idx
 static struct { int8_t src; uint8_t pass, pending; uint32_t pos, len, k, last, h0, gap; int pred, idx, prev, pkd, pkr, thd, thr, envd, envr; } SC = { .src = -1 };
 void slice_scan(int src)
 {
-    if (src < 0 || src >= SLC_SRCS) return;
-    slc_tabs[src].len = 0; slc_tabs[src].non = 0;
+    if (src < 1 || src >= SLC_SRCS) return;
+    SLC_TAB(src)->len = 0; SLC_TAB(src)->non = 0;
     SC.pending |= (uint8_t)(1u << src);
     if (SC.src == src) SC.src = -1;                        /* (begun again) */
 }
@@ -44,19 +44,19 @@ int slice_scan_poll(void)                                  /* 1 while there is s
         int zi = slice_zone(s);
         if (zi < 0) return SC.pending != 0;
         const smp_zone *z = smp_zone_of((uint32_t)zi);
-        if (s >= 1 && smp_user_nz(s - 1) >= 2) {           /* (3.3.6) zones in order: they are the slices, nothing to scan */
+        if (smp_user_nz(s - 1) >= 2) {           /* (3.3.6) zones in order: they are the slices, nothing to scan */
             int nz = smp_user_nz(s - 1); uint32_t end = 0, ok = 1;
             for (int k = 0; k < nz && ok; k++) { const smp_zone *q = smp_zone_of(SMP_USR | (uint32_t)(s - 1) << 5 | (uint32_t)k);
                 if (q->n < 64u || (k && q->off < end)) ok = 0;
                 end = q->off + (q->n + 1u) / 2u;
             }
-            if (ok) { slc_tab *t = &slc_tabs[s]; t->non = (uint8_t)nz; t->brk = (uint8_t)nz; t->len = 2u * (end - z->off); return SC.pending != 0; }
+            if (ok) { slc_tab *t = SLC_TAB(s); t->non = (uint8_t)nz; t->brk = (uint8_t)nz; t->len = 2u * (end - z->off); return SC.pending != 0; }
         }
-        slc_tabs[s].brk = 0;
+        SLC_TAB(s)->brk = 0;
         if (z->n < 64u || z->n > 4u * 65535u) return SC.pending != 0;
         SC.src = (int8_t)s; SC.pass = 1; SC.pos = 0; SC.len = z->n; SC.pred = SC.idx = SC.prev = SC.pkd = SC.pkr = 0;
     }
-    slc_tab *t = &slc_tabs[SC.src];
+    slc_tab *t = SLC_TAB(SC.src);
     if (t->non == 0xFF) { SC.src = -1; return SC.pending != 0; }   /* (its material dropped: slice_drop) */
     int zi = slice_zone(SC.src);
     if (zi < 0) { SC.src = -1; return 1; }

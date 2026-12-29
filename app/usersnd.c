@@ -47,7 +47,8 @@ void us_from_bytes(const uint8_t *b, int n)
     used = 0;
     int fv = n >= US_FILE_FV && b[US_LEN] == 'F' && b[US_LEN + 1] == 'V';
     for (int i = 0; i < 40; i++) us_theme[i] = n >= US_FILE ? b[US_FILE_FV + i] : 0;
-    for (int i = 0; i < US_NFAV; i++) us_fav[i] = fv ? (uint16_t)(b[US_LEN + 2 + 2 * i] | b[US_LEN + 3 + 2 * i] << 8) : 0xFFFFu;
+    for (int i = 0; i < US_NFAV; i++) us_fav[i] = fv ? (uint16_t)preset_old(b[US_LEN + 2 + 2 * i] | b[US_LEN + 3 + 2 * i] << 8) : 0xFFFFu;
+    for (int i = 1; i < US_NFAV; i++) for (int j = 0; j < i; j++) if (us_fav[i] == us_fav[j]) us_fav[i] = 0xFFFFu;   /* (SLOOP 3's SLICE sounds, one here: once) */
     for (int k = 0; k < US_N; k++) {
         us_sound s; names[k][0] = 0;
         if (!ok_head(b, n) || !us_get(b, k, &s)) continue;

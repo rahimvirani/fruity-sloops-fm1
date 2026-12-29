@@ -336,9 +336,8 @@ int sloop_sound(const uint8_t *src, int t, gb_sound *s)
         if (pi >= 0) preset_apply(s, t, pi); else gb_patch_default(&k->patch, gb_sloop_eng[e]);
         sound_from(src, tk, &k->patch);
     } else if (e == 12) {                                /* SLICE (SLOOP's builds that have it): ours, its values as they are */
-        pi = -1;
-        for (int i = 0; i < gb_npresets && pi < 0; i++) if (gb_presets[i].engine == ENG_SLICE && (int)k0 == i - (gb_npresets - 4)) pi = i;
-        if (pi >= 0) preset_apply(s, t, pi); else gb_patch_default(&k->patch, ENG_SLICE);
+        pi = gb_npresets - 1;                            /* (its four are USR SLICE: preset_old) */
+        preset_apply(s, t, pi);
         sound_from(src, tk, &k->patch);
     } else pi = sound_of(e, k0), preset_apply(s, t, pi);   /* (an engine not here: the nearest of its kind) */
     return pi;

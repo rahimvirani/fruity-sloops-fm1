@@ -5,6 +5,7 @@
 # (IMA ADPCM, a seek point every 1024 samples) and added to the bank as its last set, BREAK (kind 4: not one of
 # SAMPLE's or GRAIN's sets, engine/sample.h). Written for this project; the pattern is our own.
 #   tools/mkbreak.py assets/samples.bin OUT.bin [RATE]
+# Fruity Sloops (2026-12-29): no longer in the bank (tools/bankdrop.py took it out); kept as tests/data/break.slot.
 import struct, sys, zlib
 import numpy as np
 

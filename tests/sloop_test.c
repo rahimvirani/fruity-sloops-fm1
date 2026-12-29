@@ -165,6 +165,15 @@ int main(void)
         us_from_bytes(bank, US_LEN);
         CHECK(us_fav[0] == 0xFFFF && us_used(19), "a bank without favourites");
     }
+    /* SLOOP 3's numbers for SLICE's four sounds (190..193, three gone here): all USR SLICE, a favourite of them once */
+    {
+        int us = gb_npresets - 1; static uint8_t bank[US_FILE]; memset(bank, 0xFF, sizeof bank);
+        CHECK(us == 190 && !strcmp(gb_presets[us].name, "USR SLICE"), "USR SLICE is not the last sound (%d)", us);
+        for (int i = -1; i < 1100; i++) CHECK(preset_old(i) == (i >= 190 && i <= 193 ? us : i), "SLOOP 3's sound %d as %d", i, preset_old(i));
+        for (int i = 0; i < US_NFAV; i++) us_fav[i] = 0xFFFF;
+        us_fav[0] = 191; us_fav[1] = 5; us_fav[2] = 193; us_fav[3] = US_BASE + 2; us_fav_put(bank); us_from_bytes(bank, US_FILE);
+        CHECK(us_fav[0] == us && us_fav[1] == 5 && us_fav[2] == 0xFFFF && us_fav[3] == US_BASE + 2, "SLOOP 3's favourites (%d %d %d %d)", us_fav[0], us_fav[1], us_fav[2], us_fav[3]);
+    }
     printf("%d checks, %d failed\n", checks, fails);
     return fails != 0;
 }

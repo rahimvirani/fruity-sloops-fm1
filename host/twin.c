@@ -968,20 +968,65 @@ static void sc_settings(void)
     tap(B_HOME); wait_ms(300);
     save_and_wait();
 }
-/* the sounds people reach first: SLICE's four (each key a slice), the arpeggiator, the piano roll from the editor */
+/* the bar of drums of the tests (tests/data/break.slot, SLOOP 3's BREAK) into slot k, as the editor sends a sample */
+static void bar_into(int k)
+{
+    FILE *f = fopen("tests/data/break.slot", "rb");
+    memset(tw_slot, 0xFF, sizeof tw_slot);
+    EXPECT(f && fread(tw_slot, 1, sizeof tw_slot, f) > 512, "tests/data/break.slot not read");
+    if (f) fclose(f);
+    int nz = send_sample(k, tw_slot[16] | (uint32_t)tw_slot[17] << 8 | (uint32_t)tw_slot[18] << 16, 384);
+    EXPECT(nz == 1, "the bar of drums not taken (%d)", nz);
+    wait_ms(1500);                                        /* (its hits found, a part at a time) */
+}
 static int preset_named(const char *n) { for (int i = 0; i < gb_npresets; i++) if (!strcmp(gb_presets[i].name, n)) return i; return -1; }
+/* a SLOOP 3 project and favourites on SLICE's sounds, three of them gone here (190..193 there): saved with its numbers ... */
+static void sc_slice345(void)
+{
+    static const int OLD[NTRK] = { 190, 191, 193, 0, 192 };
+    boot_wait();
+    for (int t = 0; t < NTRK; t++) if (t != 3) {
+        apply_preset(t, preset_named("USR SLICE")); gb_patch_set(&S.trk[t].patch, SP_E0, OLD[t] == 193 ? 1 : 0); base_of_track(t);
+        preset_of[t] = t == 1 ? -OLD[t] - 2 : OLD[t];     /* (track 2: edited) */
+    }
+    ps_all(); PS.s[0][3].preset = 193; PS.s[0][4].preset = -192 - 2;
+    us_fav[0] = 192; us_fav[1] = 7; us_fav[2] = 193; fav_changed(); wait_ms(2500); wait_saved(4000);
+    save_and_wait();
+}
+static void sc_slice345_back(void)                        /* ... and opened: USR SLICE, its SRC as saved, no sound of another number */
+{
+    boot_wait();
+    int us = preset_named("USR SLICE");
+    EXPECT(proj_used, "no project");
+    EXPECT(preset_of[0] == us && preset_of[1] == -us - 2 && preset_of[2] == us && preset_of[4] == us, "the tracks' sounds: %d %d %d %d", preset_of[0], preset_of[1], preset_of[2], preset_of[4]);
+    EXPECT(PS.s[0][3].preset == us && PS.s[0][4].preset == -us - 2, "the patterns' sounds: %d %d", PS.s[0][3].preset, PS.s[0][4].preset);
+    for (int t = 0; t < NTRK; t++) if (t != 3) EXPECT(S.trk[t].patch.engine == ENG_SLICE && gb_ev(&S.trk[t].patch, 0) == (t == 2), "track %d: engine %d, SRC %d", t + 1, S.trk[t].patch.engine, gb_ev(&S.trk[t].patch, 0));
+    EXPECT(us_fav[0] == us && us_fav[1] == 7 && us_fav[2] == 0xFFFF, "the favourites: %d %d %d", us_fav[0], us_fav[1], us_fav[2]);
+    trk = 0; tap(B_HOME); wait_ms(300); shot("slice345");
+    keydown(3); double pk = peak_over(300); keyup(3);
+    EXPECT(pk < 0.0001, "SRC NONE is not silent (%.4f)", pk);
+    check_project_roundtrip("a SLOOP 3 project with SLICE's sounds");
+}
+/* the sounds people reach first: USR SLICE (each key a slice), the arpeggiator, the piano roll from the editor */
 static void sc_play(void)
 {
     boot_wait();
     trk = 0;
-    static const char *const SL[4] = { "BREAK 16", "CHOP 8", "REVERSE", "USR SLICE" };
+    int np = preset_named("USR SLICE"); EXPECT(np >= 0, "no preset USR SLICE");
+    tap(B_HOME); wait_ms(1500);                           /* (the start's logo gone) */
+    uint32_t mm = msg_mark(); apply_preset(0, np);
+    EXPECT(wait_msg(mm, "USR1 IS EMPTY", 1000), "USR SLICE without a sample: not said");
+    shot("slice-empty");
+    bar_into(0);
+    static const uint8_t EV[4][8] = { { 1, 2, 0, 24, 0, 0 }, { 1, 1, 0, 24, 1, 0 }, { 1, 2, 0, 22, 0, 1 }, { 1, 4, 0, 24, 0, 0 } };   /* DIV 16; 8, GATE; 16 backwards; AUTO (PTCH + 24) */
     for (int i = 0; i < 4; i++) {
-        int np = preset_named(SL[i]); EXPECT(np >= 0, "no preset %s", SL[i]); if (np < 0) continue;
-        apply_preset(0, np); wait_ms(200);
+        apply_preset(0, np);
+        for (int k = 0; k < 6; k++) gb_patch_set(&S.trk[0].patch, SP_E0 + k, k == 3 ? EV[i][k] - 24 : EV[i][k]);
+        base_of_track(0); wait_ms(200);
         int quiet = 0;
         for (int k = 0; k < 16; k++) { keydown(k); double pk = peak_over(120); keyup(k); wait_ms(40); if (pk < 0.001) quiet++; }   /* (3.4.0: the DAC 6 dB lower, the threshold too) */
-        printf("[%8.3f]    %s: %d of 16 keys silent\n", tw_s(), SL[i], quiet);
-        EXPECT(quiet <= 2, "%s: %d keys silent", SL[i], quiet);
+        printf("[%8.3f]    USR SLICE %d: %d of 16 keys silent\n", tw_s(), i, quiet);
+        EXPECT(quiet <= 2, "USR SLICE %d: %d keys silent", i, quiet);
         char nm[32]; snprintf(nm, sizeof nm, "slice-%d", i + 1); shot(nm);
     }
     /* the arpeggiator: a chord held, notes come one after another */
@@ -2366,9 +2411,9 @@ static void sc_film2(void)
         seg_film_open(); tap(B_PLAY); mark("play");
         film_wait(3000); tap(B_SEQ); mark("grid"); film_wait(12500);
     } else if (!strcmp(seg, "slice")) {
-        /* breakbeat, 95: the BREAK cut in 16, its slices played out of order, a double bass, horn stabs */
+        /* breakbeat, 95: a bar of drums in USR1 cut in 16, its slices played out of order, a double bass, horn stabs */
         seg_reset(95, 10);
-        set_sound(0, "BREAK 16"); set_sound(1, "UP BASS"); set_sound(2, "HORN STAB"); set_sound(3, "BOOMBAP"); set_sound(4, "JAZZ ORGAN");
+        bar_into(0); set_sound(0, "USR SLICE"); gb_patch_set(&S.trk[0].patch, SP_E0 + 1, 2); base_of_track(0); set_sound(1, "UP BASS"); set_sound(2, "HORN STAB"); set_sound(3, "BOOMBAP"); set_sound(4, "JAZZ ORGAN");
         lvl(0, .85f); lvl(1, .6f); lvl(2, .3f); lvl(3, .0f); lvl(4, .16f);
         seq_set_len(&Q, 0, 32); seq_set_len(&Q, 1, 32); seq_set_len(&Q, 2, 32); seq_set_len(&Q, 4, 32);
         static const int SL[32] = { 0, 1, 2, 3, 4, 5, 2, 7, 8, 9, 10, 11, 12, 13, 4, 15, 0, 1, 2, 3, 4, 0, 6, 7, 8, 9, 4, 11, 12, 4, 14, 15 };
@@ -3066,7 +3111,7 @@ static const struct { const char *name; void (*fn)(void); } SC[] = {
     { "freetake", sc_freetake }, { "drums285", sc_drums285 }, { "savestutter", sc_savestutter }, { "savepat", sc_savepat }, { "oversave", sc_oversave }, { "recsave", sc_recsave }, { "sections", sc_sections },
     { "boot", sc_boot }, { "reboot", sc_reboot }, { "sounds", sc_sounds }, { "ukit", sc_ukit }, { "pages", sc_pages }, { "record", sc_record },
     { "powercut", sc_powercut }, { "aftercut", sc_after_cut }, { "sample", sc_sample }, { "editor", sc_editor },
-    { "monkey", sc_monkey }, { "import", sc_import }, { "midi", sc_midi }, { "rescue", sc_rescue }, { "calib", sc_calib }, { "settings", sc_settings }, { "play", sc_play }, { "levels", sc_levels }, { "mixui", sc_mixui }, { "fx", sc_fx }, { "editor2", sc_editor2 }, { "serve", sc_serve }, { "vis", sc_vis }, { "banksave", sc_banksave }, { "punch", sc_punch }, { "film", sc_film }, { "inst", sc_inst }, { "lowend", sc_lowend }, { "tour", sc_tour }, { "saveproj", sc_saveproj }, { "selwalk", sc_selwalk }, { "punchsnd", sc_punchsnd }, { "midiimp", sc_midiimp }, { "arpall", sc_arpall }, { "chordrec", sc_chordrec }, { "songeng", sc_songeng }, { "midi2", sc_midi2 }, { "savecrackle", sc_savecrackle }, { "pagecost", sc_pagecost }, { "punchbig", sc_punchbig }, { "film2", sc_film2 }, { "bigproj", sc_bigproj }, { "bigcut", sc_bigcut }, { "punch2", sc_punch2 }, { "crumb", sc_crumb }, { "core2", sc_core2 }, { "issues345", sc_issues345 }, { "mix345", sc_mix345 }, { "saveload", sc_saveload }, { "nan", sc_nan } };
+    { "monkey", sc_monkey }, { "import", sc_import }, { "midi", sc_midi }, { "rescue", sc_rescue }, { "calib", sc_calib }, { "settings", sc_settings }, { "play", sc_play }, { "slice345", sc_slice345 }, { "slice345-back", sc_slice345_back }, { "levels", sc_levels }, { "mixui", sc_mixui }, { "fx", sc_fx }, { "editor2", sc_editor2 }, { "serve", sc_serve }, { "vis", sc_vis }, { "banksave", sc_banksave }, { "punch", sc_punch }, { "film", sc_film }, { "inst", sc_inst }, { "lowend", sc_lowend }, { "tour", sc_tour }, { "saveproj", sc_saveproj }, { "selwalk", sc_selwalk }, { "punchsnd", sc_punchsnd }, { "midiimp", sc_midiimp }, { "arpall", sc_arpall }, { "chordrec", sc_chordrec }, { "songeng", sc_songeng }, { "midi2", sc_midi2 }, { "savecrackle", sc_savecrackle }, { "pagecost", sc_pagecost }, { "punchbig", sc_punchbig }, { "film2", sc_film2 }, { "bigproj", sc_bigproj }, { "bigcut", sc_bigcut }, { "punch2", sc_punch2 }, { "crumb", sc_crumb }, { "core2", sc_core2 }, { "issues345", sc_issues345 }, { "mix345", sc_mix345 }, { "saveload", sc_saveload }, { "nan", sc_nan } };
 static void (*tw_sc)(void);
 static void *tw_script(void *arg)
 {

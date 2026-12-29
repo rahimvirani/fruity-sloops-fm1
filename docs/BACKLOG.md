@@ -25,17 +25,17 @@ for feasibility on 2026-12-29, with no FM-1 at hand.
 
 ## The room on the FM-1
 
-Measured on the unmodified 3.4.5 build (`sh tools/dev/size.sh`):
+Measured with `sh tools/dev/size.sh`, on the unmodified 3.4.5 build and after BREAK went (16):
 
-| | Free |
-|---|---|
-| Flash for firmware, before the sample bank | 32 bytes |
-| Flash after the sample bank | 118 bytes |
-| Flash window (address room for code run from flash) | 72,796 bytes |
-| RAM | 812 bytes, in three areas (476 + 184 + 152) |
+| | Free in 3.4.5 | Free now |
+|---|---|---|
+| Flash for firmware, before the sample bank | 32 bytes | 16,376 bytes |
+| Flash after the sample bank | 118 bytes | 246 bytes |
+| Flash window (address room for code run from flash) | 72,796 bytes | 72,848 bytes |
+| RAM, in three areas | 812 bytes (476 + 184 + 152) | 1,172 bytes (668 + 184 + 320) |
 
-So nothing fits until factory samples are trimmed (16), and **RAM is the tightest limit**: every firmware item must reuse
-memory SLOOP already has, or free some first (moving rarely used code from RAM to flash).
+**RAM is the tightest limit**: every firmware item must reuse memory SLOOP already has, or free some first (moving
+rarely used code from RAM to flash).
 
 ## The backlog
 
@@ -44,7 +44,7 @@ memory SLOOP already has, or free some first (moving rarely used code from RAM t
 | # | Item | Where | Verdict | What was checked, what it needs |
 |---|---|---|---|---|
 | 1 | Playable browser emulator that talks to the app | Tools | Proven, built | The unchanged firmware runs in a browser and SLOOP's web editor connects to it, plays it and saves, on both chips ([EMULATOR.md](EMULATOR.md)). Needed a patch: fm1-emu's browser version had no USB, and the emulator could not read saves back. Left: its speed on a phone or laptop |
-| 2 | Mockups of every FL-style screen and of the phone app | Design | Feasible | SLOOP's screens are drawn by code that also runs on a PC (`make test` writes them out) |
+| 2 | Mockups of every FL-style screen and of the phone app | Design | **Approved** (2026-12-29) | Six FM-1 screens and five of the app; the other FM-1 pages follow the same look. SLOOP's screens are drawn by code that also runs on a PC (`make test` writes them out) |
 | 3 | Build the firmware, measure the free space | FM-1 | Proven | Builds with the pinned toolchain; figures above |
 | 4 | Name, credits, unofficial notice | Both | Feasible | Text only. GPL-3.0 stays; SLOOP 3 and CoralFlower credited |
 
@@ -73,7 +73,7 @@ memory SLOOP already has, or free some first (moving rarely used code from RAM t
 
 | # | Item | Where | Verdict | What was checked, what it needs |
 |---|---|---|---|---|
-| 16 | Free space by trimming factory sounds | FM-1 | Feasible | Must come first. Techno and alien-like sounds go first. Those are made by code, so they are small: 22 sounds and 8 drum kits are about 3 KB. The BREAK loop is 16 KB (with its sounds BREAK 16, CHOP 8, REVERSE; USR SLICE stays, for one's own samples). Together about 19 KB. SLOOP 3 projects using a removed sound need a check |
+| 16 | Free space by trimming factory sounds | FM-1 | **Done** (2026-12-29) | The built-in BREAK loop and its three sounds (BREAK 16, CHOP 8, REVERSE) are out; USR SLICE stays, for one's own samples. 16,376 bytes free for the firmware (32 before). SLOOP 3 projects open, those tracks on USR SLICE, silent until a slot is chosen (checked with a project saved by 3.4.5). A SLOOP 3 track that started from one of the three but played one's own sample is about 9 dB quieter. If more room is needed: 22 techno and chip sounds and 8 kits, about 3 KB |
 | 17 | CoralFlower chords in place of SLOOP's chord mode | FM-1 | Tight | Its chord code was linked into a trial build: +8,380 bytes of flash (up to 1,670 back from what it replaces), +384 bytes of RAM, leaving 92 in the largest area. Not called or played yet. CoralFlower builds up to 12 notes and a SLOOP track plays 8 at most, so big chords are thinned |
 | 18 | Lock, Hold, second key layout | FM-1 | Tight | Part of the same chord code; a few bytes of RAM each |
 | 19 | Automatic inversions | FM-1 | Tight | As 18 |

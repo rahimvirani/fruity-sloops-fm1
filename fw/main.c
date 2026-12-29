@@ -930,7 +930,7 @@ COLD static void param_text(char *b, int engine, int pi, float x)
     case PF_LIST:
         if (engine == ENG_SLICE && pi == 1 && S.trk[trk].patch.engine == ENG_SLICE) {   /* (3.3.6) a break cut in the editor: its own slices */
             int src = gb_ev(&S.trk[trk].patch, 0);
-            if (src > 0 && src < SLC_SRCS && slc_tabs[src].brk) { p = put_s(b, "EDIT"); break; }
+            if (src > 0 && src < SLC_SRCS && SLC_TAB(src)->brk) { p = put_s(b, "EDIT"); break; }
         }
         if (engine == ENG_DRUM && pi == 0 && v >= GB_KIT_USR && v < GB_KIT_USR + 4) { p = put_s(b, uk_name(v)); break; }   /* (3.3.6) a slot as a kit: its sample's name */
         p = put_s(b, d->ch && v - r->min < d->n ? d->ch[v - r->min] : "?"); break;
@@ -2131,7 +2131,7 @@ COLD static void load_after(project_extra *xp)
             harm[t].chord = x.harm[t][3]; harm[t].transpose = (int8_t)(x.harm[t][4] - 64);
         }
         for (int t = 0; t < NTRK; t++) {                     /* (bit 7: edited since) */
-            int k = x.preset16[t] & 0x7FFF;
+            int k = preset_old(x.preset16[t] & 0x7FFF);
             preset_of[t] = x.preset16[t] != 0xFFFF && preset_valid(k, S.trk[t].patch.engine) ? (x.preset16[t] & 0x8000 ? -k - 2 : k) : -1;
             S.trk[t].patch.gain = gain_of(preset_of[t]);
         }
@@ -2142,7 +2142,7 @@ COLD static void load_after(project_extra *xp)
             PS.cur[t] = (uint8_t)cur;
             if (!x.keep_got[t]) keep[t] = Q.t[t].pat[cur];   /* (an older project: as it is) */
         }
-        for (int t = 0; t < NTRK; t++) for (int i = 0; i < SEQ_NPAT; i++) if (PS.s[t][i].preset != -1) PS.s[t][i].gain = (uint16_t)(gain_of(PS.s[t][i].preset) * 1000.0f + 0.5f);   /* (3.4.5: the sounds' levels as they are now, each pattern's too) */
+        for (int t = 0; t < NTRK; t++) for (int i = 0; i < SEQ_NPAT; i++) if (PS.s[t][i].preset != -1) { int k = PS.s[t][i].preset; PS.s[t][i].preset = (int16_t)(k < 0 ? -preset_old(-k - 2) - 2 : preset_old(k)); PS.s[t][i].gain = (uint16_t)(gain_of(PS.s[t][i].preset) * 1000.0f + 0.5f); }   /* (3.4.5: the sounds' levels as they are now, each pattern's too) */
         if (x.home[78] != MIX_345) mix_345();
         saved_len = proj_measure(&saved_crc);                /* what it is now, to know when it changes */
     }
@@ -3886,6 +3886,11 @@ COLD static void fav_save(void)
     if (store_sounds_begin(sbuf, US_FILE)) { say_bad("SAVE: ERROR"); return; }
     saving = 1; saving_shown = 0; saving_snd = 4;
 }
+COLD static int slice_empty(int np)                     /* (Fruity Sloops) USR SLICE with nothing in USR1 is silent: said, 1 */
+{
+    if (gb_presets[np].engine != ENG_SLICE || smp_user_nz(gb_presets[np].e[0] - 1)) return 0;
+    say("USR1 IS EMPTY"); return 1;
+}
 COLD static int snd_load(int f)                          /* a sound onto the track chosen: 1 if it is there now */
 {
     if (f >= UK_BASE) return apply_ukit(trk, f - UK_BASE);
@@ -3928,7 +3933,7 @@ COLD static void apply_preset(int t, int np)             /* a track's sound: a p
     char b[40], *p = put_s(b, gb_kind_name[gb_presets[np].kind]); p = put_s(p, " · "); p = put_s(p, gb_presets[np].name);
     p = put_s(p, " · "); p = put_u(p, (uint32_t)r); *p++ = '/'; p = put_u(p, (uint32_t)n); *p = 0;
     if (t != trk) { p = put_s(b, "TRACK "); p = put_u(p, (uint32_t)POS[t] + 1u); p = put_s(p, " · "); p = put_s(p, gb_presets[np].name); *p = 0; }
-    say(b);
+    if (!slice_empty(np)) say(b);
 }
 /* ---------------------------------------------------------------- SOUNDS: the categories, the favourites */
 COLD static int sb_cat_ok(int c)                         /* a category this track has */
@@ -4708,7 +4713,7 @@ COLD static int save_now(void)
 COLD __attribute__((noinline)) static void boot_flash(void)
 {
     /* the projects: SPI0 taken from the flash window (we run from RAM), the last project back */
-    smp_bank_set((const uint8_t *)(uintptr_t)(FLASH_WIN + 0x45A00u));   /* the sample bank (flash 0x49A00 since 3.4.5, tools/mkfw.py BANK_AT), checked once */
+    smp_bank_set((const uint8_t *)(uintptr_t)(FLASH_WIN + 0x49900u));   /* the sample bank (flash 0x4D900, tools/mkfw.py BANK_AT), checked once */
     BOOT_STEP(8);
     flash_ok = flash_open() == 0;
     if (flash_ok) {
@@ -4792,7 +4797,7 @@ COLD __attribute__((noinline)) static void boot_flash(void)
             static const uint32_t AT[SMP_NUSR] = { 0xA0000u, 0xB4000u, 0xC8000u, 0xE7000u };
             smp_user_scan(k, (const uint8_t *)(uintptr_t)(FLASH_WIN + AT[k] - 0x4000u));
         }
-        slice_scan_all();                                 /* (SLICE's tables: BREAK, the user slots; before the sound) */
+        slice_scan_all();                                 /* (SLICE's tables: the user slots; before the sound) */
         BOOT_STEP(13);
         {                                                 /* SYN1..SYN4: SLOOP's (else as SLOOP starts them); its MIDI */
             int n = sloop_obj(flash_read, 0, sbuf, 3840u);

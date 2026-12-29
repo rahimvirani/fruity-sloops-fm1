@@ -63,11 +63,9 @@ for name, eng, kind, p in rows:
 for k, name in enumerate(KITS):
     out.append('    { %-14s ENG_DRUM, K_KIT, { %d, 0, 0, 0, 0, 0, 0, 0 }, { 0, 0, 0, 0 }, 0, 0, { 0, 0, 0, 0 }, { 0, 0, 0, 0 }, '
                '{ -1, -1, -1, -1, -1, -1, -1, -1 }, 1000 },' % ('"%s",' % name, k))
-# SLICE's sounds (not in SLOOP 2.8.5's release: ours, after everything else, so no sound's number moves)
-SLICES = [('BREAK 16', [0, 2, 0, 0, 0, 0, 127, 127], [0, 127, 127, 30], [0, 0, 0, 12]),
-          ('CHOP 8', [0, 1, 0, 0, 1, 0, 90, 110], [0, 127, 127, 12], [10, 0, 20, 10]),
-          ('REVERSE', [0, 2, 0, -2, 0, 1, 127, 100], [0, 127, 127, 30], [0, 0, 30, 30]),
-          ('USR SLICE', [1, 4, 0, 0, 0, 0, 127, 127], [0, 127, 127, 30], [0, 0, 0, 12])]
+# SLICE's sound (not in SLOOP 2.8.5's release: ours, after everything else, so no sound's number moves). SLOOP 3 has
+# three more before it, on its built-in BREAK, gone here (Fruity Sloops): preset_old (presets.c) reads its numbers
+SLICES = [('USR SLICE', [1, 4, 0, 0, 0, 0, 127, 127], [0, 127, 127, 30], [0, 0, 0, 12])]
 for name, e, env, fx in SLICES:
     out.append('    { %-14s ENG_SLICE, K_FX, { %s }, { %s }, 0, 0, { %s }, { 0, 0, 0, 0 }, { -1, -1, -1, -1, -1, -1, -1, -1 }, %d },' % (
         '"%s",' % name, ', '.join(map(c, e)), ', '.join(map(c, env)), ', '.join(map(c, fx)), round(gains.get(name, 1.0) * 1000)))

@@ -69,6 +69,9 @@ int preset_trans(int i)
     return 0;
 }
 const uint8_t *preset_arp(int i) { return i >= 0 && i < gb_npresets && gb_presets[i].arp[0] ? gb_presets[i].arp : 0; }
+/* SLOOP 3 (to 3.4.5) ends with SLICE's four: BREAK 16, CHOP 8, REVERSE (its built-in BREAK, gone here), USR SLICE. All
+ * four are USR SLICE now, our last sound. (New sounds would take their numbers: then a project must say whose it is.) */
+int preset_old(int i) { return i >= gb_npresets && i < gb_npresets + 3 ? gb_npresets - 1 : i; }
 int preset_of_sloop(int e, int k)
 {
     if (e < 0 || e >= 12 || k < 0 || k >= gb_sloop_n[e]) return -1;
