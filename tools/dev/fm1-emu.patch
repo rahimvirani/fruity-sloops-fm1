@@ -1,0 +1,121 @@
+diff --git a/crates/fm1-soc/src/lib.rs b/crates/fm1-soc/src/lib.rs
+index bbccae2..4f23b6b 100644
+--- a/crates/fm1-soc/src/lib.rs
++++ b/crates/fm1-soc/src/lib.rs
+@@ -1542,6 +1542,19 @@ impl Soc {
+                     self.sfr_set(addr, value);
+                 }
+             }
++            // Fruity Sloops (2026-12-29): CNT starts a DMA transfer of that many bytes, to or from RAM at ADR (CON bit 12:
++            // from the flash). SLOOP 3 reads its saves back so (its hal/fm1/flash.c flash_read)
++            Region::Spi0 if addr == spiflash::SPI0_BASE + 0xc => self.sfr_set(addr, value),
++            Region::Spi0 if addr == spiflash::SPI0_BASE + 0x10 => {
++                let (adr, rx) = (self.sfr_get(spiflash::SPI0_BASE + 0xc), self.flash.con & 0x1000 != 0);
++                for i in 0..value {
++                    let at = adr.wrapping_add(i);
++                    let out = if rx { 0xff } else { self.read8(at) };
++                    let got = self.flash.transfer(out);
++                    if rx { self.write8(at, got); }
++                }
++                self.flash.con |= 0x8000;
++            }
+             Region::Spi0 => {
+                 self.flash.write(addr, value);
+                 self.sync_xip();
+@@ -1909,6 +1922,23 @@ mod tests {
+         assert!(!soc.flash.busy());
+     }
+ 
++    #[test]
++    fn spi0_dma_reads_the_flash_into_ram() {
++        let mut soc = Soc::new(1 << 16, vec![0xaa; 0x80000]);
++        soc.flash.mem[0x7a100..0x7a104].copy_from_slice(&[0x47, 0x42, 0x50, 0x4a]);
++        let (spi, ram) = (spiflash::SPI0_BASE, 0x01c0_8000);
++        soc.write32(ram + 4, 0x1234_5678);
++        soc.write32(0x500c0, 0);
++        for b in [0x03, 0x07, 0xa1, 0x00] { soc.write32(spi + 8, b); }
++        soc.write32(spi, 0x5000);          // RX, pending cleared
++        assert_eq!(soc.read32(spi) & 0x8000, 0);
++        soc.write32(spi + 0xc, ram);
++        soc.write32(spi + 0x10, 4);
++        assert_eq!(soc.read32(spi) & 0x8000, 0x8000, "done");
++        soc.write32(0x500c0, 1);
++        assert_eq!((soc.read32(ram), soc.read32(ram + 4)), (0x4a50_4247, 0x1234_5678));
++    }
++
+     #[test]
+     fn a_restored_flash_shows_through_xip() {
+         // the installed window (xip) holds 0xaa; the saved chip has new bytes at 0x74000 (in the
+diff --git a/crates/fm1-soc/src/spiflash.rs b/crates/fm1-soc/src/spiflash.rs
+index 14f4817..7e97cda 100644
+--- a/crates/fm1-soc/src/spiflash.rs
++++ b/crates/fm1-soc/src/spiflash.rs
+@@ -144,7 +144,7 @@ impl SpiFlash {
+     }
+ 
+     /// One byte exchanged on MOSI; returns the byte on MISO.
+-    fn transfer(&mut self, out: u8) -> u8 {
++    pub(crate) fn transfer(&mut self, out: u8) -> u8 {
+         if !self.cs_low {
+             return 0xff;
+         }
+diff --git a/crates/fm1-web/src/lib.rs b/crates/fm1-web/src/lib.rs
+index a4b4f5e..de8f851 100644
+--- a/crates/fm1-web/src/lib.rs
++++ b/crates/fm1-web/src/lib.rs
+@@ -535,6 +535,55 @@ pub extern "C" fn fm1_midi(b: u32) {
+     }
+ }
+ 
++// ---- Fruity Sloops (2026-12-29): the FM-1's USB socket for the page, both ways (upstream's page has MIDI IN only)
++
++static mut USB_OUT: Vec<u8> = Vec::new();
++
++/// The USB cable in, to a host. After the boot, before the first render.
++#[no_mangle]
++pub extern "C" fn fm1_usb_plug() {
++    if let Some(m) = machine() { m.soc.usb_plug(); }
++}
++
++/// 1 once the firmware's USB device is configured by the host.
++#[no_mangle]
++pub extern "C" fn fm1_usb_ready() -> u32 {
++    machine().map_or(0, |m| m.soc.usb.product().is_some() as u32)
++}
++
++/// One complete MIDI message (SysEx included) from the computer to the FM-1.
++///
++/// # Safety
++/// As `fm1_boot`, for `ptr` / `len`.
++#[no_mangle]
++pub unsafe extern "C" fn fm1_usb_send(ptr: *mut u8, len: u32) {
++    let msg = unsafe { Vec::from_raw_parts(ptr, len as usize, len as usize) };
++    if let Some(m) = machine() { m.soc.usb.midi_send(&msg); }
++}
++
++/// The messages the FM-1 sent since the last call, at `fm1_usb_out`: each its length (u32, little endian), its
++/// bytes. Returns the bytes in all.
++#[no_mangle]
++#[allow(static_mut_refs)]
++pub extern "C" fn fm1_usb_take() -> u32 {
++    unsafe {
++        USB_OUT.clear();
++        if let Some(m) = machine() {
++            for msg in m.soc.usb.midi_take() {
++                USB_OUT.extend_from_slice(&(msg.len() as u32).to_le_bytes());
++                USB_OUT.extend_from_slice(&msg);
++            }
++        }
++        USB_OUT.len() as u32
++    }
++}
++
++#[no_mangle]
++#[allow(static_mut_refs)]
++pub extern "C" fn fm1_usb_out() -> *const u8 {
++    unsafe { USB_OUT.as_ptr() }
++}
++
+ /// The MASTER pot, 0..1023.
+ #[no_mangle]
+ pub extern "C" fn fm1_pot(v: u32) {

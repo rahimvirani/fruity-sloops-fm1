@@ -1,0 +1,131 @@
+# Fruity Sloops: the backlog
+
+Everything between SLOOP 3.4.5 (where this fork starts) and Fruity Sloops v1, in priority order. Each item was checked
+for feasibility on 2026-12-29, with no FM-1 at hand.
+
+**Verdicts**
+
+- **Proven**: the hard part was run, and worked (what was run is said).
+- **Feasible**: nothing in the way was found in the code or the measurements; not built yet.
+- **Tight**: feasible only if something else gives way (said).
+- **Needs hardware**: can be built now, but only a real FM-1 or phone can prove it.
+
+## Rules for every item
+
+1. **Both flash chips.** Every firmware build must work on the older FM-1s (Puya P25Q80, `0x856014`) and the newer ones
+   (UCUN UC25HQ80, `0xB36014`, sold since about autumn 2026). `make emu-test` runs on both. **That is not proof for the
+   real newer chip**: in the emulator the two differ only in the ID they answer. SLOOP 3 has code for the newer chip, but
+   no report of SLOOP 3 running on one was found.
+2. **A SLOOP user is at home at once.** Same pages, buttons and knobs. The exceptions agreed: chords, and the Playlist in
+   place of the song list.
+3. **The look of FL Studio, our own drawings.** No FL Studio logo, icon or artwork is copied.
+4. **SLOOP 3 projects still open.**
+5. **No public firmware before it has run on real FM-1s.**
+6. **App: iPhone first, Android at parity before the public announcement.**
+
+## The room on the FM-1
+
+Measured on the unmodified 3.4.5 build (`sh tools/dev/size.sh`):
+
+| | Free |
+|---|---|
+| Flash for firmware, before the sample bank | 32 bytes |
+| Flash after the sample bank | 118 bytes |
+| Flash window (address room for code run from flash) | 72,796 bytes |
+| RAM | 812 bytes, in three areas (476 + 184 + 152) |
+
+So nothing fits until factory samples are trimmed (16), and **RAM is the tightest limit**: every firmware item must reuse
+memory SLOOP already has, or free some first (moving rarely used code from RAM to flash).
+
+## The backlog
+
+### A. Foundation
+
+| # | Item | Where | Verdict | What was checked, what it needs |
+|---|---|---|---|---|
+| 1 | Playable browser emulator that talks to the app | Tools | Proven, built | The unchanged firmware runs in a browser and SLOOP's web editor connects to it, plays it and saves, on both chips ([EMULATOR.md](EMULATOR.md)). Needed a patch: fm1-emu's browser version had no USB, and the emulator could not read saves back. Left: its speed on a phone or laptop |
+| 2 | Mockups of every FL-style screen and of the phone app | Design | Feasible | SLOOP's screens are drawn by code that also runs on a PC (`make test` writes them out) |
+| 3 | Build the firmware, measure the free space | FM-1 | Proven | Builds with the pinned toolchain; figures above |
+| 4 | Name, credits, unofficial notice | Both | Feasible | Text only. GPL-3.0 stays; SLOOP 3 and CoralFlower credited |
+
+### B. Music out
+
+| # | Item | Where | Verdict | What was checked, what it needs |
+|---|---|---|---|---|
+| 5 | Phone app, FL-style layout | App | Feasible | A web app. On iPhone it needs a native shell for USB (34) |
+| 6 | Song to WAV, echo and reverb endings kept | App | Proven on a PC | A 7-bar song was saved, reloaded and exported with SLOOP's own code: 22 s of sound in 1.5 s, two exports identical, the ending faded to silence. The sound engine also ran in WebAssembly, sample for sample the same as on a PC. Left: the whole firmware in WebAssembly, and speed on a phone |
+| 7 | Stems to WAV | App | Proven on a PC | Five stems summed to the mix within 9 steps of 32,768. They must be made by turning the other tracks' levels to 0: SLOOP's solo did not sum (-25 dB error). The master limiter must be idle, so stems come out without it |
+| 8 | Project library with automatic backup | App | Feasible | The project now is read over USB (tested on the emulated FM-1). Also offer export to Files: a phone browser may clear a site's storage |
+| 9 | Whole-song MIDI file | App | Feasible | SLOOP's editor already makes one of a pattern; the song list is readable. Needs the patterns laid out along the song |
+| 10 | "Send to FL Studio" zip: stems, MIDI, tempo | App | Feasible | 7 and 9 in one file. A real FL Studio project file is not planned |
+
+### C. Sounds in
+
+| # | Item | Where | Verdict | What was checked, what it needs |
+|---|---|---|---|---|
+| 11 | Simpler record, import, trim, slice | App | Feasible | SLOOP's editor already imports and sends samples. Recording uses the phone's microphone |
+| 12 | Sample library on the phone | App | Feasible | As 8 |
+| 13 | Swap samples in and out of the 4 slots | App | Feasible | The commands exist (list, send, erase). Each slot holds 80 KB |
+| 14 | Remember which samples a project uses | App | Feasible | Kept in the app, by a fingerprint of each sample; needs 15 for samples the app did not send |
+| 15 | Read samples back from the FM-1 | Both | Feasible | SLOOP has no command for it, but the samples are readable in flash. A small new command |
+
+### D. Chords
+
+| # | Item | Where | Verdict | What was checked, what it needs |
+|---|---|---|---|---|
+| 16 | Free space by trimming factory samples | FM-1 | Feasible | Must come first. Dropping BREAK frees about 16 KB; it is used by a preset, which then needs another sound. Which samples go is a choice to listen to |
+| 17 | CoralFlower chords in place of SLOOP's chord mode | FM-1 | Tight | Its chord code was linked into a trial build: +8,380 bytes of flash (up to 1,670 back from what it replaces), +384 bytes of RAM, leaving 92 in the largest area. Not called or played yet. CoralFlower builds up to 12 notes and a SLOOP track plays 8 at most, so big chords are thinned |
+| 18 | Lock, Hold, second key layout | FM-1 | Tight | Part of the same chord code; a few bytes of RAM each |
+| 19 | Automatic inversions | FM-1 | Tight | As 18 |
+| 20 | Save chord settings, SLOOP 3 projects still open | FM-1 | Feasible | The project format can carry more. Needs a test with real SLOOP 3 projects, both ways |
+| 21 | Optional bass note under chords | FM-1 | Tight | Uses one more of the track's 8 notes |
+
+### E. The FL-style FM-1
+
+| # | Item | Where | Verdict | What was checked, what it needs |
+|---|---|---|---|---|
+| 22 | Repaint the main screen, drum grid, piano roll, mixer | FM-1 | Tight | Drawing code runs from flash, so it costs flash more than RAM. The screen takes about 77 ms to redraw whole, so animation must stay small |
+| 23 | Editable Playlist in place of the song list | FM-1 | Tight | The song data stays as it is (96 lines, 64 bars), so saving and the editor keep working; one screen is replaced |
+| 24 | Insert, split, duplicate song sections | FM-1 | Feasible | Edits to the same list; no new memory |
+| 25 | Level meter and clip warning | Both | Feasible | The meters exist and are already sent over USB. The clip warning is new |
+| 26 | A fill every 2, 4 or 8 bars | Both | Feasible | SLOOP has fills (played by hand); needs a counter and one setting |
+| 27 | Ghost notes | Both | Feasible, smaller than planned | SLOOP's drums already have ghost hits. Left: making them easy to see and place |
+| 28 | Repaint the remaining screens | FM-1 | Tight | After 22, with what room is left |
+
+If the room runs out: chords (17) and the Playlist (23) win; 26 and 27 move to the app alone.
+
+### F. Full editing in the app
+
+| # | Item | Where | Verdict | What was checked, what it needs |
+|---|---|---|---|---|
+| 29 | Touch piano roll and drum grid | App | Feasible | Notes, conditions and locks are readable and writable over USB |
+| 30 | Drag-and-drop Playlist | App | Feasible | The whole song is readable and writable over USB |
+| 31 | Chord stamp | App | Feasible | CoralFlower's chord code is plain C, compiled for the app |
+| 32 | Deeper undo | App | Feasible | Kept in the app; the FM-1 keeps its 3 levels |
+| 33 | Mixer, sound editing, the rest of SLOOP's editor | App | Feasible | SLOOP's editor does all of it today; GPL-3.0, so it can be reused |
+
+### G. Devices and launch
+
+| # | Item | Where | Verdict | What was checked, what it needs |
+|---|---|---|---|---|
+| 34 | iPhone app with USB | App | Needs hardware | Safari has no Web MIDI, so: the web app in a thin native shell with CoreMIDI. Needs a Mac with Xcode, an iPhone and the FM-1. The App Store with GPL-3.0 code needs the SLOOP author's agreement |
+| 35 | Full test on the real FM-1 | FM-1 | Needs hardware | Speed, sound, saving, recovery, on both chips |
+| 36 | Installer with backup and restore | Both | Needs hardware | See below |
+| 37 | Android parity | App | Needs hardware | Chrome has Web MIDI |
+| 38 | Guide, the SLOOP author's agreement, the final name | Launch | Not technical | "Fruity" and FL's look may draw a trademark complaint: decide before going public |
+
+When the FM-1 arrives, 34 and 35 move to the front.
+
+**Installing on a newer FM-1 is the largest open risk.** SLOOP 3 installs through m-bootloader, whose notes say it is
+little tested on the UC25HQ80 and that one such unit did not start after an earlier version (cause unknown). Another
+firmware, DUB-1, documents a way for newer units that backs up the whole flash and keeps the FM-1's own bootloader
+(M-Flasher, a `.fwsc` package). That way is to be tried first. Before anything is installed: read the chip's ID, save a
+full backup, and have a recovery tool ready.
+
+### Later, not in v1
+
+| Item | Verdict |
+|---|---|
+| SD card storage | Not checked in depth; needs parts added to the FM-1 |
+| Bluetooth | CoralFlower has code for it; SLOOP has no RAM left for it as it stands |
+| Live stems over USB | Not checked in depth |

@@ -64,3 +64,13 @@ build/demo: host/demo.c app/demo_song.c app/demo_song.h $(ENGINE) engine/engine.
 	mkdir -p build && $(CC) $(CFLAGS) -o $@ host/demo.c app/demo_song.c $(ENGINE) -lm
 clean:
 	rm -rf build
+# Fruity Sloops (2026-12-29): the firmware with no FM-1 (docs/EMULATOR.md)
+.PHONY: dev-setup emu emu-test emu-web-test
+dev-setup:
+	sh tools/dev/setup.sh
+emu:
+	node tools/dev/serve.mjs
+emu-test:
+	node tools/dev/emu-test.mjs
+emu-web-test:
+	node tools/dev/web-test.cjs

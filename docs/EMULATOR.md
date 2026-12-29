@@ -1,0 +1,41 @@
+# Working without an FM-1
+
+The firmware exactly as built (`build/fw/fw.area`) runs on [fm1-emu](https://github.com/joakimeriksson/fm1-emu), an
+emulator of the FM-1's chip, screen, keys, flash and USB (MIT, pinned at v0.6.1 with one small patch:
+`tools/dev/fm1-emu.patch` gives its browser version a USB socket, and the flash reads SLOOP checks and loads its saves
+with).
+
+## Set up, once
+
+Linux x86-64 with git, curl, python3, node, a C compiler, Rust (rustup), `libasound2-dev`, `libudev-dev`, `pkg-config`:
+
+    make dev-setup
+
+It fetches the pinned compiler (checksum checked) and the emulator into `.dev/`, builds the firmware, and prints the
+flash and RAM left.
+
+## Play it
+
+    make emu
+
+Open <http://localhost:8642/>, press **Sound on**, then PLAY. Keep that tab open and visible, and open `/editor` in a
+second window: SLOOP's web editor, press Connect. It finds the emulated FM-1 as it would a real one. Saves are kept in
+the browser, one set for each flash chip. **Flash chip** restarts it as an older or a newer FM-1.
+
+The browser FM-1 runs at 120 MHz to be light enough (`?mhz=360` for the real clock): the same firmware with less time to
+spare. The page shows its speed. Under 100 %, the sound breaks up: that is the computer, not the firmware.
+
+## Test it
+
+| | |
+|---|---|
+| `make emu-test` | The firmware at the real 360 MHz, on both flash chips: starts, USB, saves, restarts with the save, plays with no late sound |
+| `make emu-web-test` | The browser FM-1 with the web editor, on both chips (needs Playwright with Chromium) |
+| `make test`, `make twin` | SLOOP's own PC tests |
+
+After a change to the firmware: `PI32V2_LLVM=$PWD/.dev/toolchain/bin sh fw/build.sh`, then `make emu-test`.
+
+## What it cannot tell
+
+Whether a real newer FM-1 starts or saves (the emulator's two chips differ only in the ID they answer), how the sound and screen really are, exact speed, and recovery from a failed install.
+Those wait for real FM-1s (docs/BACKLOG.md, 35 and 36).

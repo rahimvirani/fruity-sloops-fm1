@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fruity Sloops dev FM-1</title>
+<style>
+body{margin:0;background:#15171a;color:#cdd2d8;font:14px/1.5 system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;gap:10px;padding:12px}
+canvas{width:min(100%,1100px);touch-action:none;border-radius:14px}
+.bar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:center}
+button,select{font:inherit;background:#2b2f35;color:inherit;border:1px solid #444b54;border-radius:6px;padding:6px 12px}
+a{color:#8ec5ff}#st{font-variant-numeric:tabular-nums}
+</style></head><body>
+<canvas id="panel"></canvas>
+<div class="bar">
+  <button id="snd">Sound on</button>
+  <label>Flash chip <select id="chip"><option value="0">Older (Puya P25Q80)</option><option value="1">Newer (UCUN UC25HQ80)</option></select></label>
+  <button id="wipe">Erase saves and restart</button>
+  <a href="/editor" target="_blank">Web editor</a>
+  <span id="st">Starting</span>
+</div>
+<div>Drag or scroll a knob to turn it. Computer keys Z to M and Q to T play notes; Space is PLAY.</div>
+<script type="module" src="/emu.js"></script>
+</body></html>
