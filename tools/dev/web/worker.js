@@ -25,11 +25,11 @@ function changed() {
   return new Uint8Array(out.flatMap(r => [...r]));
 }
 async function boot({ chip, mhz = 120, wipe }) {
-  const [w, fw] = await Promise.all(["./fm1.wasm", "./fw.bin"].map(async u => { const r = await fetch(u); if (!r.ok) throw new Error(await r.text()); return r.arrayBuffer(); }));
+  const [w, fw] = await Promise.all([fetch("./fm1.wasm").then(async r => { if (!r.ok) throw new Error(await r.text()); return r.arrayBuffer(); }), import("./fw.js")]);
   let kept; try { if (wipe) await db("readwrite", s => s.delete(chip)); kept = await db("readonly", s => s.get(chip)); } catch { }   /* (no storage here: nothing kept) */
   x = (await WebAssembly.instantiate(w, { env: jitImports(() => x) })).instance.exports;
   x.fm1_jit(1, 16); x.fm1_flash_part(chip);
-  const b = new Uint8Array(fw); x.fm1_boot(give(b), b.length, 0x02000120, mhz);
+  const b = Uint8Array.from(atob(fw.default), c => c.charCodeAt(0)); x.fm1_boot(give(b), b.length, 0x02000120, mhz);
   base = flash().slice();
   if (kept?.length && x.fm1_flash_restore(give(kept), kept.length)) postMessage({ error: "the saves could not be put back" });
   savedRev = x.fm1_flash_revision(); x.fm1_usb_plug();
