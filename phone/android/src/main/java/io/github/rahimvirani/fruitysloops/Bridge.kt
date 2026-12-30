@@ -42,7 +42,8 @@ class Bridge(private val on: MainActivity, private val web: WebView, private val
     private fun bytes(q: JSONObject): ByteArray = Base64.decode(q.getString("data"), Base64.DEFAULT)
     private fun answer(n: Int, f: () -> Any) {
         val l = try { JSONArray().put(n).put(f()) } catch (e: Exception) { JSONArray().put(n).put(JSONObject.NULL).put(e.message ?: e.toString()) }
-        main.post { run("answer", l) }
+        /* (what was found on the main thread is told at once: put off, an FM-1 found meanwhile would be told first, and then be taken back) */
+        if (main.looper.isCurrentThread) run("answer", l) else main.post { run("answer", l) }
     }
 
     /* the page told: on the main thread */
