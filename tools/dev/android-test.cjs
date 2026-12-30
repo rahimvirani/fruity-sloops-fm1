@@ -16,8 +16,8 @@ if (!isMainThread) return void (async () => {
 const { _android } = require('playwright'), { execFileSync } = require('child_process'), pace = require('./pace.cjs');
 const OUT = path.join(root, 'build/android'), APP = 'io.github.rahimvirani.fruitysloops', FM1 = APP + '.fm1', LONG = pace.patience(20000); fs.mkdirSync(OUT, { recursive: true });
 const ADB = process.env.ADB || (process.env.ANDROID_HOME ? process.env.ANDROID_HOME + '/platform-tools/adb' : 'adb'), adb = (...a) => execFileSync(ADB, a, { maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'pipe'] }), sh = c => adb('shell', c).toString();
-/* the cable: the tests' FM-1 switched on or off as an app. (Not installed anew each time: Android then tells of it twice, and may never answer who opens the first) */
-const cable = on => sh(on ? `pm enable ${FM1}` : `pm disable-user --user 0 ${FM1}`);
+/* the cable: the tests' FM-1 plugged in or not (or loose: in and out so many times at once), told to Android as USB tells it, which it hides from apps unless allowed */
+const cable = (on, loose = 0) => sh(`am start-foreground-service -n ${FM1}/.Cable --ez in ${!!on} --ei loose ${loose}`);
 const q = s => "'" + s.replace(/'/g, "'\\''") + "'", wait = ms => new Promise(r => setTimeout(r, ms * pace.SLOW)), SONG = path.join(__dirname, 'song.s3p');
 let fails = 0; const check = (c, w) => { console.log((c ? 'ok   ' : 'FAIL ') + w); if (!c) fails++; };
 const until = async (f, ms = LONG) => { const end = Date.now() + ms; let e; do { try { const r = await f(); if (r) return r; } catch (x) { e = x; } await wait(300); } while (Date.now() < end); return e ? Promise.reject(e) : null; };
@@ -31,7 +31,7 @@ const pic = n => fs.writeFileSync(path.join(OUT, n + '.png'), adb('exec-out', 's
 (async () => { for (const [chip, name] of [[0, 'older chip'], [1, 'newer chip']].filter(([, n]) => pace.wanted(n))) {
   const fm = new Worker(__filename, { workerData: { chip, fw: path.join(root, 'build/fw/fw.area') } }); fm.on('error', e => check(false, name + ': the FM-1: ' + e)); await new Promise(r => fm.once('message', r)); const turn = (e, n) => fm.postMessage([e, n]);
   let device = null; try {
-    adb('reverse', 'tcp:8643', 'tcp:8643'); for (const p of [APP, FM1]) try { adb('uninstall', p); } catch {} sh('rm -rf "/sdcard/Download/Fruity Sloops" /sdcard/Download/Acid*');
+    adb('reverse', 'tcp:8643', 'tcp:8643'); for (const p of [APP, FM1]) try { adb('uninstall', p); } catch {} sh('settings put global hidden_api_policy 1'); sh('rm -rf "/sdcard/Download/Fruity Sloops" /sdcard/Download/Acid*');
     adb('install', path.join(root, 'tools/dev/android-fm1/build/outputs/apk/debug/fm1-debug.apk')); cable(false); await wait(1500); adb('install', '-r', path.join(root, 'phone/android/build/outputs/apk/debug/FruitySloops-debug.apk')); sh(`am start -W -n ${APP}/.MainActivity`);
     [device] = await _android.devices(); device.setDefaultTimeout(LONG); const errors = [];
     let app; const open = async () => { app = await (await device.webView({ pkg: APP }, { timeout: LONG })).page(); app.setDefaultTimeout(LONG); app.on('pageerror', e => errors.push(String(e))); app.on('console', m => m.type() === 'error' && errors.push(m.text() + ' ' + (m.location().url || ''))); }; await open();
@@ -85,10 +85,10 @@ const pic = n => fs.writeFileSync(path.join(OUT, n + '.png'), adb('exec-out', 's
     cable(false); await app.getByText('No FM-1 connected').waitFor(); check(!await alone(lit), name + ': unplugged: it says so, and the screen may go off');
     cable(true); await app.getByText(/On the FM.1 now/).waitFor(); check(true, name + ': plugged in again, found');
     /* a loose cable: it comes and goes faster than it is opened */
-    await app.evaluate(() => { window.same = 2; }); for (let i = 0; i < 8; i++) { cable(false); cable(true); } cable(false); await wait(2500); check(await app.evaluate(() => window.same) === 2 && await app.getByText('No FM-1 connected').count() === 1, name + ': a loose cable: the app goes on'); cable(true); await app.getByText(/On the FM.1 now/).waitFor(); check(true, name + ': then plugged in well: found');
+    await app.evaluate(() => { window.same = 2; }); sh('logcat -c'); for (let i = 0; i < 8; i++) { cable(false, 5); cable(true); } cable(false, 20); await wait(2500); const gone = (sh('logcat -d -s FruityMidi:*').match(/cannot be opened:/g) || []).length; check(await app.evaluate(() => window.same) === 2 && await app.getByText('No FM-1 connected').count() === 1, name + ': a loose cable: the app goes on (gone before it was opened: ' + gone + ' times)'); cable(true); await app.getByText(/On the FM.1 now/).waitFor(); check(true, name + ': then plugged in well: found');
     /* (several times: the FM-1 may be found before, while or after the page asks) */
     for (let i = 0; i < 12; i++) { await alone(async () => { sh(`am force-stop ${APP}`); await wait(500); sh(`am start -W -n ${APP}/.MainActivity`); await wait(1500); }); await app.getByText(/On the FM.1 now/).waitFor(); } await hint('Its project and sounds are backed up'); check(await app.locator('.item').count() === 2, name + ': closed and opened twelve times: its projects, and the FM-1 plugged in already'); pic(chip + '-8-again');
     check(!errors.length, name + ': no error in the page ' + errors.slice(0, 3).join(' | '));
-  } catch (e) { check(false, name + ': ' + String(e.stack || e).split('\n').slice(0, 6).join(' ')); try { pic(chip + '-failed'); console.log(sh('logcat -d -v time -s FruityMidi:* MidiService:* MidiManager:* MidiDeviceServer:* AndroidRuntime:E | tail -90')); } catch {} }
+  } catch (e) { check(false, name + ': ' + String(e.stack || e).split('\n').slice(0, 6).join(' ')); try { pic(chip + '-failed'); console.log(sh('logcat -d -v time -s FruityFM1:* FruityMidi:* MidiService:* MidiManager:* MidiDeviceServer:* AndroidRuntime:E | tail -90')); } catch {} }
   await device?.close().catch(() => {}); await fm.terminate();
 } console.log('Android app: ' + fails + ' failed'); process.exit(fails ? 1 : 0); })();
