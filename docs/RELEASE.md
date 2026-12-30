@@ -1,0 +1,90 @@
+# Releasing Fruity Sloops
+
+Nothing has been released. This is what has to be true first, and how it is then done.
+
+## 1. Try it on a real FM-1
+
+Everything so far ran on an emulated FM-1. Do these in order, and stop at the first one that fails.
+
+**Before writing anything**
+
+- [ ] Read the flash chip's ID (M-Flasher shows it): older `0x856014` (P25Q80) or newer `0xB36014` (UC25HQ80)
+- [ ] Save a full 1 MB backup with M-Flasher, copy it to a second place, and check that a second backup is the same file
+- [ ] Put that backup back once, and see the FM-1 start as before. This proves the way out before you need it
+
+**Install**
+
+- [ ] Older chip: m-bootloader, then our installer page
+- [ ] Newer chip: **not** with m-bootloader until its author says it is safe there. One such unit did not start after an
+      earlier version. First find a way that keeps the FM-1's own bootloader (see [the backlog](BACKLOG.md))
+- [ ] The installer page: backup, install, restart, the start picture
+- [ ] Leave again: install SLOOP 3 over it, then put M-VAVE's firmware back from the backup
+
+**Play it for an hour**
+
+- [ ] Sound on all five tracks, no crackles; HOME's CPU, PEAK and LATE with a full song and effects
+- [ ] USB unplugged while playing: no drop-outs
+- [ ] Every button, knob, key and light; the screen's colours and speed
+- [ ] Chords, with LOCK and HOLD; the Playlist, with undo; drum grid; piano roll; mixer
+- [ ] Save, power off, power on: all there. Pull the power while it saves: the last save is there
+- [ ] OCT- at power-on: RESCUE
+- [ ] A SLOOP 3 project opens here, and one of ours opens in SLOOP 3
+- [ ] Two hours on battery, playing
+
+**The phone apps, with the real FM-1**
+
+- [ ] iPhone: connects, backs up, opens an older backup, all four exports, record and send a sample
+- [ ] Android: the same
+- [ ] A WAV export beside a recording of the FM-1's USB audio
+- [ ] The FL Studio zip opened in FL Studio
+
+**Both chips** need the whole list. One person rarely has both: ask for a tester with the other one, who has a backup.
+
+## 2. Decide
+
+- [ ] The final name. It is in `web/brand.json`, the start picture, the apps and the docs
+- [ ] SLOOP's author knows about the fork and is happy with how it is credited. The App Store also needs their written
+      permission, since Apple's terms and GPL-3.0 do not fit together
+- [ ] Where every sound comes from ([credits](../assets/CREDITS-SAMPLES.txt)), confirmed by the maker for the hub's card
+
+## 3. Make the release
+
+1. `web/brand.json`: the version, and `"released": true`. The yellow "test build" bar goes away.
+2. The README: the "In development" box and "Please don't install" out, the install link in.
+3. Build everything: `sh fw/build.sh`. It runs the installer's and the editor's tests too.
+4. All of GitHub's checks green on `main`: tests, iPhone app, Android app.
+5. A **pre-release** on GitHub, tag `v1.0-beta.1`, with `installer-fm1.html`, `fw.area`, `editor.html`, the signed Android
+   APK and their SHA-256 sums. Notes: below.
+6. Settings > Pages > Source: **GitHub Actions**. Never "Deploy from a branch": the `index.html` at the top of this
+   repository is still SLOOP 3's own installer.
+7. Actions > **Web site** > Run workflow. It refuses while `released` is false.
+8. Open the three pages on another computer, and install from the public page once.
+
+The Android APK needs a signing key that is kept for good: an update signed with another key does not install. Make it
+once, keep it in two places, and never put it in this repository.
+
+`fmhub.json` is the card for [The Firmware Hub](https://thefirmwarehub.com). It does nothing until the firmware is
+submitted there. It still lacks `sounds` and `verify`.
+
+## 4. The first release's notes (draft)
+
+> **Fruity Sloops 1.0 beta 1**
+>
+> A fork of SLOOP 3.4.5 for the M-VAVE FM-1. This is a beta: back up your FM-1 first, and don't rely on it on stage.
+>
+> **On the FM-1**
+> - Chord buttons, after CoralFlower: 6th, 7th, 9th, sus2 and sus4, with LOCK, HOLD, inversions and a bass note
+> - A Playlist in place of the song list: insert, split, duplicate, delete and switch off clips, with undo
+> - Redrawn screens: drum grid, piano roll, mixer with meters. SLOOP's colour themes are still there
+> - Automatic fills, ghost hits, and your samples can be read back
+>
+> **With a phone** (iPhone and Android)
+> - Backs up your projects and sounds by itself
+> - Exports the song or its stems as WAV, the notes as MIDI, or a zip for FL Studio
+> - Records, trims and slices samples, and puts them on the FM-1
+>
+> **Taken out:** the built-in BREAK loop and its three sounds. A track that used them stays silent until you choose a sample.
+>
+> **Tested on:** *(older chip / newer chip: fill in what was really tested)*
+>
+> Built on SLOOP 3 by isod89, with chords after CoralFlower by ficusficusov. Please report problems here, not to them.

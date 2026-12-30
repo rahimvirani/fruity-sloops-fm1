@@ -1,19 +1,19 @@
-name: Bug report (SLOOP 3 beta)
-description: Something in SLOOP 3 doesn't work as it should.
-title: "[3.x.x] "
-labels: ["bug", "beta"]
+name: Bug report
+description: Something in Fruity Sloops doesn't work as it should.
+title: "[1.0-beta] "
+labels: ["bug"]
 body:
   - type: markdown
     attributes:
       value: |
-        Thank you for testing the SLOOP 3 public beta! A good report gets fixed fast.
-        Using **SLOOP 2.8**? Please report it in [its own repository](https://github.com/isod89/sloop-fm1/issues) instead.
+        Thank you for testing Fruity Sloops! Please report it here, not to SLOOP: it may come from what we changed.
+        If you also have SLOOP 3 and it does the same there, say so. We'll pass it on.
   - type: input
     id: version
     attributes:
-      label: SLOOP version
-      description: Hold HOME on the FM-1, then SELECT to SYSTEM: the version is on KNOB 4.
-      placeholder: "3.4.0"
+      label: Version
+      description: The version you installed, as the installer page or the release showed it.
+      placeholder: "1.0-beta.1"
     validations:
       required: true
   - type: dropdown
@@ -23,11 +23,16 @@ body:
       options:
         - The installer page
         - The sound (engines, effects, kits)
-        - The sequencer (patterns, steps, recording, song)
+        - The sequencer (patterns, steps, recording)
+        - The Playlist
+        - Chords
         - Saving and projects
         - The panel (buttons, keys, knobs, lights)
         - The screen
+        - The iPhone app
+        - The Android app
         - The web editor
+        - The demo in the browser
         - MIDI or USB audio
         - A freeze or a restart
         - Something else
@@ -60,8 +65,17 @@ body:
         - Every time
         - Sometimes
         - Once
+  - type: dropdown
+    id: chip
+    attributes:
+      label: Your FM-1's flash chip
+      description: The installer shows it after Connect. Units sold since autumn 2026 often have the newer one.
+      options:
+        - I don't know
+        - Older (P25Q80, 0x856014)
+        - Newer (UC25HQ80, 0xB36014)
   - type: input
     id: computer
     attributes:
-      label: Computer and browser (for the installer or the editor)
-      placeholder: "Windows 11, Chrome 131"
+      label: Phone or computer
+      placeholder: "iPhone 17, iOS 26 / Pixel 9, Android 16 / Windows 11, Chrome 143"

@@ -209,8 +209,7 @@ An edit to the section playing is heard from the next bar. EDIT held + OCT- take
 
 ## The start and the visualiser
 
-At power-on the **sloop logo** draws itself in (the dial, the hull, the mast, the two sails: the mainsail in five
-bands in the tracks' colours, then the word sloop), about 2.5 s. A button, a key or a knob stops it at once (and does
+At power-on the **start picture** draws itself in (the orange under sail, then the name), about 2.5 s. A button, a key or a knob stops it at once (and does
 what it usually does). No window with the name and the version follows: the version is in the menu (HOME held, SYSTEM, KNOB 4). A window shows at the
 start only when something asks for it (2ND CORE OFF, SAFE START, SLOOP 2.8 IMPORTED).
 

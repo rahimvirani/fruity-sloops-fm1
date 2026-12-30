@@ -1,0 +1,41 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-only. Fruity Sloops (2026-12-30): the cheat sheet, one A4 page across. From docs/GUIDE.md: change both. tools/site.mjs puts the name in -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>__NAME__ cheat sheet</title>
+<style>
+@page{size:A4 landscape;margin:8mm}
+*{box-sizing:border-box}
+body{margin:0;background:#fff;color:#171c1f;font:13px/1.35 Inter,system-ui,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+main{max-width:1120px;margin:0 auto;padding:16px}
+header{display:flex;align-items:center;gap:12px;background:#2b343a;color:#fff;border-radius:10px;padding:8px 14px;margin-bottom:12px}
+header img{width:40px;height:40px;border-radius:9px}h1{font-size:22px;margin:0}header p{margin:0 0 0 auto;color:#c9d2d7;text-align:right}
+.g{columns:3;column-gap:16px}section{break-inside:avoid;margin:0 0 12px}
+h2{font-size:15px;margin:0 0 4px;padding:3px 8px;background:#ff9d3d;color:#20160a;border-radius:5px}
+dl{margin:0;display:grid;grid-template-columns:minmax(76px,auto) 1fr}dt,dd{margin:0;padding:2.5px 0;border-bottom:1px solid #d9dfe2}dt{font-weight:700;padding-right:9px;max-width:128px}
+.k{display:grid;grid-template-columns:repeat(11,1fr);gap:2px;margin:4px 0 6px;text-align:center;font-weight:700}.k b{background:#2b343a;color:#ffb45e;border-radius:0 0 4px 4px;padding:9px 0 4px;font-size:12px}
+p{margin:4px 0}footer{color:#4d585e;border-top:1px solid #d9dfe2;padding-top:6px}
+@media(max-width:900px){.g{columns:2}}@media(max-width:600px){.g{columns:1}header p{display:none}}
+@media print{body{font-size:9.6px}main{max-width:none;padding:0}h2{font-size:11.5px}.g{columns:3}h1{font-size:17px}header{margin-bottom:8px}header p{display:block}.k b{font-size:9px}section{margin-bottom:8px}}
+</style></head><body><main>
+<header><img src="data:image/png;base64,__MARK__" alt=""><h1>__NAME__</h1><p>For the M-VAVE FM-1<br>If you know SLOOP 3, start with the starred parts: ★</p></header>
+<div class="g">
+<section><h2>★ Chords</h2><p>On a synth track: SEL until the CHORDS page.</p>
+<div class="k" aria-label="The black keys in the TOP layout, left to right"><b>M6</b><b>M7</b><b>M9</b><b>s2</b><b>s4</b><b>m6</b><b>m7</b><b>m9</b><b>M</b><b>m</b><b>HOLD</b></div>
+<dl><dt>Black keys</dt><dd>the chord, as above (LAYOUT: TOP)</dd><dt>White keys</dt><dd>the root</dd><dt>KNOB 1 LAYOUT</dt><dd>TOP or SIDE: while held. TOP LK, SIDE LK: stays on until tapped again</dd><dt>KNOB 2 CHORD</dt><dd>the chord played with no button on</dd><dt>KNOB 3 BASS</dt><dd>the root again, 1 or 2 octaves lower</dd><dt>KNOB 4 INV</dt><dd>AUTO, or 1st to 3rd inversion</dd><dt>HOLD</dt><dd>the chord goes on when you let go</dd></dl></section>
+<section><h2>★ Playlist</h2><p>SAVE on the main screen, then SELECT to SONG 2/3.</p>
+<dl><dt>KNOB 1 to 4</dt><dd>LINE, PAT (below P1: OFF), BARS, LINES</dd><dt>PRESETS</dt><dd>zoom: 8, 16, 32, 64 bars</dd><dt>Key 9</dt><dd>insert 4 silent bars before</dd><dt>Key 10</dt><dd>split where it plays, else in half</dd><dt>Key 11</dt><dd>duplicate</dd><dt>Key 12, twice</dt><dd>delete</dd><dt>Keys 13, 14</dt><dd>SONG or LOOP; SONG REC</dd><dt>Key 15</dt><dd>PAT changes every track, or one</dd><dt>F#4 to D#5</dt><dd>the clips of tracks 1 to 5: off, on</dd></dl></section>
+<section><h2>★ Drum grid</h2><p>On track 5: EDIT or SEQ.</p>
+<dl><dt>Black keys</dt><dd>pick the sound</dd><dt>White keys</dt><dd>its 16 steps</dd><dt>OCT- held + step</dt><dd>a ghost hit</dd><dt>OCT+ held</dt><dd>ratchet, nudge, fill, move, copy, delete</dd><dt>OCT-, OCT+</dt><dd>tapped: the page</dd></dl></section>
+<section><h2>★ Mixer</h2><p>Hold GLO.</p>
+<dl><dt>Keys 1 to 5</dt><dd>mute</dd><dt>Keys 6 to 10</dt><dd>solo</dd><dt>Key 13 AUTO</dt><dd>a fill every 2, 4 or 8 bars, or off</dd><dt>KNOB 1 to 4</dt><dd>level, pan, delay, reverb</dd><dt>CLIP</dt><dd>too loud: turn tracks down</dd></dl></section>
+<section><h2>Get around</h2>
+<dl><dt>HOME</dt><dd>main screen; again: visualiser</dd><dt>HOME held</dt><dd>the menu. With key 1 open, 3 new, 5 save</dd><dt>ALGORITHM</dt><dd>the track (drums: 5)</dd><dt>PRESETS</dt><dd>all the sounds</dd><dt>SELECT</dt><dd>next or previous page of a button</dd><dt>Main knobs</dt><dd>swing, level, steps, pan</dd><dt>EDIT ENV LFO FX ARP</dt><dd>the sound's pages</dd><dt>GLO</dt><dd>tempo, master, MIDI, system</dd></dl></section>
+<section><h2>Record and edit</h2>
+<dl><dt>PLAY, REC</dt><dd>play, then record as it loops</dd><dt>REC held 2 s</dt><dd>erase the track</dd><dt>EDIT held + OCT-</dt><dd>undo (OCT+: redo), the Playlist too</dd><dt>EDIT held + key</dt><dd>erase that note</dd><dt>SEQ, synths</dt><dd>piano roll: keys write, knobs STEP NOTE LEN FORCE, PRESETS zoom</dd><dt>SEQ held</dt><dd>a step's key sets or clears it</dd></dl></section>
+<section><h2>Patterns and saving</h2>
+<dl><dt>SAVE held + 1 to 8</dt><dd>that pattern, on the bar. Several: a chain</dd><dt>SAVE held + key 1.5 s</dt><dd>save what plays into it, and the project</dd><dt>SAVE on a sound</dt><dd>your 32 sounds</dd></dl></section>
+<section><h2>Live and rescue</h2>
+<dl><dt>FX held + key</dt><dd>a punch-in effect. + HOME: lock it</dd><dt>EDIT + black key</dt><dd>drums: mute sounds with the white keys</dd><dt>OCT- at power-on</dt><dd>RESCUE: PLAY starts empty, your save is kept</dd><dt>PLAY at power-on</dt><dd>m-bootloader's menu, to install</dd></dl></section>
+</div>
+<footer>__SITE__ · Free software, GPL-3.0. Built on SLOOP 3 by isod89, with chords after CoralFlower by ficusficusov. Not made or endorsed by M-VAVE.</footer>
+</main></body></html>

@@ -1,0 +1,22 @@
+# Fruity Sloops (2026-12-30): the web site (tools/site.mjs) on GitHub Pages: the installer, the demo, the editor.
+# Started by hand only, and it refuses until web/brand.json says "released": true (docs/RELEASE.md).
+name: Web site
+on: workflow_dispatch
+permissions: { contents: read, pages: write, id-token: write }
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    environment: { name: github-pages, url: "${{ steps.up.outputs.page_url }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Released?
+        run: jq -e .released web/brand.json || { echo "::error::web/brand.json says this is not released yet"; exit 1; }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: The firmware, its installer and the emulated FM-1
+        run: sudo apt-get update -q && sudo apt-get install -yq libasound2-dev libudev-dev && sh tools/dev/setup.sh
+      - run: node tools/site.mjs build/site
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: build/site }
+      - id: up
+        uses: actions/deploy-pages@v4

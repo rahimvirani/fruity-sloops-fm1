@@ -1,0 +1,14 @@
+{
+  "what": "A fork of SLOOP 3, the five-track groovebox, with CoralFlower's chord buttons, a playlist you can edit, a drum grid, a piano roll and a mixer in a slate and orange look. Its phone app backs up your projects and exports songs and stems as WAV.",
+  "kinds": [
+    "groove"
+  ],
+  "devices": [
+    "m-vave-fm-1"
+  ],
+  "play": "https://rahimvirani.github.io/fruity-sloops-fm1/demo/",
+  "editor": "https://rahimvirani.github.io/fruity-sloops-fm1/editor.html",
+  "image": "docs/img/card.png",
+  "color": "#FF9D3D",
+  "cheat": "https://rahimvirani.github.io/fruity-sloops-fm1/cheat.html"
+}

@@ -1,5 +1,5 @@
 name: Idea
-description: Something SLOOP 3 could do.
+description: Something Fruity Sloops could do.
 labels: ["idea"]
 body:
   - type: textarea
