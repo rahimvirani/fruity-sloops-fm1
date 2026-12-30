@@ -72,7 +72,7 @@ only does what the FM-1 cannot do by itself.
 - **Brings sounds in.** Record with the phone or choose a sound file, trim it, slice it on its hits, and put it in one of the
   FM-1's four sample slots. The library stays on the phone, and a project gets its own samples back when you open it.
 
-The iPhone comes first; Android will have the same features before any public release. [More about the app](phone/README.md)
+It runs on iPhone and on Android 10 or later, with the same features. [More about the app](phone/README.md)
 
 ## What comes from CoralFlower
 
@@ -106,10 +106,10 @@ The [full backlog](docs/BACKLOG.md) has every item, what was checked, and what i
 | **App**: song and stems to WAV | Done, on the emulator |
 | **App**: the whole song as MIDI; stems, MIDI and tempo in one zip for FL Studio | Done, on the emulator; not yet tried in FL Studio |
 | **App**: record, import, trim and slice samples; a sample library; swapping the FM-1's 4 sample slots | Done, on the emulator |
-| **iPhone app** on a real iPhone with a real FM-1 | To test |
-| **Android app** with the same features | Planned |
+| **iPhone app** | Done, in the iPhone simulator; to test on a real iPhone with a real FM-1 |
+| **Android app**, with the same features | Done, on the Android emulator (12 and 16); to test on a real phone with a real FM-1 |
 | **Tests on real FM-1s**, older and newer | Waiting for the hardware |
-| **An installer** with backup and restore | After those tests |
+| **An installer** page with a full backup first | Ready; opens after those tests |
 
 Later, perhaps: SD card storage, Bluetooth, and live stems over USB.
 
@@ -149,10 +149,11 @@ make app-test     # the phone app, both chips
 |---|---|
 | [`docs/GUIDE.md`](docs/GUIDE.md) | the guide: SLOOP 3's, with the chords and the Playlist added |
 | [`docs/BACKLOG.md`](docs/BACKLOG.md) | everything done and planned |
+| [`docs/RELEASE.md`](docs/RELEASE.md) | what must be tested before a release, and how it is made |
 | `app/` | the screens, chords, projects and saving |
 | `engine/`, `seq/` | SLOOP's sound engines, effects and sequencer |
 | `fw/`, `hal/`, `core/` | the firmware's build and the FM-1's hardware |
-| [`phone/`](phone/README.md) | the phone app: the web app, the iPhone app around it, and the WAV export |
+| [`phone/`](phone/README.md) | the phone app: the web app, the iPhone and Android apps around it, and the WAV export |
 | `tools/dev/` | the emulator set-up and this fork's tests |
 | `web/`, `host/`, `tests/` | SLOOP's web editor, PC simulator and tests |
 

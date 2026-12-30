@@ -2,11 +2,12 @@
 
 It does what the FM-1 cannot: keeps its projects and sounds safe, and moves them. Music is made on the FM-1.
 
-- `www/` is the app: a web page, plain JavaScript modules, no build step, no library. Chrome on Android and on a computer
-  gives it USB by itself (Web MIDI).
+- `www/` is the app: a web page, plain JavaScript modules, no build step, no library, the same in both apps. Chrome on a
+  computer gives it USB by itself (Web MIDI).
 - `render/` makes the WAV files' sound: the firmware itself, compiled to WebAssembly (`www/sloop.wasm`, `make render`).
 - `ios/` is the iPhone app around it. Safari has no Web MIDI, so three Swift files give the page the FM-1 over USB, real
   files and the share sheet.
+- `android/` is the Android app around it: five Kotlin files that do the same. It does not ask for the internet.
 
 ## Try it without an FM-1
 
@@ -25,6 +26,22 @@ You need a Mac with Xcode 16 or later (26 or later for an iPhone 17) and a free 
 
 With a free account the app stops opening after 7 days: press Run again. Your backups stay. They are in the Files app,
 under **On My iPhone > Fruity Sloops**.
+
+## Put it on your Android phone
+
+You need Android 10 or later, and a computer with Java 17 or later and the Android SDK (Android Studio brings both).
+
+1. On the phone, turn on USB debugging: Settings > About phone, tap **Build number** seven times, then
+   Settings > System > Developer options > **USB debugging**.
+2. Connect it to the computer and run `cd phone/android && ./gradlew installDebug`. Or open `phone/android` in Android
+   Studio and press **Run**.
+3. Plug the FM-1 into the phone's USB-C port. If the phone asks what the USB is for, choose **MIDI**.
+
+Your backups are in Android's Files app, under **Fruity Sloops** in its side menu. To keep an export among your
+downloads, press **Save or share**, then **Downloads** under our icon. Android's own backup keeps your projects, sounds
+and samples for a new phone, not the WAV files: those can be made again.
+
+`node tools/dev/android-test.cjs` uses the app on an Android emulator, as a person would, with the emulated FM-1 plugged in.
 
 ## What it keeps
 
