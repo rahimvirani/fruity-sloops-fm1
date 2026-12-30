@@ -32,7 +32,9 @@ const pic = n => fs.writeFileSync(path.join(OUT, n + '.png'), adb('exec-out', 's
     adb('reverse', 'tcp:8643', 'tcp:8643'); for (const p of [APP, FM1]) try { adb('uninstall', p); } catch {} sh('rm -rf "/sdcard/Download/Fruity Sloops" /sdcard/Download/Acid*');
     adb('install', '-r', path.join(root, 'phone/android/build/outputs/apk/debug/FruitySloops-debug.apk')); sh(`am start -W -n ${APP}/.MainActivity`);
     [device] = await _android.devices(); device.setDefaultTimeout(LONG); const errors = [];
-    let app; const open = async () => { app = await (await device.webView({ pkg: APP }, { timeout: LONG })).page(); app.setDefaultTimeout(LONG); app.on('pageerror', e => errors.push(String(e))); app.on('console', m => m.type() === 'error' && errors.push(m.text())); }; await open();
+    let app; const open = async () => { app = await (await device.webView({ pkg: APP }, { timeout: LONG })).page(); app.setDefaultTimeout(LONG); app.on('pageerror', e => errors.push(String(e))); app.on('console', m => m.type() === 'error' && errors.push(m.text() + ' ' + (m.location().url || ''))); }; await open();
+    /* away from the page and back: joined to it, Playwright keeps it visible and Chromium keeps the screen on, whatever the app wants */
+    const alone = async f => { await device.close(); await wait(1500); try { return await f(); } finally { [device] = await _android.devices(); device.setDefaultTimeout(LONG); await open(); } }, lit = () => /KEEP_SCREEN_ON/.test(sh(`dumpsys window windows | grep -A30 "${APP}/"`));
     const btn = (t, o = {}) => app.getByRole('button', { name: t, ...o }), hint = t => app.waitForFunction(t => document.querySelector('.hint').textContent.includes(t), t, { timeout: LONG }), dialog = t => app.locator('dialog').getByRole('button', { name: t }).click();
     await app.getByText('No FM-1 connected').waitFor(); await wait(1000); pic(chip + '-1-alone'); check(true, name + ': it starts: ' + (await app.evaluate(() => navigator.userAgent.match(/Chrome\/[\d.]+/)[0])));
     const box = await app.evaluate(() => [innerWidth, innerHeight, document.documentElement.scrollWidth]); check(box[2] <= box[0], name + ': it fits: ' + box.slice(0, 2).join(' x '));
@@ -40,7 +42,7 @@ const pic = n => fs.writeFileSync(path.join(OUT, n + '.png'), adb('exec-out', 's
     /* plugged in */
     adb('install', path.join(root, 'tools/dev/android-fm1/build/outputs/apk/debug/fm1-debug.apk')); await app.getByText(/On the FM.1 now/).waitFor(); await hint('Its project and sounds are backed up'); await wait(500); pic(chip + '-2-backed-up');
     check(await app.locator('.card.now h2').textContent() === 'Song 1' && files().filter(p => /^Projects\/Song 1\/[\d-]+ [\d.]+ [0-9a-f]{8}\.s3p$/.test(p)).length === 1, name + ': plugged in, backed up by itself: ' + files().join(', '));
-    check(/KEEP_SCREEN_ON/.test(sh(`dumpsys window windows | grep -A30 "${APP}/"`)), name + ': the screen stays on meanwhile');
+    check(await alone(lit), name + ': the screen stays on meanwhile');
     await app.locator('.item').first().click(); await btn('Rename').click(); await app.locator('dialog input').fill('Night/shift'); await dialog('Rename'); await app.locator('.card h2', { hasText: 'Night shift' }).waitFor(); check(files().every(p => !p.startsWith('Projects/Song 1/')) && files().some(p => p.startsWith('Projects/Night shift/')), name + ': renamed, its folder too');
     turn(0, 9); await wait(3000);   /* (its SELECT knob: the tempo) */
     await btn('Projects', { exact: true }).last().click(); await btn('Back up now').click(); await app.waitForTimeout(400); await hint('Its project and sounds are backed up'); await app.locator('.item').first().click(); await app.locator('.ver').nth(1).waitFor();
@@ -71,17 +73,16 @@ const pic = n => fs.writeFileSync(path.join(OUT, n + '.png'), adb('exec-out', 's
     /* its files in Android's Files app: there, renamed, and the app knows */
     sh(`am start -W -a android.intent.action.VIEW -t vnd.android.document/root -d content://${APP}.library/root/library`); await touch(/^Projects$/); await until(() => seen().some(n => n.text === 'Acid night')); pic(chip + '-6-files-app'); check(seen().some(n => n.text === 'Night shift'), name + ': the projects are in the Files app');
     sh(`am start -W -n ${APP}/.MainActivity`); sh(`run-as ${APP} mv ${q('files/library/Projects/Acid night')} ${q('files/library/Projects/Acid dawn')}`); 
-    /* (Playwright holds a page it is joined to as visible, always: let go, so that the page sees itself leave and come back) */
-    await device.close(); await wait(1000); sh('input keyevent HOME'); await wait(1500); sh(`am start -W -n ${APP}/.MainActivity`); await wait(2500); [device] = await _android.devices(); device.setDefaultTimeout(LONG); await open();
+    await alone(async () => { sh('input keyevent HOME'); await wait(1500); sh(`am start -W -n ${APP}/.MainActivity`); await wait(2500); });
     check(await app.evaluate(() => window.same) === 1 && await app.locator('.item', { hasText: 'Acid dawn' }).count() === 1, name + ': a folder renamed by hand is a project renamed');
 
     /* the microphone: asked for by Android, once */
     await btn('Sounds').click(); await btn(/^Record/).first().click(); await wait(500); await btn('Start recording').click(); await touch(/^(While using the app|Only this time)$/); await wait(2500); pic(chip + '-7-record'); check(await app.locator('.hint.bad').count() === 0 && /0:0[1-9]/.test(await app.locator('.lcd.big').textContent()), name + ': the microphone records: ' + await app.locator('.lcd.big').textContent()); await back(); await btn('Projects', { exact: true }).last().click();
 
     /* unplugged, plugged in again, then closed and opened */
-    adb('uninstall', FM1); await app.getByText('No FM-1 connected').waitFor(); const lit = () => sh(`dumpsys window windows | grep -A30 "${APP}/"`).split('\n').filter(l => /KEEP_SCREEN_ON/.test(l)); check(await until(() => !lit().length, 5000), name + ': unplugged: it says so, and the screen may go off ' + lit().map(l => l.trim()).join(' | '));
+    adb('uninstall', FM1); await app.getByText('No FM-1 connected').waitFor(); check(!await alone(lit), name + ': unplugged: it says so, and the screen may go off');
     adb('install', path.join(root, 'tools/dev/android-fm1/build/outputs/apk/debug/fm1-debug.apk')); await app.getByText(/On the FM.1 now/).waitFor(); check(true, name + ': plugged in again, found');
-    await device.close(); sh(`am force-stop ${APP}`); await wait(1000); sh(`am start -W -n ${APP}/.MainActivity`); await wait(1500); [device] = await _android.devices(); device.setDefaultTimeout(LONG); await open(); await app.getByText(/On the FM.1 now/).waitFor(); await hint('Its project and sounds are backed up'); check(await app.locator('.item').count() === 2, name + ': closed and opened: its projects, and the FM-1 plugged in already'); pic(chip + '-8-again');
+    await alone(async () => { sh(`am force-stop ${APP}`); await wait(1000); sh(`am start -W -n ${APP}/.MainActivity`); await wait(1500); }); await app.getByText(/On the FM.1 now/).waitFor(); await hint('Its project and sounds are backed up'); check(await app.locator('.item').count() === 2, name + ': closed and opened: its projects, and the FM-1 plugged in already'); pic(chip + '-8-again');
     check(!errors.length, name + ': no error in the page ' + errors.slice(0, 3).join(' | '));
   } catch (e) { check(false, name + ': ' + String(e.stack || e).split('\n').slice(0, 6).join(' ')); try { pic(chip + '-failed'); console.log(sh('logcat -d -v time -s FruityMidi:* MidiService:* MidiManager:* MidiDeviceServer:* AndroidRuntime:E | tail -60')); } catch {} }
   await device?.close().catch(() => {}); await fm.terminate();

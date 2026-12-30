@@ -53,6 +53,6 @@ const { iphone, fakeShell } = require('./fake-iphone.cjs');
     await app.setViewportSize({ width: 320, height: 640 }); await app.waitForTimeout(200); check(await wide(), name + ': it fits a small phone'); await pic('8-small');
     if (ios) { const l = [...files.keys()]; check(l.filter(p => /^Projects\/Night shift\/[\d-]+ [\d.]+ [0-9a-f]{8}\.s3p$/.test(p)).length === 2 && !l.some(p => p.startsWith('Projects/Song 1/')), name + ': its files, as the Files app shows them: ' + l.filter(p => p[0] !== '.').join(', ')); }
     check(!errors.length, name + ': no error in the pages ' + errors.slice(0, 3).join(' | ')); await cx.close();
-  } catch (e) { check(false, name + ': ' + String(e).split('\n').slice(0, 3).join(' ')); } }, pace.WINDOWS);
+  } catch (e) { check(false, name + ': ' + String(e).split('\n').slice(0, 3).join(' ') + ' at line ' + (/app-web-test\.cjs:(\d+:\d+)/.exec(e.stack || '') || [])[1] + '; the pages: ' + JSON.stringify(await Promise.all(br.contexts().flatMap(c => c.pages()).map(p => p.evaluate(() => document.querySelector('.hint')?.textContent || document.title).catch(() => '?'))))); } }, pace.WINDOWS);
   await br.close(); s.close(); console.log('phone app in a browser: ' + fails + ' failed'); process.exit(fails ? 1 : 0);
 })();
