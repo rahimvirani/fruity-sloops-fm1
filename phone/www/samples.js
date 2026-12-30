@@ -71,8 +71,10 @@ export function readSample(d) {
   const bad = why => { throw new Error(why); }, v = new DataView(d.buffer, d.byteOffset, d.length); if (!isSample(d)) bad("This is not a sample of the FM-1");
   const nz = d[6], len = u32(d, 16); if (u16(d, 4) !== 1 || !nz || nz > SLICES || len > SPACE) bad("This sample is damaged");
   if (d.length < HEAD + len) bad("The sample is cut short"); if (crc32(d.subarray(HEAD, HEAD + len)) !== u32(d, 20)) bad("This sample is damaged");
-  const zones = Array.from({ length: nz }, (_, i) => { const o = 32 + 28 * i; return { off: u32(d, o), n: u32(d, o + 4), ls: u32(d, o + 8), rate: Math.round(u32(d, o + 16) / 65536 * 44100), key: v.getInt16(o + 20, true) / 16, lo: d[o + 25], hi: d[o + 26], looped: d[o + 27] }; });
-  for (const z of zones) if (!z.n || z.off + (z.n + 1 >> 1) > len || z.ls >= z.n || z.lo > z.hi || !z.rate || z.rate > 176400) bad("This sample is damaged");
+  const zones = Array.from({ length: nz }, (_, i) => { const o = 32 + 28 * i; return { off: u32(d, o), n: u32(d, o + 4), ls: u32(d, o + 8), le: u32(d, o + 12), idx: d[o + 24], rate: Math.round(u32(d, o + 16) / 65536 * 44100), key: v.getInt16(o + 20, true) / 16, lo: d[o + 25], hi: d[o + 26], looped: d[o + 27] }; });
+  /* (as the FM-1 checks it, smp_user_head_ok; no >> on a length from a file: past 2^31 it turns negative. And no rate so low that
+   * a small file would be hours of sound) */
+  for (const z of zones) if (!z.n || z.off + Math.ceil(z.n / 2) > len || z.ls > z.le || z.le >= z.n || z.idx > 88 || z.lo > z.hi || z.rate < 1000 || z.rate > 176400) bad("This sample is damaged");
   let name = ""; for (let i = 8; i < 16 && d[i]; i++) name += String.fromCharCode(d[i]);
   return { id: idOf(d), name: name.trim() || "SAMPLE", seconds: zones.reduce((s, z) => s + z.n / z.rate, 0), rate: zones[0].rate, slices: nz > 1 ? nz : 0, zones };
 }

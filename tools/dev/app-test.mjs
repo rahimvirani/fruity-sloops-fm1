@@ -148,9 +148,28 @@ async function kept(check) {
   check(D.late() === 0, "no late sound (" + D.late() + ")"); D.end();
 }
 
-if (isMainThread) await onBoth(import.meta.url, "phone app test", (check, name, r) => { for (const [c, w] of r) check(c, name + ": " + w); }, ["projects", "sounds and faults", "samples", "samples kept"]);
+/* files with something wrong in them, and what a second file or backup must not lose: no FM-1 needed */
+async function library(check) {
+  const song = new Uint8Array(readFileSync(new URL("song.s3p", import.meta.url))), other = song.slice(); new DataView(other.buffer).setFloat32(5, 130, true); const digest = readProject(song).digest;
+  const one = (name, f) => build({ name, parts: [Float32Array.from({ length: 4000 }, (_, i) => .5 * Math.sin(i * f))] }), kick = one("Kick", .02), hat = one("Hat", .9), many = build({ name: "Many", parts: [1, 2, 3].map(k => Float32Array.from({ length: 900 }, (_, i) => Math.sin(i * k / 9))) });
+  /* a header that lies: each number of a zone (at 32: where, how long, loop from, loop to, rate, root, key range) */
+  const lie = (o, w, at = 32) => { const d = many.slice(); new DataView(d.buffer).setUint32(at + o, w, true); return d; }, no = d => { try { readSample(d); return false; } catch (e) { return /damaged|cut short|not a sample/.test(e.message); } };
+  const huge = [0x7FFFFFFF, 0x80000000, 0xFFFFFFFE, 0xFFFFFFFF, 163840]; check(readSample(many).slices === 3 && huge.every(w => no(lie(4, w)) && no(lie(4, w, 60))), "a sample said to be longer than its file: refused");
+  check(huge.every(w => no(lie(0, w)) && no(lie(8, w)) && no(lie(12, w))) && no(lie(12, 0)), "one that starts or loops outside itself: refused"); check([0, 1, 500, 0xFFFFFFFF, 0x40001 + 4].every(w => no(lie(16, w))), "one at a rate that cannot be: refused");
+  { let bad = 0, t = performance.now(), n = 0, r = 1; const rnd = () => (r = Math.imul(r, 1103515245) + 12345 >>> 0) / 2 ** 32; for (; n < 3000; n++) { const d = many.slice(); for (let k = 0; k < 3; k++) d[4 + Math.floor(rnd() * 130)] = Math.floor(rnd() * 256); try { const s = readSample(d), l = sounds(d, s).reduce((a, p) => a + p.length, 0); if (l > 16 * 2 * d.length || s.seconds > 3600) bad++; } catch (e) { if (!/damaged|cut short|not a sample/.test(e.message)) bad++; } } check(!bad && performance.now() - t < 20000 * pace.SLOW, n + " samples with 3 bytes wrong: refused, or read; none too long, none stops the app"); }
+  const st = memoryStore(), lib = await new Library(st).load(); check(await lib.bring(lie(4, 0xFFFFFFFE), "x.fsmp").then(() => 0, e => /damaged/.test(e.message)) && !lib.samples.length, "such a file added: it says so, and nothing is kept");
+  /* the names of a project's sounds, for each of its backups */
+  const A = ["BASS", "ARP", "BELL", "KIT", "PAD"], C = ["LEAD", "ARP", "BELL", "KIT", "PAD"]; const r1 = await lib.add(song, { sounds: A }), r2 = await lib.add(other, { sounds: C }); check(r2.song.name === r1.song.name && lib.names(r1.v)?.join() === A.join() && lib.names(r2.v)?.join() === C.join(), "two backups of a project: each with its tracks' names");
+  { const again = await new Library(st).load(); check(again.names((await again.find(readProject(other).digest)).v)?.join() === C.join(), "and when the app starts again"); again.memo.names = {}; await again.keep(); await again.add(other, { sounds: C }); check((await new Library(st).load()).names(r2.v)?.join() === C.join(), "names lost before come back with the FM-1"); }
+  /* a project with its samples, where the project is already known */
+  const file = pack([{ kind: 0, data: song }, { kind: SMP, place: 1, data: kick }]), uses = hex => Object.keys(lib.memo.uses).length && lib.had(hex); lib.memo.uses[digest.toString(16).padStart(8, "0")] = [0, 0, 0, 0]; await lib.keep(); await lib.bring(file, "x.s3b"); check(uses(digest)?.join() === [0, idOf(kick), 0, 0].join(), "a file of a project with its samples: they go with it, also where its slots were empty");
+  await lib.bring(pack([{ kind: 0, data: song }, { kind: SMP, place: 1, data: hat }, { kind: SMP, place: 2, data: hat }]), "y.s3b"); check(uses(digest).join() === [0, idOf(kick), idOf(hat), 0].join(), "a sample it has stays its own; an empty slot is filled");
+  await lib.remove([lib.sample(idOf(kick))]); await lib.bring(pack([{ kind: 0, data: song }, { kind: SMP, place: 1, data: hat }]), "z.s3b"); check(uses(digest)[1] === idOf(hat), "one that is gone from the phone gives way");
+}
+
+if (isMainThread) await onBoth(import.meta.url, "phone app test", (check, name, r) => { for (const [c, w] of r) check(c, name + ": " + w); }, ["projects", "sounds and faults", "samples", "samples kept", "files"]);
 else {
   const out = [], check = (c, w) => out.push([!!c, w]);
-  try { await (workerData.part === "projects" ? projects : workerData.part === "samples" ? samples : workerData.part === "samples kept" ? kept : faults)(check); if (workerData.part === "samples kept" && !workerData.chip) await made(check); } catch (e) { check(false, "it went on to the end: " + (e.stack || e)); }
+  try { await (workerData.part === "projects" ? projects : workerData.part === "samples" ? samples : workerData.part === "samples kept" ? kept : workerData.part === "files" ? library : faults)(check); if (workerData.part === "samples kept" && !workerData.chip) await made(check); } catch (e) { check(false, "it went on to the end: " + (e.stack || e)); }
   parentPort.postMessage(out); process.exit(0);
 }

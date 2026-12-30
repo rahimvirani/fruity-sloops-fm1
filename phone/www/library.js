@@ -76,11 +76,11 @@ export class Library {
   }
   /* a project's bytes put in the library: { song, v, fresh } (fresh: it was not there yet) */
   async add(d, { name = null, at = new Date(), sounds = null } = {}) {
-    const p = readProject(d), old = await this.find(p.digest); if (old) return { ...old, p, fresh: false };
+    const p = readProject(d), old = await this.find(p.digest), known = hex(p.digest); if (old) { if (sounds && !this.memo.names[known]) { this.memo.names[known] = sounds; await this.keep(); } return { ...old, p, fresh: false }; }
     const to = name === null ? (await this.whose(p))?.name || this.free("Song " + (this.songs.length + 1)) : this.free(cleanName(name) || "Song");
     const newest = this.song(to)?.versions[0].at; if (newest && at <= newest && newest - at < 6e4) at = new Date(+newest + 1000);   /* (two within a second: in their order) */
     const path = "Projects/" + to + "/" + stamp(at) + " " + hex(p.digest) + ".s3p";
-    await this.store.write(path, d); if (sounds) this.memo.names[hex(p.digest)] = sounds;
+    await this.store.write(path, d); if (sounds) { this.memo.names[known] = sounds; await this.keep(); }       /* (kept first: load() reads the memo again) */
     await this.load(); return { ...await this.find(p.digest), p, fresh: true };
   }
   /* ---- your samples. lookSample: { s, d } (what it is, its bytes) or { bad: why } */
@@ -127,7 +127,7 @@ export class Library {
     if (isSample(d)) { const r = await this.addSample(d, file.replace(/\.[^.]*$/, "").replace(/ [0-9a-f]{8}$/, "")); return r.fresh ? "Added " + r.v.name : "Already here: " + r.v.name; }
     const parts = unpack(d), got = [], pr = parts.filter(p => p.kind === 0), sm = parts.filter(p => p.kind === SMP), so = parts.filter(p => p.kind !== 0 && p.kind !== SMP), had = [0, 0, 0, 0];
     for (const p of sm) { const r = await this.addSample(p.data); had[p.place & 3] = r.v.id; got.push(r.v.name); }
-    for (const p of pr) { const r = await this.add(p.data, { name: file.replace(/\.[^.]*$/, "") + (pr.length > 1 ? " " + (p.place + 1) : "") }); got.unshift(r.song.name); if (sm.length && !this.had(r.p.digest)) { this.memo.uses[hex(r.p.digest)] = had; await this.keep(); } }
+    for (const p of pr) { const r = await this.add(p.data, { name: file.replace(/\.[^.]*$/, "") + (pr.length > 1 ? " " + (p.place + 1) : "") }); got.unshift(r.song.name); if (sm.length) { const was = this.had(r.p.digest); this.memo.uses[hex(r.p.digest)] = was ? was.map((h, k) => (h && (this.sample(h) || !had[k]) ? h : had[k])) : had; await this.keep(); } }     /* (a slot known to be empty, or whose sample is gone, takes the file's; one it has stays) */
     if (so.length) { await this.addSet(so); got.push("your sounds"); }
     if (!got.length) throw new Error("There is nothing in this backup"); return "Added " + got.join(", ");
   }

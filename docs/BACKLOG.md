@@ -120,7 +120,7 @@ this firmware, in Chrome on a computer.
 
 | # | Item | Where | Verdict | What was checked, what it needs |
 |---|---|---|---|---|
-| 34 | iPhone app with USB | App | **Written** (2026-12-30), needs hardware | Safari has no Web MIDI, so: the web app in a thin native shell with CoreMIDI (`phone/ios`, 3 Swift files). The page's half is tested with USB messages in pieces, as CoreMIDI gives them. It builds with Xcode and starts in the iPhone simulator (`.github/workflows/ios.yml`). Needs a Mac with Xcode, an iPhone and the FM-1. The App Store with GPL-3.0 code needs the SLOOP author's agreement |
+| 34 | iPhone app with USB | App | **Written** (2026-12-30), needs hardware | Safari has no Web MIDI, so: the web app in a thin native shell with CoreMIDI (`phone/ios`, 3 Swift files). The page's half is tested with USB messages in pieces, as CoreMIDI gives them. It builds with Xcode, and in the iPhone simulator it exports a song in all four ways, the WAV the same to the last byte as here (`.github/workflows/ios.yml`). Needs a Mac with Xcode, an iPhone and the FM-1. The App Store with GPL-3.0 code needs the SLOOP author's agreement |
 | 35 | Full test on the real FM-1 | FM-1 | Needs hardware | Speed, sound, saving, recovery, on both chips |
 | 36 | Installer with backup and restore | Both | Needs hardware | See below |
 | 37 | Android parity | App | Needs hardware | Chrome has Web MIDI |
