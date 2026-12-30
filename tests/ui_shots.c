@@ -83,7 +83,7 @@ static void splash_shots(void)
 {
     static const uint16_t ms[6] = { 200, 500, 800, 1200, 1700, 2500 };
     for (int i = 0; i < 6; i++) {
-        { const uint16_t c[5] = { C[0], C[1], C[2], C[4], C[3] }; vis_splash(ms[i], "3.1.6", c); }
+        vis_splash(ms[i]);
         gfx_target(whole, 0, 0, GFX_W, GFX_H); vis_splash_draw();
         for (int ty = 0; ty < GFX_H; ty += TH) for (int tx = 0; tx < GFX_W; tx += TW) {
             gfx_target(tbuf, tx, ty, TW, TH); vis_splash_draw();

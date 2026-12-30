@@ -1934,7 +1934,7 @@ COLD static int ui_step(void)
         TWP("fill_view", fill_view(&W)); if (W.page == UI_TRACKS) meters(&W);
         audio_yield();
         if (W.page == UI_SPLASH) {                           /* the start's logo: a picture each pass */
-            { uint16_t c[5]; for (int t = 0; t < NTRK; t++) c[POS[t]] = TRK_COL[t]; vis_splash((now - splash_t0) / lsb / 1000u, 0, c);   /* (3.3: the logo alone; the version is in HOME) */ } V = W; gen_drawn = msg_gen; tile_i = 0;
+            vis_splash((now - splash_t0) / lsb / 1000u); V = W; gen_drawn = msg_gen; tile_i = 0;
         } else if (W.page == UI_VIS) {                       /* the visualiser: a new picture each pass, in sbuf when free */
             if (vis_busy()) return 0;
             vis_pass(); V = W; gen_drawn = msg_gen; tile_i = 0;

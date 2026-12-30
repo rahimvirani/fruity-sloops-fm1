@@ -26,14 +26,15 @@ for feasibility on 2026-12-29, with no FM-1 at hand.
 ## The room on the FM-1
 
 Measured with `sh tools/dev/size.sh`, on the unmodified 3.4.5 build and now, with BREAK out (16: 16,376 bytes
-free then) and the new main screen in (22):
+free then) and the new main screen (22) and the start
+picture (4) in:
 
 | | Free in 3.4.5 | Free now |
 |---|---|---|
-| Flash for firmware, before the sample bank | 32 bytes | 12,248 bytes |
+| Flash for firmware, before the sample bank | 32 bytes | 10,128 bytes |
 | Flash after the sample bank | 118 bytes | 246 bytes |
-| Flash window (address room for code run from flash) | 72,796 bytes | 68,732 bytes |
-| RAM, in three areas | 812 bytes (476 + 184 + 152) | 1,132 bytes (644 + 184 + 304) |
+| Flash window (address room for code run from flash) | 72,796 bytes | 66,612 bytes |
+| RAM, in three areas | 812 bytes (476 + 184 + 152) | 1,140 bytes (652 + 184 + 304) |
 
 **RAM is the tightest limit**: every firmware item must reuse memory SLOOP already has, or free some first (moving
 rarely used code from RAM to flash).
@@ -47,7 +48,7 @@ rarely used code from RAM to flash).
 | 1 | Playable browser emulator that talks to the app | Tools | Proven, built | The unchanged firmware runs in a browser and SLOOP's web editor connects to it, plays it and saves, on both chips ([EMULATOR.md](EMULATOR.md)). Needed a patch: fm1-emu's browser version had no USB, and the emulator could not read saves back. Left: its speed on a phone or laptop |
 | 2 | Mockups of every FL-style screen and of the phone app | Design | **Approved** (2026-12-29) | Six FM-1 screens and five of the app; the other FM-1 pages follow the same look. SLOOP's screens are drawn by code that also runs on a PC (`make test` writes them out) |
 | 3 | Build the firmware, measure the free space | FM-1 | Proven | Builds with the pinned toolchain; figures above |
-| 4 | Name, credits, unofficial notice | Both | Feasible | Text only. GPL-3.0 stays; SLOOP 3 and CoralFlower credited |
+| 4 | Name, credits, unofficial notice | Both | **Start picture done**, the rest to do | The start shows FRUITY SLOOPS 3 and "BUILT ON SLOOP", an original drawing (2.1 KB): an orange under sail, not FL Studio's fruit. The rest is text only. GPL-3.0 stays; SLOOP 3 and CoralFlower credited |
 
 ### B. Music out
 
