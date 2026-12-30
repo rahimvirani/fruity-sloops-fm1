@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Fruity Sloops: finds the FM-1 on the phone's USB, by Web MIDI (Chrome) or the iPhone app's own (native.js), and says when
+// Fruity Sloops: finds the FM-1 on the phone's USB, by Web MIDI (Chrome) or the phone app's own (native.js), and says when
 // it comes and goes. Each port that may be one is asked: the one that answers is it (as SLOOP's editor does).
 import { Link } from "./midi.js";
 import { FM1 } from "./fm1.js";

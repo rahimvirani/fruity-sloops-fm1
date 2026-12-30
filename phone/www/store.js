@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Fruity Sloops: where the app keeps its files, by path ("Projects/Acid night/2026-12-30 14.05.12 1a2b3c4d.s3p").
 //   list() -> [{ path, size }]   read(path) -> bytes   write(path, bytes)   remove(path)   move(from, to): a file, or all under "from/"
-// On an iPhone: real files, which the Files app shows (native.js). In a browser: its own database. Memory: for tests.
+// In the phone apps: real files, which the Files app shows (native.js). In a browser: its own database. Memory: for tests.
 export function memoryStore(m = new Map()) {
   return { kind: "memory", m,
     list: async () => [...m].map(([path, d]) => ({ path, size: d.length })),

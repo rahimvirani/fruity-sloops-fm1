@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only. backup.xml, for Android 10 and 11 -->
+<full-backup-content>
+    <include domain="file" path="library/Projects/" />
+    <include domain="file" path="library/Sounds/" />
+    <include domain="file" path="library/Samples/" />
+    <include domain="file" path="library/.library.json" />
+</full-backup-content>

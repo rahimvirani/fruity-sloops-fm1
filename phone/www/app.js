@@ -97,7 +97,7 @@ export async function mount(root, { share = true, look = LOOK, gap = GAP } = {})
         on && el("div", { class: "bar" }, el("p", { class: "dim" }, t === "edited" || t === "playing" ? "Last backed up " + when(on.v.at).replace(/^[TY]/, c => c.toLowerCase()) : el("span", { class: "good" }, "Backed up")),
           el("button", { disabled: !!S.busy, onclick: () => work("Backing up", () => K.check(true), "Its project and sounds are backed up") }, "Back up now"))));
     } else out.push(el("section", { class: "card" }, el("h2", {}, S.wrong ? "FM-1 not ready" : "No FM-1 connected"),
-      el("p", { class: "dim" }, S.wrong || (canMIDI() ? "Connect it to this phone with a USB-C cable. Its project and sounds are then backed up by themselves." : "This browser cannot use USB music devices. Use Chrome on Android or a computer, or the iPhone app.")),
+      el("p", { class: "dim" }, S.wrong || (canMIDI() ? "Connect it to this phone with a USB-C cable. Its project and sounds are then backed up by themselves." : "This browser cannot use USB music devices. Use the Android or iPhone app, or Chrome on a computer.")),
       canMIDI() && !S.asked && el("div", { class: "keys" }, el("button", { class: "pri", onclick: connect }, "Connect"))));
     out.push(el("div", { class: "head" }, el("h2", {}, "Projects"), el("button", { onclick: () => file.click() }, "Add file")));
     const l = el("div", { class: "list" });
@@ -110,7 +110,7 @@ export async function mount(root, { share = true, look = LOOK, gap = GAP } = {})
     const v = s.versions.find(x => x.path === S.ver) || s.versions[0], L = await lib.look(v), P = L.p, here = onIt(v), A = P ? await known(v) : null, uses = A?.slots || [];
     const shown = S.all ? s.versions : s.versions.slice(0, 20), P2 = []; for (const x of shown) P2.push((await lib.look(x)).p);
     const pickV = x => { S.ver = x.path; draw(); };
-    return [ el("div", { class: "head" }, el("button", { onclick: () => { S.song = null; draw(true); }, style: "display:flex;align-items:center;gap:6px;padding-left:8px" }, icon("back", 20), "Projects")),
+    return [ el("div", { class: "head" }, el("button", { class: "back", onclick: () => { S.song = null; draw(true); } }, icon("back", 20), "Projects")),
       el("section", { class: "card" }, el("div", { class: "bar" }, el("div", {}, el("h2", {}, s.name), el("p", { class: "dim" }, P ? many(P.notes, "note") + (P.bars ? ", song of " + many(P.bars, "bar") : "") : L.bad)), bpm(P)), P && rack(P, lib.names(v)), A && plays(v, A, here),
         el("div", { class: "keys" },
           el("button", { class: "pri", disabled: !S.fm || !P || here || !!S.busy, onclick: async () => {
@@ -168,7 +168,7 @@ export async function mount(root, { share = true, look = LOOK, gap = GAP } = {})
       share && el("button", { class: "pri", disabled: !!S.busy, onclick: () => work("Sharing", () => window.fsNative ? window.fsNative.share(m.files) : hand(m.files.map(f => new File([f.blob], f.name, { type: f.blob.type })), m.files.length > 1 ? m.name : m.files[0].name)) }, window.fsNative || navigator.canShare ? "Save or share" : "Save")));
     return out;
   }
-  /* on an iPhone the files are the app's own, in Export; in a browser they are in memory */
+  /* on a phone the files are the app's own, in Export; in a browser they are in memory */
   async function keep(name, r) {
     if (!window.fsNative) return { name, files: r.files };
     for (const f of (await onDisk()).find(m => m.name === name)?.files || []) await store.remove(f.path);
@@ -208,6 +208,11 @@ export async function mount(root, { share = true, look = LOOK, gap = GAP } = {})
       down: () => { clearTimeout(timer); window.fsNative?.awake(false); S.fm = S.keeper = S.st = null; draw(); if (!S.busy) rest(); },
       other: w => { S.wrong = w; draw(); rest(); } }); } catch (e) { S.asked = false; S.wrong = e.name === "SecurityError" || e.name === "NotAllowedError" ? "USB music devices are not allowed for this page. Allow them in the browser's site settings." : String(e.message || e); draw(); rest(); }
   }
+  /* Android's back: a question is left, then a screen, then to Projects; false: nothing to go back from, the phone's home */
+  if (window.fsNative) window.fsNative.back = () => {
+    const d = root.querySelector("dialog[open]"), b = view.querySelector(".back"); if (d) { d.close(""); return true; }
+    if (b) { b.click(); return true; } if (S.tab !== "projects") { nav.querySelector("button").click(); return true; } return false;
+  };
   document.addEventListener("visibilitychange", async () => { if (document.hidden || S.busy) return; await lib.load(); draw(); rescan?.(); tick(); });   /* (files may have come by the Files app) */
   await draw(); rest(); if (canMIDI() && await allowed()) connect();
   return { S, lib, connect };

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only. The library goes in the phone's own backup, but for the exports: they can be made again, and Google keeps 25 MB an app. To a new phone: all of it -->
+<data-extraction-rules>
+    <cloud-backup>
+        <include domain="file" path="library/Projects/" />
+        <include domain="file" path="library/Sounds/" />
+        <include domain="file" path="library/Samples/" />
+        <include domain="file" path="library/.library.json" />
+    </cloud-backup>
+    <device-transfer><include domain="file" path="library/" /></device-transfer>
+</data-extraction-rules>

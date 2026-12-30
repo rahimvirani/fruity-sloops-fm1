@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<devices><device manufacturer="Felucca" product="FM-1 SLOOP 3" name="FM-1 SLOOP 3"><input-port name="in" /><output-port name="out" /></device></devices>
