@@ -23,17 +23,24 @@ for feasibility on 2026-12-29, with no FM-1 at hand.
 5. **No public firmware before it has run on real FM-1s.**
 6. **App: iPhone first, Android at parity before the public announcement.**
 
+## To look into
+
+- **Late sound with USB unplugged, in the emulator.** The built-in pattern playing for 2.5 s at 360 MHz: 85 late sound
+  blocks without USB, 0 with it. The same before and after the new screens. Not known yet: whether the emulator or the
+  firmware is at fault, and whether SLOOP 3.4.5 does it too. To settle before the first install (an FM-1 on its battery
+  plays without USB).
+
 ## The room on the FM-1
 
 Measured with `sh tools/dev/size.sh`, on the unmodified 3.4.5 build and now, with BREAK out (16: 16,376 bytes
-free then) and the new main screen (22) and the start
+free then) and the new screens (22, 25) and the start
 picture (4) in:
 
 | | Free in 3.4.5 | Free now |
 |---|---|---|
-| Flash for firmware, before the sample bank | 32 bytes | 10,128 bytes |
+| Flash for firmware, before the sample bank | 32 bytes | 10,408 bytes |
 | Flash after the sample bank | 118 bytes | 246 bytes |
-| Flash window (address room for code run from flash) | 72,796 bytes | 66,612 bytes |
+| Flash window (address room for code run from flash) | 72,796 bytes | 66,896 bytes |
 | RAM, in three areas | 812 bytes (476 + 184 + 152) | 1,140 bytes (652 + 184 + 304) |
 
 **RAM is the tightest limit**: every firmware item must reuse memory SLOOP already has, or free some first (moving
@@ -86,10 +93,10 @@ rarely used code from RAM to flash).
 
 | # | Item | Where | Verdict | What was checked, what it needs |
 |---|---|---|---|---|
-| 22 | Repaint the main screen, drum grid, piano roll, mixer | FM-1 | **Main screen done**, the rest to do | COLOR has FRUITY first (the default), SLOOP's six palettes kept. The main screen, the colours and the knobs everywhere: 4.1 KB of flash (1.9 of it a smaller size of the font), 40 bytes of RAM. Drawing code runs from flash, so it costs flash more than RAM. The screen takes about 77 ms to redraw whole, so animation must stay small |
+| 22 | Repaint the main screen, drum grid, piano roll, mixer | FM-1 | **Done** | The drum grid, the piano roll and the mixer share the main screen's keys and dials, and took 280 bytes less than SLOOP's. COLOR has FRUITY first (the default), SLOOP's six palettes kept. The main screen, the colours and the knobs everywhere: 4.1 KB of flash (1.9 of it a smaller size of the font), 40 bytes of RAM. Drawing code runs from flash, so it costs flash more than RAM. The screen takes about 77 ms to redraw whole, so animation must stay small |
 | 23 | Editable Playlist in place of the song list | FM-1 | Tight | The song data stays as it is (96 lines, 64 bars), so saving and the editor keep working; one screen is replaced |
 | 24 | Insert, split, duplicate song sections | FM-1 | Feasible | Edits to the same list; no new memory |
-| 25 | Level meter and clip warning | Both | Feasible | The meters exist and are already sent over USB. The clip warning is new |
+| 25 | Level meter and clip warning | Both | **On the FM-1**, the app to do | MIX has a meter a track, the output left and right, and CLIP (the mix past full scale: SLOOP's limiter then holds it down by more than 6 dB). No RAM |
 | 26 | A fill every 2, 4 or 8 bars | Both | Feasible | SLOOP has fills (played by hand); needs a counter and one setting |
 | 27 | Ghost notes | Both | Feasible, smaller than planned | SLOOP's drums already have ghost hits. Left: making them easy to see and place |
 | 28 | Repaint the remaining screens | FM-1 | Tight | After 22, with what room is left |

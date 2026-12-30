@@ -33,7 +33,9 @@ const clicks = {}; let pot = 900;
 const key = (id, on) => { P.panel_set(0, id, on); w.postMessage({ key: [id, on] }); };
 const turn = (i, n) => { if (!n) return;
   if (i === 7) { pot = Math.max(0, Math.min(1023, pot + n * 24)); P.panel_set(2, 0, pot); w.postMessage({ pot }); return; }
-  clicks[i] = (clicks[i] || 0) + n; P.panel_set(1, i, clicks[i]); w.postMessage({ enc: [P.panel_enc_id(i), n] }); };
+  clicks[i] = (clicks[i] || 0) + n; P.panel_set(1, i, clicks[i]); todo[i] = (todo[i] || 0) + n; };
+/* one click at a time, as a hand turns: several at once are too quick for the firmware, which misses some */
+const todo = {}; setInterval(() => { for (const i in todo) if (todo[i]) { const d = Math.sign(todo[i]); todo[i] -= d; w.postMessage({ enc: [P.panel_enc_id(+i), d] }); } }, 25);
 const hit = e => { const r = cv.getBoundingClientRect(); return P.panel_hit((e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height); };
 const held = new Map();
 cv.onpointerdown = e => { const h = hit(e); if (h < 0) return; cv.setPointerCapture(e.pointerId); held.set(e.pointerId, { h, y: e.clientY }); if (h >= 100) key(h - 100, 1); };

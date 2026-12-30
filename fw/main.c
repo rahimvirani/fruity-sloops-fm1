@@ -1464,6 +1464,7 @@ COLD static void fill_view(ui_view *v)
             for (int i = 0; i < 16; i++) if (sc.hit & (1u << i)) { v->drum_lvl |= (uint32_t)dg_lvl(sc.vel[i]) << (2 * i); v->drum_rat |= (uint32_t)(sc.ratn[i] - 1) << (2 * i); }
             has = seq_hit_get(&Q, trk, dg_cur, n, &vv, &rr);
             v->drum_sheet = (uint8_t)dg_sheet;
+            p = put_s(v->page_name, "DRUMS "); p = put_u(p, (uint32_t)page * 16u + 1u); *p++ = '-'; p = put_u(p, (uint32_t)page * 16u + 16u); *p = 0;
             if (grid_on() && dg_sheet) {                     /* the hit's sheet: KNOB 1 the row, KNOB 2 its value */
                 p = put_s(v->page_name, "SHEET "); p = put_u(p, (uint32_t)dg_cur + 1u); *p = 0;
                 knob(v, 0, "LINE", DG_ROW[dg_row], dg_row * 20, 0);
@@ -1497,18 +1498,8 @@ COLD static void fill_view(ui_view *v)
             knob_n(v, 3, "STEPS", k->pat[k->cur].steps, k->pat[k->cur].steps * 100 / SEQ_MAXSTEPS);
         } else if (layer == BTN_GLO) {                       /* (4.0.2, Sam: SLOOP 3's MIX back) */
             put_s(v->title, "MIX")[0] = 0;
-            put_s(v->sub, "1-5 MUTE · 6-10 SOLO · ALGO: TRACK")[0] = 0; v->cols = 5;   /* (a track a column: mute above, solo below) */
-            for (int t = 0; t < NTRK; t++) {                 /* the tracks in their places: 1-5 mute, 6-10 solo */
-                int tm = POS[t], ts = NTRK + POS[t];
-                char a[4] = { (char)('1' + POS[t]), 0, 0, 0 }, s2[4] = { 'S', (char)('1' + POS[t]), 0, 0 };
-                tile(v, tm, a, Q.t[t].mute ? T_EMPTY : T_ON, TF_LEVEL, TRK_COL[t]); v->tile[tm].lvl = (uint8_t)level_of(t);
-                tile(v, ts, s2, solo[t] ? T_ON : T_EMPTY, TF_BAR, solo[t] ? RGB(255, 210, 60) : TRK_COL[t]);
-            }
-            tile(v, 10, "FILL", Q.fill ? T_WHITE : T_EMPTY, 0, 0);
-            tile(v, 11, "BAR", Q.fill_bar ? T_WHITE : T_EMPTY, 0, 0);
-            tile(v, 13, "TAP 16", T_EMPTY, 0, 0);
-            *put_u(b, v->bpm) = 0; tile(v, 14, b, T_DIM, 0, 0);
-            v->tile[POS[trk]].flags |= TF_PLAY; v->tile[NTRK + POS[trk]].flags |= TF_PLAY;   /* (the track the knobs turn: framed) */
+            put_s(v->sub, "1-5 MUTE · 6-10 SOLO")[0] = 0; v->cols = 5;   /* (a strip a track: ui.c, page_mix) */
+            v->dpage = (uint8_t)((Q.fill ? 1 : 0) | (Q.fill_bar ? 2 : 0));
             static char LB[4][8]; static const char *const NM[4] = { "LVL ", "PAN ", "DLY ", "REV " };
             for (int i = 0; i < 4; i++) *put_u(put_s(LB[i], NM[i]), (uint32_t)POS[trk] + 1u) = 0;
             const gb_track *mk = &S.trk[trk];
@@ -1920,6 +1911,20 @@ COLD static void meters(ui_view *v)
         }
         v->meter[POS[t]] = (uint8_t)(m[t] * 10u);
     }
+    if (v->page != UI_LAYER) return;
+    /* MIX: the output, left and right (the visualiser's ring, filled while MIX shows), its top the mix's full scale;
+     * CLIP: past it (the mix goes 6 dB up into the limiter, 3.4.2: that much is every day), shown for a second */
+    static uint8_t mm[2], clip;
+    if (odd) {
+        for (int c = 0; c < 2; c++) {
+            int pk = 0; for (int i = 0; i < GB_VIS_RING; i++) { int x = vis_ring[c * GB_VIS_RING + i]; if (x < 0) x = -x; if (x > pk) pk = x; }
+            float q = 1.0f - (float)pk * S.master.cur * (1.0f / 127.0f); q = q < 0.0f ? 0.0f : q;
+            int now = (int)((1.0f - q * q) * 20.0f + 0.5f), was = mm[c] - 3;
+            mm[c] = (uint8_t)(now > was ? now : was > 0 ? was : 0);
+        }
+        clip = (uint8_t)(S.lim_gain < 0.49f ? 12 : clip ? clip - 1 : 0);
+    }
+    v->meter[5] = (uint8_t)(mm[0] * 5u); v->meter[6] = (uint8_t)(mm[1] * 5u); v->meter[7] = clip != 0;
 }
 /* one step of drawing: a few tiles drawn (a quarter of a millisecond at most), the first that changed sent (its
  * DMA runs on alone). A pass starts only when the view changed. 1 while a pass is under way */
@@ -1931,7 +1936,7 @@ COLD static int ui_step(void)
         if ((uint32_t)(now - t_pass) < 40000u * lsb) return 0;       /* 25 passes a second at most */
         t_pass = now;
         uint8_t *z = (uint8_t *)&W; for (uint32_t i = 0; i < sizeof W; i++) z[i] = 0;   /* (the padding too) */
-        TWP("fill_view", fill_view(&W)); if (W.page == UI_TRACKS) meters(&W);
+        TWP("fill_view", fill_view(&W)); { int mix = W.page == UI_LAYER && W.cols == 5; S.vis_ring = vis_on || mix ? vis_ring : 0; if (mix || W.page == UI_TRACKS) meters(&W); }
         audio_yield();
         if (W.page == UI_SPLASH) {                           /* the start's logo: a picture each pass */
             vis_splash((now - splash_t0) / lsb / 1000u); V = W; gen_drawn = msg_gen; tile_i = 0;

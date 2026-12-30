@@ -184,6 +184,7 @@ static void dials(const ui_view *v, int y0, const char *msg, int bad)
         char b[24];
         if (!kn->label || !kn->label[0]) continue;
         if (kn->dial && kn->bar >= 0) dial3(cx, y0 + 13, 11, 3, kn->bar, ui_knob_col[k], hot(v, k) ? RGB(255, 210, 60) : WHITE, pn);   /* (4.0.1: SLOOP 3's dials) */
+        else if (kn->label[0] == 'O') gfx_rfill(cx - 20, y0 + 11, 40, 5, 2, ui_knob_col[k]);   /* (OCT+, OCT-: keys, no knob) */
         else gfx_rframe(cx - 11, y0 + 2, 22, 22, 11, 2, gfx_mix(pn, ui_knob_col[k], 12));
         ttc(cx, y0 + 27, kn->label, 58, F_DIM);
         tsc(cx, y0 + 38, cut(b, kn->value, 7, 58), hot(v, k) ? RGB(255, 210, 60) : WHITE);
@@ -504,6 +505,24 @@ static void vbar(int x, int y, int w, int h, int lv, int quiet)
     if (f > g) rect(x, y + h - f, w, f - g, quiet ? G3 : F_ORG);
     if (f > 0) rect(x, y + h - (f < g ? f : g), w, f < g ? f : g, quiet ? G3 : F_GRN);
 }
+/* the small text in a room w (< 0: centred on x): narrowed, then cut; where it ends */
+static int fitt(int x, int y, const char *s, int w, uint16_t c)
+{
+    char b[40]; int n = 0, mid = w < 0;
+    if (mid) w = -w;
+    for (; s[n] && n < 39; n++) b[n] = s[n];
+    b[n] = 0;
+    for (int k = 96; k >= 70 && wt(b) > w; k -= 6) gfx_condense(k);
+    while (n && wt(b) > w) { do n--; while (n && ((uint8_t)b[n] & 0xC0) == 0x80); b[n] = 0; }
+    x = tt(mid ? x - wt(b) / 2 : x, y, b, c); gfx_condense(100);
+    return x;
+}
+/* a step's key: a note in it or not, every other beat tinted */
+static uint16_t stepc(int j, int on)
+{
+    uint16_t c = on ? C_HI : C_DIM;
+    return j & 4 ? gfx_mix(c, on ? RGB(255, 120, 80) : RGB(190, 20, 10), 9) : c;
+}
 static void page_tracks(const ui_view *v)
 {
     transport(v);
@@ -512,7 +531,7 @@ static void page_tracks(const ui_view *v)
         int y = 38 + i * rh, sel = i == v->trk, silent = v->mute[i] || !v->level[i];
         if (!gfx_visible(0, y, GFX_W, rh)) continue;
         uint16_t col = v->col[i], pn = sel ? F_LIT : F_PANEL;
-        char b[24], nm[2] = { (char)('1' + i), 0 };
+        char nm[2] = { (char)('1' + i), 0 };
         const char *tag = v->rec[i] ? "REC" : v->solo[i] ? "SOLO" : v->mute[i] ? "MUTE" : 0;
         int end = 200;                                   /* the name's room: up to its tag */
         gfx_rfill(2, y, 236, rh - 2, 3, pn);
@@ -526,22 +545,14 @@ static void page_tracks(const ui_view *v)
             end -= 4;
         }
         int xe = 19;
-        if (v->sound[i]) {
-            int c = 0, room = end - 19;
-            for (; v->sound[i][c] && c < 23; c++) b[c] = v->sound[i][c];
-            b[c] = 0;
-            for (int k = 96; k >= 70 && wt(b) > room; k -= 6) gfx_condense(k);
-            while (c && wt(b) > room) { do c--; while (c && ((uint8_t)b[c] & 0xC0) == 0x80); b[c] = 0; }
-            xe = tt(19, y + 3, b, silent ? F_DIM : WHITE); gfx_condense(100);
-        }
+        if (v->sound[i]) xe = fitt(19, y + 3, v->sound[i], end - 19, silent ? F_DIM : WHITE);
         const char *kd = v->kind[i];                     /* its engine, on the track you are on */
         if (sel && kd && xe + 6 + wt(kd) <= end) tt(xe + 6, y + 3, kd, F_DIM);
         for (int j = 0; j < 16; j++) {                   /* its steps, raised keys, every other beat tinted */
             uint8_t f = v->cells[i][j];
             int x = 19 + j * 11 + j / 4 * 2;
             if (f & UC_OUT) continue;
-            uint16_t cc = f & UC_NOTE ? C_HI : C_DIM;
-            if (j & 4) cc = gfx_mix(cc, f & UC_NOTE ? RGB(255, 120, 80) : RGB(190, 20, 10), 9);
+            uint16_t cc = stepc(j, f & UC_NOTE);
             if (silent) cc = gfx_mix(pn, cc, 16);
             bev(x, y + 16, 10, 8, cc);
             if (f & UC_PLAY) rect(x, y + 25, 10, 1, F_ORG);
@@ -871,191 +882,149 @@ static void dial3(int cx, int cy, int r, int t, int val, uint16_t c, uint16_t ne
         gfx_fill((int)(fx - 0.5f), (int)(fy - 0.5f), 2, 2, needle);
     }
 }
-static void footer3(const ui_view *v)
+/* the title line of DRUMS, NOTES and MIX: the page's name, beside it what it shows; or what just changed */
+#define H3 28
+static void head3(const char *title, const char *sub, int right, const char *msg)
 {
-    if (!gfx_visible(0, FOOT_Y, GFX_W, GFX_H - FOOT_Y)) return;
-    rect(0, FOOT_Y, 240, GFX_H - FOOT_Y, F_PANEL); rect(0, FOOT_Y, 240, 1, F_WELL);
-    for (int i = 0; i < 4; i++) {
-        const ui_knob *k = &v->knob[i];
-        int x = i * 60, top = FOOT_Y;
-        if (!k->label || !k->label[0]) continue;
-        uint16_t kc = ui_knob_col[i];
-        if (k->dial && k->bar >= 0) dial3(x + 30, top + 13, 12, 4, k->bar, kc, k->hot ? YEL : TXT, F_PANEL);
-        else if (k->dial) gfx_rframe(x + 18, top, 24, 24, 12, 2, gfx_mix(F_PANEL, kc, 12));
-        else gfx_rfill(x + 8, top + 9, 44, 5, 2, kc);
-        ttc(x + 30, top + 27, k->label, 58, k->hot ? YEL : F_DIM);
-        fit3(&font_m, x + 2, top + 40, 56, font_m.cap, k->value, k->hot ? YEL : TXT, 1);   /* (3.3.6: 2 px up, the battery's line under) */
+    rect(0, 0, 240, H3 - 1, F_PANEL); rect(0, H3 - 1, 240, 1, msg ? YEL : F_WELL);
+    if (msg) { fit3(gfx_text_w(&font_m, msg) <= 232 ? &font_m : &font_s, 4, 0, 232, H3 - 1, msg, TXT, 0); return; }
+    int x = tm(5, 5, title, F_ORG) + 7;
+    fitt(x, 10, sub, right - x, F_DIM);
+}
+/* "NOTES 1-16": the name, the rest */
+static const char *split3(const char *s, char *t) { while (*s && *s != ' ') *t++ = *s++; *t = 0; return *s ? s + 1 : s; }
+
+/* MIX (GLO held): a strip a track (keys 1-5 mute, 6-10 solo), its meter and its fader; MASTER, its two meters, CLIP
+ * (the limiter holds the mix down), FILL, BAR and TAP (keys 11, 12, 16), the tempo */
+static void page_mix(const ui_view *v)
+{
+    if (gfx_visible(0, 0, GFX_W, H3)) head3(v->title, v->sub, 236, v->info);
+    for (int i = 0; i < 5; i++) {
+        int x = 2 + 38 * i, off = v->mute[i], sel = i == v->trk;
+        if (!gfx_visible(x, 30, 36, 152)) continue;
+        uint16_t pn = sel ? F_LIT : F_PANEL, tc = off ? F_DIM : WHITE;
+        char b[8] = { (char)('1' + i), 0 };
+        gfx_rfill(x, 30, 36, 152, 3, pn);
+        const char *s = v->sound[i] ? v->sound[i] : v->kind[i] ? v->kind[i] : "", *w = s;   /* its last word: BASS, LEAD */
+        for (const char *q = s; *q; q++) if (*q == ' ' && q[1] && q[2] && q[3]) w = q + 1;
+        fitt(x + 18, 34, w, -32, tc);
+        bev(x + 7, 47, 22, 15, v->col[i]); tsc(x + 18, 46, b, gfx_mix(v->col[i], 0, 27));
+        vbar(x + 6, 66, 10, 78, v->meter[i], 0);
+        rect(x + 25, 66, 2, 78, F_WELL); bev(x + 20, 66 + (100 - v->level[i]) * 66 / 100, 12, 12, off ? G3 : gfx_mix(BG, WHITE, 18));
+        bev(x + 3, 148, 14, 14, off ? RGB(150, 48, 48) : RGB(59, 125, 58)); ttc(x + 10, 150, "M", 14, WHITE);
+        bev(x + 19, 148, 14, 14, v->solo[i] ? YEL : F_RAISE); ttc(x + 26, 150, "S", 14, v->solo[i] ? BG : WHITE);
+        *put_u(b, v->level[i]) = 0; tsc(x + 18, 164, b, tc);
+        if (sel) gfx_rframe(x, 30, 36, 152, 3, 1, F_ORG);
     }
+    if (!gfx_visible(192, 30, 46, 152)) return;
+    gfx_rfill(192, 30, 46, 152, 3, gfx_mix(BG, 0, 3));
+    ttc(215, 34, "MASTER", 44, F_DIM);
+    vbar(202, 47, 11, 50, v->meter[5], 0); vbar(217, 47, 11, 50, v->meter[6], 0);
+    static const char *const K[4] = { "CLIP", "FILL", "BAR", "TAP 16" };
+    for (int k = 0; k < 4; k++) {
+        int on = k ? (v->dpage >> (k - 1)) & 1 : v->meter[7];
+        bev(195, 100 + k * 16, 40, 15, !on ? k ? F_RAISE : F_WELL : k ? WHITE : TE_RED);
+        ttc(215, 102 + k * 16, K[k], 38, on && k ? BG : on || k ? WHITE : F_DIM);
+    }
+    char b[8]; *put_u(b, v->bpm) = 0;
+    rect(195, 164, 40, 16, F_WELL); tsc(215, 163, b, F_GRN);
 }
 
-static void info_line3(const char *info, int x, int y, int w, int h)
-{
-    gfx_fill(x, y, w, h, BG);
-    gfx_fill(x, y + h - 2, w, 2, YEL);
-    const gfx_font *f = gfx_text_w(&font_m, info) <= w - 4 ? &font_m : &font_s;   /* (the larger letters when they fit) */
-    fit3(f, x + 2, y + (h - 2 - f->cap) / 2, w - 4, f->cap, info, TXT, 0);
-}
-
-/* (4.0.2, Sam) SLOOP 3's MIX (GLO held): its title, a track a column (mute above, solo below), its dials */
-#define CYAN RGB(80, 220, 255)
-static void layer_title3(const ui_view *v)
-{
-    if (!gfx_visible(0, 0, GFX_W, 46)) return;
-    int e = gfx_text(&font_l, 4, 8, v->title, v->title_col ? v->title_col : TXT), x = e + 8, w = 236 - x;
-    if (v->info) { info_line3(v->info, x, 4, w, 34); gfx_fill(4, 41, 232, 1, LINE); return; }
-    if (!v->sub[0]) { gfx_fill(4, 41, 232, 1, LINE); return; }
-    /* the line beside the title: on one line if it fits, else two, cut at its " · " */
-    if (gfx_text_w(&font_s, v->sub) <= w) gfx_text(&font_s, x, 8 + font_l.cap - font_s.cap, v->sub, DIM);
-    else {
-        char a[40], b[40]; int i = 0, j = 0, cut = -1;
-        for (int k = 0; v->sub[k]; k++) if (v->sub[k] == ' ' && (unsigned char)v->sub[k + 1] == 0xC2) { cut = k; break; }
-        if (cut < 0) {                                        /* (squeezed if it fits so; else left out) */
-            int n = 0; while (v->sub[n]) n++;
-            if (gfx_text_w(&font_s, v->sub) - 2 * n <= w) fit3(&font_s, x, 8 + font_l.cap - font_s.cap, w, font_s.cap, v->sub, DIM, 0);
-            gfx_fill(4, 41, 232, 1, LINE); return;
-        }
-        for (; i < cut && i < 39; i++) a[i] = v->sub[i];
-        a[i] = 0;
-        const char *r = v->sub + cut + 4;                     /* past " · " (the dot is two bytes) */
-        while (*r == ' ') r++;
-        for (; r[j] && j < 39; j++) b[j] = r[j];
-        b[j] = 0;
-        fit3(&font_s, x, 6, w, font_s.cap, a, DIM, 0);
-        fit3(&font_s, x, 23, w, font_s.cap, b, DIM, 0);
-    }
-    gfx_fill(4, 41, 232, 1, LINE);
-}
-static void tiles3(const ui_view *v)
-{
-    int nc = v->cols == 5 ? 5 : 4, pitch = nc == 5 ? 47 : 59, tw = nc == 5 ? 44 : 56;
-    for (int i = 0; i < 16; i++) {
-        const ui_tile *t = &v->tile[i];
-        int x = 3 + (i % nc) * pitch, y = 48 + (i / nc) * 33, w = tw, h = 30;
-        if (!gfx_visible(x - 4, y - 4, w + 8, h + 8) || t->style == T_NONE) continue;
-        uint16_t c = t->col ? t->col : TXT, fill = PANEL, tc = DIM;
-        switch (t->style) {
-        case T_ON: fill = c; tc = BG; break;
-        case T_DIM: fill = PANEL2; tc = TXT; break;
-        case T_FRAME: fill = PANEL; tc = c; break;
-        case T_WHITE: fill = TXT; tc = BG; break;
-        case T_RED: fill = TE_RED; tc = TXT; break;
-        default: break;
-        }
-        if (t->style == T_GAUGE) {                            /* (3.3.8) a hold, a save: filled from the left */
-            int gw = w * (t->lvl > 100 ? 100 : t->lvl) / 100;
-            gfx_rfill(x, y, w, h, 4, PANEL2);
-            if (gw > 0) gfx_rfill(x, y, gw < 8 ? 8 : gw, h, 4, c);
-            gfx_rframe(x, y, w, h, 4, 2, c);
-            tc = t->lvl >= 50 ? BG : TXT;
-        } else gfx_rfill(x, y, w, h, 4, fill);
-        if (t->flags & TF_BAR) gfx_fill(x + 4, y, w - 8, 3, c);
-        if (t->style == T_FRAME) gfx_rframe(x, y, w, h, 4, 2, (t->flags & TF_BLINK) && !v->blink ? dimc(c) : c);
-        if (t->flags & TF_PLAY) gfx_rframe(x, y, w, h, 4, 2, TXT);
-        if (t->flags & TF_LEVEL) {                            /* the track's level, as GLOBAL's faders lying down */
-            uint16_t lc = t->style == T_ON ? BG : c;
-            gfx_fill(x + 4, y + h - 6, w - 8, 3, t->style == T_ON ? dimc(c) : PANEL2);
-            gfx_fill(x + 4, y + h - 6, (w - 8) * (t->lvl > 100 ? 100 : t->lvl) / 100, 3, lc);
-        }
-        fit3(&font_m, x + 3, y, w - 6, t->flags & TF_LEVEL ? h - 7 : h, t->text, tc, 1);
-        uint16_t mk = t->style == T_ON || t->style == T_WHITE ? BG : YEL;
-        if (t->flags & TF_DOT) gfx_fill(x + w - 8, y + 4, 4, 4, mk);
-        if (t->flags & TF_FILL) gfx_fill(x + 4, y + 4, 4, 4, t->style == T_ON ? BG : CYAN);
-        if (t->flags & TF_NOFILL) { gfx_fill(x + 4, y + 4, 4, 4, t->style == T_ON ? BG : CYAN); gfx_fill(x + 9, y + 4, 4, 4, t->style == T_ON ? BG : CYAN); }
-    }
-}
-
+/* the drums' grid: 8 of the kit's 16 sounds (the 8 of the one picked), 16 steps; at the right the 16 sounds, lit where
+ * they play */
 static void page_drums3(const ui_view *v)
 {
-    /* every sound of the kit, its 16 steps: the sound the keys write on in its colour, the others dim */
-    if (gfx_visible(0, 0, GFX_W, 46)) {
-        gfx_text(&font_l, 4, 8, v->drum_sheet ? v->page_name : "DRUMS", v->col[v->trk]);
-        if (v->pad_names) gfx_text_r(&font_m, 236, 8 + font_l.cap - font_m.cap, v->pad_names[v->drum_sel & 15], TXT);
-        gfx_fill(4, 41, 232, 1, LINE);
+    uint16_t tc = v->col[v->trk];
+    int s = v->drum_sel & 15, base = s & 8;
+    if (gfx_visible(0, 0, GFX_W, H3)) {
+        char t[32], b[40], *p = b; const char *r = split3(v->page_name, t), *msg = v->toast ? v->toast : v->info, *k = v->sound[v->trk];
+        if (!v->drum_sheet && k) { while (*k && p < b + 20) *p++ = *k++; for (k = " · "; *k; ) *p++ = *k++; }
+        while (*r && p < b + 39) *p++ = *r++;
+        *p = 0;
+        const char *n = v->pad_names ? v->pad_names[s] : "";
+        int x = 235 - wm(n);
+        head3(t, b, x - 6, msg);
+        if (!msg) tm(x, 5, n, WHITE);
     }
-    for (int r = 0; r < 16; r++) {
-        int y = 46 + r * 8;
-        if (!gfx_visible(0, y - 3, GFX_W, 11)) continue;
-        int sel = r == v->drum_sel;
-        if (sel) gfx_fill(0, y - 1, GFX_W, 9, PANEL);
-        for (int i = 0; i < 16; i++) {
-            int x = 8 + i * 14 + (i / 4) * 2, on = (v->drum_row[r] >> i) & 1;
-            uint16_t f = on ? (sel ? v->col[v->trk] : TXT) : (i == v->drum_at ? LINE : PANEL2);
-            if (!on && sel) f = PANEL2;
-            if (on && sel) {                                 /* (3.3.8) the sound picked: its level a shade, GHOST darkest */
-                static const uint8_t SH[4] = { 12, 18, 25, 32 };
-                int lv = (int)(v->drum_lvl >> (2 * i)) & 3;
-                f = gfx_mix(PANEL2, v->col[v->trk], SH[lv]);
-            }
-            gfx_fill(x, y, 12, 7, f);
-            if (on && sel) { int rt = (int)(v->drum_rat >> (2 * i)) & 3; for (int j = 0; j < rt; j++) gfx_fill(x + 2 + j * 3, y + 5, 2, 2, BG); }   /* its ratchets: notches */
-            if (sel && i == v->drum_cur) gfx_rframe(x - 1, y - 1, 14, 9, 1, 1, TXT);   /* (3.3.8) the step picked */
-            if (i == v->drum_at && r == 0) gfx_fill(x, y - 3, 12, 2, TXT);   /* the playhead, above the grid */
+    for (int i = 0; i < 8; i++) {
+        int r = base + i, y = 30 + i * 19, sel = r == s, off = (v->pad_mute >> r) & 1;
+        if (!gfx_visible(0, y, GFX_W, 19)) continue;
+        uint16_t pn = sel ? F_LIT : F_PANEL;
+        gfx_rfill(2, y, 229, 18, 3, pn);
+        if (v->pad_names) fitt(5, y + 4, v->pad_names[r], 41, off ? F_DIM : sel ? tc : WHITE);
+        for (int j = 0; j < 16; j++) {
+            int x = 48 + j * 11 + j / 4 * 2, on = (v->drum_row[r] >> j) & 1, lv = sel && on ? (int)(v->drum_lvl >> (2 * j)) & 3 : 2;
+            uint16_t c = on && sel ? tc : stepc(j, on);
+            if (off) c = gfx_mix(pn, c, 16);
+            bev(x, y + 2, 10, 14, lv < 2 ? stepc(j, 0) : c);   /* (3.3.8) the sound picked: its levels, GHOST and SOFT smaller, HARD capped white */
+            if (lv < 2) rect(x + 2, y + (lv ? 6 : 10), 6, lv ? 8 : 4, c);
+            if (lv == 3) rect(x, y + 2, 10, 3, WHITE);
+            if (on && sel) for (int k = (int)(v->drum_rat >> (2 * j)) & 3; k > 0; k--) rect(x - 2 + k * 3, y + 12, 2, 3, BG);   /* its ratchets: notches */
+            if (sel && j == v->drum_cur) gfx_rframe(x - 2, y, 14, 18, 2, 2, WHITE);   /* (3.3.8) the step picked */
         }
     }
+    if (v->drum_at >= 0) frame1(47 + v->drum_at * 11 + v->drum_at / 4 * 2, 29, 12, 154, WHITE);   /* the playhead */
+    rect(233, 30 + base * 19 / 2, 1, 75, F_DIM);
+    for (int i = 0; i < 16; i++) rect(235, 30 + i * 19 / 2, 4, 8, v->drum_row[i] ? i == s ? tc : C_HI : i == s ? F_DIM : F_RAISE);
 }
 static void page_notes3(const ui_view *v)
 {
-    /* the whole screen, as DRUMS: the page's name in the track's colour, the track's number beside, then the roll
-     * from under the title to the dials; the black keys' rows a shade darker, each C ruled and named */
+    /* the roll: a keyboard at the left, the black keys' rows darker; the title over it, the dials under */
     uint16_t c = v->col[v->trk];
-    if (gfx_visible(0, 0, GFX_W, 46)) {
-        fit3(&font_l, 4, 8, 190, font_l.cap, v->page_name, c, 0);
-        gfx_rfill(204, 6, 32, 30, 6, c);
-        char n[2] = { (char)('1' + v->trk), 0 };
-        gfx_text_c(&font_m, 220, 6 + (30 - font_m.cap) / 2, n, BG);
-        gfx_fill(4, 41, 232, 1, LINE);
-    }
-    const int x0 = 30, w = 206, y0 = 45, h = FOOT_Y - 4 - y0;
-    if (!gfx_visible(0, y0 - 2, GFX_W, h + 4)) return;
+    const int x0 = 28, w = 212, y0 = H3, h = 184 - y0;
     int lo = v->nr_lo, hi = v->nr_hi > v->nr_lo ? v->nr_hi : v->nr_lo + 1, rows = hi - lo + 1, rh = h / rows;
     if (rh < 3) rh = 3;
-    int top = y0 + (h - rh * rows) / 2;
+    int top = y0 + (h - rh * rows) / 2, sel_p = -1;
     /* (3.3.8) the lines by the track's DIV: a beat (16T: every 6 steps, 8T: 3), the bars darker; many steps: a bar */
     int cols = v->nr_cols ? v->nr_cols : 16, bar = v->nr_bar ? v->nr_bar : 16, rule = bar % 4 ? bar / 2 : bar / 4;
     if (rule < 1) rule = 1;
     if (cols > 32 || cols / rule > 16) rule = bar;
-    for (int n = lo; n <= hi; n++) {
-        int y = top + (hi - n) * rh, k = n % 12;
-        int black = k == 1 || k == 3 || k == 6 || k == 8 || k == 10;
-        gfx_fill(x0, y, w, rh, black ? BG : PANEL);
-        if (k == 0) gfx_fill(x0, y + rh - 1, w, 1, LINE);
-    }
-    if (v->nr_cur < cols) { int cx = x0 + v->nr_cur * w / cols, cw = x0 + (v->nr_cur + 1) * w / cols - cx;
-        gfx_fill(cx, top, cw < 2 ? 2 : cw, rh * rows, gfx_mix(PANEL2, TXT, 5)); }
-    for (int b = 0; b <= cols; b += rule) gfx_fill(x0 + b * w / cols, top, 1, rh * rows, b % bar ? LINE : DIM);
-    /* the names: each C, else the lowest; the edited note's row in white */
-    static const char NM[12][3] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
-    int named = 0, sel_p = -1;
     for (int i = 0; i < v->nr_n && i < UI_NOTES_MAX; i++) if (v->nr[i].flags & NR_SEL) sel_p = v->nr[i].pitch;
-    int ys[16], ny = 0;                                   /* (the edited note's name first; no name over another: 3.1.2) */
+    int cx = x0 + v->nr_cur * w / cols, cw = v->nr_cur < cols ? x0 + (v->nr_cur + 1) * w / cols - cx : 0;   /* the step edited: lighter */
+    for (int n = lo - 1; n <= hi + 1; n++) {             /* (a row more at each end, half hidden) */
+        int y = top + (hi - n) * rh, black = (0x54A >> ((n + 12) % 12)) & 1;
+        rect(x0, y, w, rh - 1, black ? BG : F_LIT); rect(cx, y, cw, rh - 1, gfx_mix(BG, WHITE, black ? 7 : 10));
+        rect(0, y, black && n != sel_p ? 17 : 26, rh - 1, n == sel_p ? c : black ? F_WELL : gfx_mix(BG, WHITE, 28));
+    }
+    for (int b = 0; b <= cols; b++) {
+        int beat = b % rule == 0;
+        if (beat || cols <= 32) rect(x0 + b * w / cols - 1, y0, b % bar ? 1 : 2, h, gfx_mix(BG, 0, beat ? 24 : 9));
+    }
+    /* the names: the edited note's, each C's, else the lowest; no name over another (3.1.2) */
+    static const char NM[12][3] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
+    int ys[16], ny = 0, named = 0;
     for (int pass = 0; pass < 2; pass++) for (int n = lo; n <= hi; n++) {
         if (pass == 0 ? n != sel_p : (n == sel_p || (n % 12 && !(n == lo && !named && hi - lo < 12)))) continue;
         if (n % 12 == 0) named = 1;
         char b[8], *p = b; { const char *q = NM[n % 12]; while (*q) *p++ = *q++; }   /* (the octave below C0: -1, 3.1.4) */
         if (n < 12) { *p++ = '-'; *p++ = '1'; } else p = put_u(p, (uint32_t)(n / 12 - 1));
         *p = 0;
-        int y = top + (hi - n) * rh + rh / 2 - font_s.cap / 2;
+        int y = top + (hi - n) * rh + (rh - 1) / 2 - 6, clash = 0;
         if (y < y0) y = y0;
-        if (y > top + rows * rh - font_s.cap) y = top + rows * rh - font_s.cap;
-        int clash = 0; for (int i = 0; i < ny; i++) if (y - ys[i] < font_s.cap + 2 && ys[i] - y < font_s.cap + 2) clash = 1;
+        for (int i = 0; i < ny; i++) if (y - ys[i] < 13 && ys[i] - y < 13) clash = 1;
         if (clash || ny >= 16) continue;
         ys[ny++] = y;
-        fit3(&font_s, 0, y, 28, font_s.cap, b, n == sel_p ? TXT : DIM, 2);
+        rect(0, y, 26, 12, n == sel_p ? c : n % 12 ? F_DIM : gfx_mix(BG, WHITE, 28));
+        fitt(3, y + 1, b, 23, gfx_mix(c, 0, 28));
     }
     for (int i = 0; i < v->nr_n && i < UI_NOTES_MAX; i++) {
         const ui_note *n = &v->nr[i];
-        if (n->pitch < lo || n->pitch > hi) continue;
-        int x = x0 + n->x * w / 64, nw = n->len * w / 64, y = top + (hi - n->pitch) * rh;
+        if (n->pitch < lo - 1 || n->pitch > hi + 1) continue;
+        int x = x0 + n->x * w / 64, nw = n->len * w / 64 - 1, y = top + (hi - n->pitch) * rh, bh = rh > 3 ? rh - 1 : rh;
         if (nw < 4) nw = 4;
         if (x + nw > x0 + w) nw = x0 + w - x;
-        int bh = rh > 3 ? rh - 1 : rh, by = y;
-        if (n->flags & NR_GHOST) gfx_rframe(x, by, nw, bh, 2, 1, c);
-        else gfx_rfill(x, by, nw, bh, 2, (n->flags & NR_SOFT) ? gfx_mix(BG, c, 18) : c);
-        if (n->flags & NR_ACC) gfx_fill(x + 1, by, nw - 2, bh > 5 ? 3 : 1, TXT);
-        if (n->flags & NR_SLIDE) gfx_fill(x + nw, by + bh / 2, 8, 2, TXT);
-        if (n->flags & NR_SEL) gfx_rframe(x - 2, by - 2, nw + 4, bh + 4, 3, 2, TXT);
+        if (n->flags & NR_GHOST) frame1(x, y, nw, bh, c);
+        else bev(x, y, nw, bh, (n->flags & NR_SOFT) ? gfx_mix(BG, c, 18) : c);
+        if (n->flags & NR_ACC) rect(x, y, nw, bh > 5 ? 3 : 1, TXT);
+        if (n->flags & NR_SLIDE) rect(x + nw, y + bh / 2, 8, 2, TXT);
+        if (n->flags & NR_SEL) gfx_rframe(x - 2, y - 2, nw + 4, bh + 4, 3, 2, TXT);
     }
-    if (v->nr_play < 64) gfx_fill(x0 + v->nr_play * w / 64, top, 2, rh * rows, GREEN);
+    if (v->nr_play < 64) rect(x0 + v->nr_play * w / 64, y0, 2, h, F_ORG);
+    if (gfx_visible(0, 0, GFX_W, H3)) {
+        char t[32], nm[2] = { (char)('1' + v->trk), 0 }; const char *msg = v->toast ? v->toast : v->info, *r = split3(v->page_name, t);
+        head3(t, r, 205, msg);
+        if (!msg) { bev(211, 3, 25, 21, c); tm(223 - wm(nm) / 2, 5, nm, gfx_mix(c, 0, 27)); }
+    }
 }
 
 /* ---------------------------------------------------------------- the big SAVED (3.3.8, Sam: a save you can see) */
@@ -1087,10 +1056,10 @@ void ui_draw(const ui_view *v)
     gfx_fill(0, 0, GFX_W, GFX_H, BG);
     switch (v->page) {
     case UI_TRACKS: page_tracks(v); break;
-    case UI_LAYER: if (v->cols == 5) { layer_title3(v); tiles3(v); footer3(v); } else { layer_title(v); tiles(v); dials(v, 184, 0, 0); } break;
+    case UI_LAYER: if (v->cols == 5) { page_mix(v); dials(v, 184, 0, 0); } else { layer_title(v); tiles(v); dials(v, 184, 0, 0); } break;
     case UI_PUNCH: layer_title(v); punch_tiles(v); dials(v, 184, 0, 0); break;
-    case UI_DRUMS: page_drums3(v); footer3(v); if ((v->toast || v->info) && gfx_visible(0, 0, GFX_W, 40)) info_line3(v->toast ? v->toast : v->info, 0, 2, GFX_W, 36); break;
-    case UI_NOTES: page_notes3(v); footer3(v); if ((v->toast || v->info) && gfx_visible(0, 0, GFX_W, 40)) info_line3(v->toast ? v->toast : v->info, 0, 2, GFX_W, 36); break;
+    case UI_DRUMS: page_drums3(v); dials(v, 184, 0, 0); break;
+    case UI_NOTES: page_notes3(v); dials(v, 184, 0, 0); break;
     case UI_KIT: if (is_drum_v(v)) page_drums(v); else page_frame(v); break;
     case UI_REC: page_rec(v); break;
     case UI_SONG: page_song(v); break;

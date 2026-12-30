@@ -60,11 +60,11 @@ typedef struct {
     const char *kind[UI_NTRK];                     /* its engine, in words */
     uint8_t mute[UI_NTRK], solo[UI_NTRK], rec[UI_NTRK], level[UI_NTRK], edited[UI_NTRK];
     uint8_t cells[UI_NTRK][16];
-    uint8_t meter[UI_NTRK];                        /* TRACKS: what each track plays now, 0..100 */
+    uint8_t meter[UI_NTRK];                        /* TRACKS, MIX: what each track plays now, 0..100; MIX: [5] [6] the output, left and right, [7] CLIP */
     /* a layer: its title, a line beside it, its tiles */
     char title[12], sub[40]; uint16_t title_col;
     ui_tile tile[16];
-    uint8_t cols;                                  /* tiles a row: 0 or 4 (as the keys), 5 (MIX: a track a column) */
+    uint8_t cols;                                  /* tiles a row: 0 or 4 (as the keys), 5 (MIX: no tiles, its strips) */
     ui_tile btile[11];                             /* UI_PUNCH: the black keys, low to high */
     /* the sound's pages */
     char page_name[32];                            /* "ENV 1/2", "MIDI 5/5 · USB OK · GOT 12" */
@@ -100,7 +100,7 @@ typedef struct {
     uint8_t hot_k, oct; int8_t octave;             /* the knob just turned (0..3, 255 none): its value white; the octave (0: none shown) */
     char head_r[12];                               /* a layer's readout, top right (FX: its fade) */
     uint8_t locked;                                /* the layer locked open (HOME): LOCK */
-    uint8_t dpage;                                 /* the drums' screen: 0 GRID, 1 KIT, 2 SOUND */
+    uint8_t dpage;                                 /* the drums' screen: 0 GRID, 1 KIT, 2 SOUND; MIX: 1 FILL, 2 BAR */
     uint16_t slc_pat; uint8_t slc_mode, slc_depth, slc_at;   /* (4.0.3) UI_SLICER: the pattern (bit i), OFF GATE STUT, 0..100, the step playing */
 } ui_view;
 
