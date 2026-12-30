@@ -1,233 +1,180 @@
 # Fruity Sloops
 
-**An unofficial fork of [SLOOP 3](https://github.com/isod89/sloop3-fm1) for the M-VAVE FM-1, in development. There is
-nothing to install yet.** In so far: CoralFlower's chords, a playlist, and a look inspired by FL Studio. Planned: a phone
-app that exports songs and stems. [The backlog](docs/BACKLOG.md) · [Working without an FM-1](docs/EMULATOR.md)
+**A fork of [SLOOP 3](https://github.com/isod89/sloop3-fm1) for the M-VAVE FM-1, with
+[CoralFlower](https://github.com/FicusFicusov/CoralFlower)'s chord buttons, a playlist you can edit, an FL Studio-inspired
+look, and a phone app that turns your songs into WAV files and stems.**
 
-Forked in December 2026 from SLOOP 3.4.5; changed files say so. SLOOP 3 is the work of isod89 and its contributors, and the
-chord buttons are modelled on [CoralFlower](https://github.com/ficusficusov/coralflower). GPL-3.0-only, as both are. Not made,
-endorsed or supported by them, by M-VAVE, or by Image-Line (FL Studio is their trademark). Please don't report this
-fork's problems to SLOOP.
+> **In development: there is nothing to install yet.** So far everything has run on an emulated FM-1 only, never on a real
+> one. This is an unofficial project. It is not made, endorsed or supported by SLOOP, CoralFlower, M-VAVE or Image-Line.
 
-Everything below is SLOOP 3's own README. Its installer and links are for SLOOP 3, not for this fork.
+![Eight FM-1 screens: the start picture, the tracks, the Playlist, the chords, the piano roll, the drum grid, the mixer and an envelope](docs/img/fm1.png)
 
----
+<sub>The firmware running on the emulated FM-1.</sub>
 
-# SLOOP 3
+## The idea
 
-**A free groovebox firmware for the M-VAVE FM-1, rewritten from scratch.** Five tracks, 13 sound engines, 153
-sounds, 46 drum kits, a step sequencer with a piano roll, 27 punch-in effects, six visualisers and a web editor.
+SLOOP 3 is already a complete groovebox: five tracks, 13 sound engines, a step sequencer, effects and visualisers. We kept
+all of that, and its buttons, pages and knobs, so a SLOOP user can start playing right away. Fruity Sloops works on what
+comes around it:
 
-> **⚠ Public beta.** SLOOP 3 plays like SLOOP 2.8, but almost every line is new: the sound engine, the sequencer and
-> the interface were written again, from zero. It is being tested on real FM-1s right now. **Expect bugs, keep
-> backups, and don't rely on it on stage yet.** Please [report what you find](../../issues/new/choose).
+1. **Chords** that are quick to find and play.
+2. **Arranging** a song by looking at it.
+3. **Getting music out**, as a finished song or as stems for a DAW.
+4. **Getting sounds in**, and keeping everything backed up.
 
-| | Version | Where |
+The first three work today, on the emulator. The fourth is half done: backup works, and bringing in samples is next.
+
+## What is different from SLOOP 3
+
+Compared with SLOOP 3.4.5, the version we forked.
+
+### On the FM-1
+
+| | SLOOP 3.4.5 | Fruity Sloops |
 |---|---|---|
-| **SLOOP 3** | public beta, rewritten from scratch | this repository · [installer](https://isod89.github.io/sloop3-fm1/) |
-| **SLOOP 2.8** | stable, tried and tested | [github.com/isod89/sloop-fm1](https://github.com/isod89/sloop-fm1) · [installer](https://isod89.github.io/sloop-fm1/) |
+| **Chords** | Five chord types; five black keys alter them (major/minor, 7th, sus4, 9th, inversion) | The same five types, with CoralFlower's chord buttons in place of those black keys: 6th, 7th and 9th, major and minor, sus2, sus4 |
+| **Playing chords** | A black key counts while it is held | Also LOCK (a button stays on), HOLD (the chord rings on) and a second key layout |
+| **Inversions and bass** | Voice leading on or off, and one inversion | Automatic, 1st, 2nd or 3rd inversion, set and kept, and an optional bass note one or two octaves down |
+| **Song** | A list, line by line | A **Playlist**: a lane for each track, a clip for each section, with zoom |
+| **Arranging** | Change, add or drop lines | Also insert, split, duplicate and delete sections, and switch single clips off |
+| **Undo** | Notes and steps | Also the Playlist |
+| **Fills** | Played by hand | Also automatic, every 2, 4 or 8 bars |
+| **Drum grid** | Hits | Also quiet ghost hits, added with one gesture and drawn smaller |
+| **Mixer** | Levels, pan, sends, mute, solo | Also a meter for each track and the output, and a CLIP warning |
+| **Look** | SLOOP's | Every screen redrawn; SLOOP's six colour themes are still there |
+| **USB unplugged** | Drop-outs on the emulated FM-1 | Fixed there; still to be confirmed on a real one |
+| **Samples** | Can be sent to the FM-1 | Can also be read back from it |
 
-The two live apart: their own repositories, installers and releases. SLOOP 3 never writes SLOOP 2.8's data, so you
-can go back at any time with the backup the installer makes.
+**What we took out:** the built-in BREAK drum loop and the three sounds made from it. The FM-1's memory was full, and this
+made the room for everything above. You can still slice your own samples.
 
-![The screens of SLOOP 3: tracks, sounds, drums, the piano roll, the punch-in effects, a visualiser](docs/screens.png)
+**Your projects:** SLOOP 3 projects open here, and projects saved here open in SLOOP 3, without the new chord buttons. A
+SLOOP 3 track that used the BREAK loop stays silent until you choose a sample for it.
 
-**[Install it from your browser →](https://isod89.github.io/sloop3-fm1/)** (Chrome or Edge, a USB data cable, through
-m-bootloader)
+### On your phone
 
-**[The guide →](docs/GUIDE.md)** · **[The web editor →](https://isod89.github.io/sloop3-fm1/editor.html)**
+SLOOP 3 has a web editor for Chrome on a computer, and it still works with this firmware. The app is something else: it
+only does what the FM-1 cannot do by itself.
 
-## What's new
+![The phone app: a song exported as a WAV file, its tracks chosen as stems, and the stems made](docs/img/app.png)
 
-**3.4.5: steadier, louder, and the tempo right.** The restarts some FM-1s had as soon as a note played come from their
-second core, which reads the memory wrong now and then: it is checked at each start and given up at the first sign, the
-sound going on with one core, as SLOOP 2.8 does (#40, #57). The synths and the basses play at SLOOP 2.8.5's
-level: measured on the same phrases, they were 12 to 18 dB under it (#16, #34, #44, #54, #59, #63, #64). The drums sit
-beside them, about 6 dB more present than on SLOOP 2.8.5, and each factory sound's level is now set on a phrase that
-fits it. The limiter no longer buzzes on a loud bass (#7). The
-count-in and the arpeggiator follow the tempo while stopped (#41, #47, #62). A chain plays each pattern whole, a
-repeated one as many times (#58). SEQ + a set step clears it (#33), CLICK is kept (#55), NUDGE moves by one (thanks
-Yannic van den Berg, #32), long messages are whole (#49). macOS 13 to 15 see the audio input (thanks jalivert, #60) and
-the newer FM-1s' screens have their colours back (thanks davydegravy, #46). The web editor reads and saves the FM6 bank and the drum
-synth again when an answer comes twice or late (#65). **An older project is adapted when it opens:
-listen to its mix, then save it.**
+- **Backs up by itself.** Plug in the FM-1, and its project, your sounds, your FM patches and your drum kits are copied.
+  Every version is kept. Opening an older one on the FM-1 backs up what is there first.
+- **Exports the song or its stems as WAV**, 44.1 kHz and 24-bit, with the last echoes left to ring out. The tempo is
+  exact, so the files stay on your DAW's grid.
+- **Sounds like the FM-1**, because the app runs the same firmware to make the file. Against the emulated FM-1, the
+  difference is about 45 dB below the music.
+- **Makes stems that add up to the song**, each with its own echo and reverb. The master limiter and DUST are left out,
+  since they work on the whole mix.
 
-**3.4.4: no more crackle on the drums' grid with a full pattern.** Each screen read every step of the playing
-pattern once per step and per sound (256 times for the drums' grid), a few milliseconds with a full pattern on top of
-a heavy sound: the half came late, a crackle a quarter of a second apart. The screen's steps are now read in one pass
-(`seq_cells_get`), 10 to 20 times less work on every page. Checked in the twin, every page of a full project with a
-heavy sound: 37 late halves before (10 on the drums' grid), none after.
+The iPhone comes first; Android will have the same features before any public release. [More about the app](phone/README.md)
 
-If SLOOP 3 ever restarts by itself, **GLO > SYSTEM** (3/9) now shows the whole report until you power off, e.g.
-"RESTART IN MIX/FX · ECHO · 3 MIN · CPU 97% · 24 V · R04": please paste it in an issue.
+## What comes from CoralFlower
 
-**3.4.3: no more crackle when you save.** Saving made the whole project's bytes in one go, more than the sound's
-5.8 ms between two halves (tens of ms for a large project): the output played the last half again, a crackle. The
-sound is now served from inside every long job (writing or reading the project, checking a saved copy, between the
-screen's parts), a project opened or a new one fades out and stays silent while it loads, and a save that would have
-to erase the flash while it plays (rare) waits for the stop ("SAVED WHEN YOU STOP"). Checked in the twin with the
-FM-1's slow work priced in: 19 late halves before, none after.
+[CoralFlower](https://github.com/FicusFicusov/CoralFlower), by ficusficusov, turns the FM-1 into a chord instrument. It is
+a fork of [ChoralRoot](https://github.com/Quixotic7/ChoralRootFM1) by Quixotic7, which is a fork of
+[Felucca](https://github.com/hugelton/Felucca) by Leo Kuroshita. We studied both CoralFlower and ChoralRoot, and built on
+CoralFlower's version of the chords.
 
-**3.4.2: the issues.** A song changing a track's engine between patterns plays step 1 again (#24); ratchets follow
-the swing (#17); a track keeps to the beat when its DIV changes while playing (#18, #26); the arpeggiator's and the
-rolls' notes are recorded where they sound, 1/32 too (#28); each drum sound has its own LEVEL (#25); STRUM goes below
-0, from the highest note down (#30); the SEL knobs stop at their ends; the punch-in goes on while its key is held
-after FX is let go, as in 2.8.5; the keys of the track left no longer stay lit (#18, #26); the song plays from the LINE
-shown (#27); the vibes decay alike above and below F#4 (#14); the mix 6 dB louder, its peaks still limited (#16);
-CC 11 sets the level, CC 1 and CC 11 can be learnt, the keys' pressure acts as the mod wheel (#12, #21); in the
-editor, the condition and ratchet lists stay open while it plays (#31); the installer asks the FM-1 again before
-giving up (#13).
+| From CoralFlower | How it works here |
+|---|---|
+| **The chord buttons**: hold a root, press a button, and the chord changes under your finger | The same, on any of SLOOP's four synth tracks |
+| **Combining buttons** into one chord | The same rules. We compared 186,480 chords with CoralFlower's own code: all the same |
+| **The TOP and SIDE key layouts**, each with or without LOCK | The same |
+| **HOLD, inversions and the bass note** | Fitted into SLOOP: the bass is one of the track's 8 voices, not a part of its own |
+| **Rounding notes to the scale** | On SLOOP's 16 scales |
 
-**3.4.1: reliability and levels.** Two causes of freezes fixed (a message said during a long flash erase, and the
-interrupts' stack in memory the firmware reuses), a flash operation that never ends no longer stops the screen, every
-factory sound brought to the same loudness as heard (with its effects, on three keys), and the drum kits' snares,
-claps and hats evened out from one kit to the next. New checks run on every build and in the twin.
+It is a rewrite of CoralFlower's chord model rather than a copy, about 5 KB instead of 8 KB, to fit the space SLOOP leaves
+([`app/harmony.c`](app/harmony.c)). SLOOP's own chord types still give the notes they always did.
 
-**3.4.0: SLOOP 2.8.5's workflow.** SLOOP 3 now has SLOOP 2.8.5's pages, layers, gestures and way of saving (the
-8 patterns only change when you save them), with SLOOP 3's extras on top: 5 tracks, 8 patterns a track, 128 steps,
-SOUNDS and FAVS, the NOTES piano roll, the DRUMS grid and the MIX page. See the
-[release notes](../../releases) and [the guide](docs/GUIDE.md). **A project saved by 3.4.0 can't be read by 3.3.x**:
-back up with the editor before installing.
+We did not take CoralFlower's synths, sequencer, arpeggiator or its growing plants. SLOOP has its own version of the first
+three. For the plants, and for a firmware made entirely around chords, go and try CoralFlower itself.
 
-Underneath, everything is new. The firmware was rewritten from scratch, and the new engine made room for features SLOOP 2.8
-never had.
+## Where we are
 
-**The engine**
+The [full backlog](docs/BACKLOG.md) has every item, what was checked, and what it still needs.
 
-- **32-bit float sound**: every voice, filter and effect computed in floating point: cleaner filters, smoother
-  envelopes, more headroom.
-- **1.45 ms blocks** (64 samples instead of 256): the sound answers your keys, knobs and MIDI four times sooner.
-- **Both cores at work**: 32 voices shared across the FM-1's two cores, plus 8 so releases ring out without stealing
-  notes.
-- **13 engines, all 153 factory sounds rebuilt value for value**: ANALOG, DIGITAL, PHASE, LOFI, TRIO, WHEEL, VOICE,
-  NOISE, SAMPLE, GRAIN, FM6 (six-operator FM with your patch bank, DX7 voices by name), PHYS (strings, bars, drum
-  heads) and **SLICE** (new): a sample cut into slices, one per key.
-- **46 drum kits**: the 32 synthesised kits, the acoustic GM kit with its four treatments, your USR kits and your SYN
-  kits. Each of the 16 sounds has its own TUNE and DECAY.
+| | Status |
+|---|---|
+| **Firmware**: chords, Playlist, new look, meters, automatic fills, ghost hits | Done, on the emulator |
+| **App**: connect, back up, restore | Done, on the emulator |
+| **App**: song and stems to WAV | Done, on the emulator |
+| **App**: record, import, trim and slice samples; a sample library; swapping the FM-1's 4 sample slots | Next |
+| **App**: the whole song as MIDI; stems, MIDI and tempo in one zip for FL Studio | Planned |
+| **iPhone app** on a real iPhone with a real FM-1 | To test |
+| **Android app** with the same features | Planned |
+| **Tests on real FM-1s**, older and newer | Waiting for the hardware |
+| **An installer** with backup and restore | After those tests |
 
-**The sequencer**
+Later, perhaps: SD card storage, Bluetooth, and live stems over USB.
 
-- **5 tracks**: four synths (one more than SLOOP 2.8) and the drums.
-- Up to **128 steps** per pattern, **8 patterns per track**, each with its own sound.
-- Live recording kept at **1/96 of a step**; QUANT before or after. **3 levels of undo.**
-- **Your own breakbeats**: drop a break in the web editor; it finds every hit, cuts it into slices and sends it to
-  the FM-1, on a synth track (SLICE: the slices on the keys) or as your own drum kit, saved under its name.
-- Step **conditions** (FILL, NO FILL, 1 of 2 … 4 of 4, 10 %–90 % chance) and **parameter locks** on the sound and the
-  mix.
-- **NOTES**: a full-screen piano roll, 8 to 64 steps, each note with its own sheet (slide, nudge, fill, move, copy,
-  delete).
-- A **song** recorded live or written line by line.
+## How it is tested without an FM-1
 
-**Sound, screen and connections**
+- **The real firmware file runs on an emulated FM-1**, with its screen, keys, flash memory and USB. The tests play it, save,
+  restart it, and listen for drop-outs. ([How that works](docs/EMULATOR.md))
+- **These tests run for both flash chips** the FM-1 has been sold with, the older Puya P25Q80 and the newer UCUN UC25HQ80.
+  In the emulator they differ only in the ID they report, so this does not prove that a newer FM-1 will start.
+- **The app is tested against that same emulated FM-1**: backups, restores, a cable pulled halfway, and WAV files compared
+  with what the FM-1 plays.
 
-- Per-track INSERT (SOFT, HARD, FOLD, FUZZ, CRUSH, PHASER, FLANGER, CHORUS) and SLICER; delay, reverb, chorus;
-  **27 punch-in effects** (hold FX and play them like keys; FX + HOME locks the layer); DUST, DUCK and a DJ filter on
-  the master; **TEXTURE** under the mix.
-- **The battery** as an icon in the top right corner (its bars fill in turn on a computer's USB).
-- **The keys light up to guide you**: hold HOME (OPEN, NEW, SAVE), hold SAVE (your 8 patterns, dim to bright).
-- **SOUNDS**: every sound by category, each on a white key; 16 favourites; 32 sounds of your own.
-- A new interface in English, colour themes, and **six visualisers** (HOME on the tracks screen).
-- **USB audio** (class compliant, 44.1 or 48 kHz), USB MIDI in and out, MIDI in on the TRS jack.
-- A **web editor** in the browser: LIVE, sounds, sequencer, mixer, song, samples, kits (and a drum kit from your own samples), FM6 bank, projects, settings,
-  theme.
-- **Your SLOOP 2.8 work comes along**: at its first start SLOOP 3 opens SLOOP 2.8's projects, user presets,
-  favourites, samples, SYN kits, FM6 bank and settings. It only reads them.
+What the emulator cannot tell us is how it really sounds and feels, its exact speed, or whether installing it is safe. No
+firmware will be released before it has run on real FM-1s.
 
-## Install
+## Try it on a computer
 
-SLOOP 3 installs from a web page over USB MIDI, **only through
-[m-bootloader](https://github.com/jvitkauskas/m-bootloader)**'s MIDI MODE, and we recommend m-bootloader to every
-SLOOP user. **It is there for your safety:** it checks every firmware before starting it, and if an install is
-interrupted or a firmware is damaged, the FM-1 opens a recovery menu instead of hanging. You can always reinstall
-from a browser, or use USB download mode, without opening the case.
-
-The [installer page](https://isod89.github.io/sloop3-fm1/) is a guided wizard, in English or French, that walks
-you through five steps:
-
-1. **Before you start**: what a beta means, what you need (an FM-1, a USB data cable, Chrome or Edge).
-2. **The safety net: m-bootloader, once.** The page shows how to check whether it is there (hold PLAY at power-on).
-   If not, the recommended way is [M-Flasher](https://github.com/jvitkauskas/m-flasher) (Windows, macOS, Linux): put
-   the FM-1 in USB download mode, **back up** the whole flash, then install `fm1-uboot.boot` from the
-   [latest m-bootloader release](https://github.com/jvitkauskas/m-bootloader/releases/latest). An FM-1 still on
-   M-VAVE's firmware can also take `fm1-uboot.fwsc` in M-VAVE's M-UPGRADE app.
-3. **Connect**: hold PLAY at power-on, choose MIDI MODE, plug it in. The page finds the FM-1 by itself.
-4. **Back up**: the whole flash (1 MB) as a file in your downloads. Nothing is written.
-5. **Install**: about a minute. The package is read and checked before anything is erased.
-
-You can also download `installer-sloop3-*.html` from the [latest release](../../releases/latest) and open it from
-your disk.
-
-**Going back to SLOOP 2.8:** restore the backup you made before installing SLOOP 3, with M-Flasher. SLOOP 2.8 and
-everything it kept come back exactly as they were.
-
-## Building
-
-### On a PC: the tests, the PC twin
-
-Any C11 compiler (gcc or clang) on Linux or macOS, Python 3 with NumPy and Pillow for the tools, Node.js for the
-page and editor tests.
+You need Linux x86-64; [docs/EMULATOR.md](docs/EMULATOR.md) lists the packages.
 
 ```sh
-make test     # the sound, the sequencer, the saves, harmony, arpeggiator, levels, SLOOP 2.8 import, MIDI, the screens
-make demo     # build/demo.wav
-make twin     # after fw/build.sh: the whole firmware on a simulated FM-1, under the sanitizers (host/twin.sh)
+make dev-setup    # once: fetches the compiler and the emulator, builds the firmware
+make emu          # then open http://localhost:8642/ to play it, and /app/ for the phone app
 ```
-
-The PC twin (`host/`) runs `fw/main.c` itself on a simulated FM-1: screen, panel, both cores, the flash and its
-window, power cuts during saves, the editor protocol, MIDI. `host/twin.sh` runs every scenario.
-
-### The firmware
-
-You need the [pi32v2 LLVM toolchain](https://github.com/jvitkauskas/pi32v2-llvm), release `pi32v2-23.1.5-2`. Nothing
-from JieLi is needed. On Linux x86-64:
 
 ```sh
-curl -fLo toolchain.tar.xz https://github.com/jvitkauskas/pi32v2-llvm/releases/download/pi32v2-23.1.5-2/pi32v2-llvm-23.1.5-2-linux-x64.tar.xz
-echo 'cb896562418a2be93edb9bac26af4bc81a106a32974002a78e6b9fc203c93990  toolchain.tar.xz' | sha256sum -c
-mkdir toolchain && tar -xJf toolchain.tar.xz -C toolchain --strip-components=1
-fw/build.sh                                            # or: fw/build.sh /path/to/toolchain/bin
+make test         # SLOOP's own tests, and the chords'
+make emu-test     # the firmware on the emulated FM-1, both chips
+make app-test     # the phone app, both chips
 ```
 
-This writes `build/fw/fw.area` (the application area), `build/fw/installer-fm1.html` (the installer page, the
-firmware inside, one file) and `build/fw/editor-sloop3.html` (the web editor), and checks the page against a
-simulated m-bootloader (`tests/install_sim.js`) and, with Playwright, as a user goes through it in Chromium
-(`tests/installer_e2e.js`).
+**Please don't install a build of this on your FM-1.** It has not been tried on a real one. SLOOP 3's own
+[installer](https://isod89.github.io/sloop3-fm1/) installs SLOOP 3, not this.
 
-The firmware runs from RAM (an LZ4-packed image, unpacked at the start); the interface's code and the factory sample
-bank are read in place through the flash window. The sound runs on both cores, block by block; the panel and its
-lights are scanned by a timer interrupt.
-
-## Source
+## Find your way around
 
 | Path | What |
 |---|---|
-| `engine/` | the sound: voices, the 13 engines, drums, effects, the master |
-| `seq/` | the sequencer: patterns, steps, locks, conditions, the song |
-| `app/` | the interface: pages, drawing, fonts, presets, projects and saves, SLOOP 2.8 import, MIDI, the editor protocol, the visualisers |
-| `fw/` | the firmware's entry, linker scripts, the build, the unpacker |
-| `hal/fm1/`, `core/` | the FM-1's hardware layer (screen, panel, audio, USB, flash, the second core) and a small C library |
-| `host/` | the PC twin and its scenarios |
-| `web/` | the installer page, the package format m-bootloader reads, the web editor |
-| `tools/` | the presets, kits, fonts, the sample bank, the application area, the page |
-| `tests/` | the PC tests |
-| `assets/` | the factory sample bank and its credits, the font licence |
+| [`docs/GUIDE.md`](docs/GUIDE.md) | the guide: SLOOP 3's, with the chords and the Playlist added |
+| [`docs/BACKLOG.md`](docs/BACKLOG.md) | everything done and planned |
+| `app/` | the screens, chords, projects and saving |
+| `engine/`, `seq/` | SLOOP's sound engines, effects and sequencer |
+| `fw/`, `hal/`, `core/` | the firmware's build and the FM-1's hardware |
+| [`phone/`](phone/README.md) | the phone app: the web app, the iPhone app around it, and the WAV export |
+| `tools/dev/` | the emulator set-up and this fork's tests |
+| `web/`, `host/`, `tests/` | SLOOP's web editor, PC simulator and tests |
 
-## Status
+Files changed from SLOOP 3 say so.
 
-SLOOP 3 is a **public beta**, and it is unofficial: not made, endorsed or supported by M-VAVE. Installing third-party
-firmware is at your own risk. Please report problems in the [issues](../../issues), with the version (HOME) and what
-the screen showed (HOME also shows the load: CPU, PEAK, LATE).
+## Credits
 
-## Credits and licences
+- **[SLOOP 3](https://github.com/isod89/sloop3-fm1)** by isod89 and its contributors. Nearly everything you hear and most of
+  what you press is their work. The values of its factory sounds come from
+  [SLOOP 2.8.5](https://github.com/isod89/sloop-fm1), whose earlier versions were based on Felucca.
+- **[CoralFlower](https://github.com/FicusFicusov/CoralFlower)** by ficusficusov, for the chords, and
+  **[ChoralRoot](https://github.com/Quixotic7/ChoralRootFM1)** by Quixotic7 and
+  **[Felucca](https://github.com/hugelton/Felucca)** by Leo Kuroshita (Hügelton Instruments), which it grew from.
+- **[fm1-emu](https://github.com/joakimeriksson/fm1-emu)** by Joakim Eriksson (MIT): the emulator that made this possible
+  without the hardware.
+- **[m-bootloader](https://github.com/jvitkauskas/m-bootloader)**, **[M-Flasher](https://github.com/jvitkauskas/m-flasher)**
+  and the **[pi32v2 compiler](https://github.com/jvitkauskas/pi32v2-llvm)** by Julius Vitkauskas (MIT).
+- The factory samples are CC0 recordings from VCSL and VSCO-2 Community Edition (Versilian Studios / Sam Gossner) and the
+  Sonic Pi sample set ([details](assets/CREDITS-SAMPLES.txt)).
+- The screen's font is made from [Inter](https://github.com/rsms/inter), under the
+  [SIL Open Font License 1.1](assets/fonts/OFL-Inter.txt).
 
-- SLOOP 3: GPL-3.0 (see [LICENSE](LICENSE)). It is new code, written for this project; the values of its factory
-  sounds, kits and presets are SLOOP 2.8.5's ([github.com/isod89/sloop-fm1](https://github.com/isod89/sloop-fm1),
-  GPL-3.0), whose earlier versions were based on Felucca by Leo Kuroshita (Hügelton Instruments).
-- [m-bootloader](https://github.com/jvitkauskas/m-bootloader), [M-Flasher](https://github.com/jvitkauskas/m-flasher)
-  and the [pi32v2 LLVM toolchain](https://github.com/jvitkauskas/pi32v2-llvm) are by Julius Vitkauskas (MIT). SLOOP 3
-  includes none of their code: the installer page speaks m-bootloader's MIDI MODE protocol as its specification
-  describes.
-- The factory samples: CC0 recordings from VCSL and VSCO-2 Community Edition (Versilian Studios / Sam Gossner) and the
-  Sonic Pi sample set ([assets/CREDITS-SAMPLES.txt](assets/CREDITS-SAMPLES.txt)).
-- The screen's fonts are rendered from [Inter](https://github.com/rsms/inter), SIL Open Font License 1.1
-  ([assets/fonts/OFL-Inter.txt](assets/fonts/OFL-Inter.txt)).
+Please don't report this fork's problems to SLOOP or CoralFlower.
+
+## Licence
+
+[GPL-3.0-only](LICENSE), as SLOOP 3 and CoralFlower are. Forked in December 2026 from SLOOP 3.4.5.
+
+FL Studio is a trademark of Image-Line. The look here is inspired by it, but every drawing is our own, and no FL Studio
+logo, icon or artwork is used. M-VAVE and FM-1 are trademarks of their owners.

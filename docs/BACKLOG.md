@@ -60,7 +60,7 @@ rarely used code from RAM to flash).
 | 1 | Playable browser emulator that talks to the app | Tools | Proven, built | The unchanged firmware runs in a browser and SLOOP's web editor connects to it, plays it and saves, on both chips ([EMULATOR.md](EMULATOR.md)). Needed a patch: fm1-emu's browser version had no USB, and the emulator could not read saves back. Left: its speed on a phone or laptop |
 | 2 | Mockups of every FL-style screen and of the phone app | Design | **Approved** (2026-12-29) | Six FM-1 screens and five of the app; the other FM-1 pages follow the same look. SLOOP's screens are drawn by code that also runs on a PC (`make test` writes them out) |
 | 3 | Build the firmware, measure the free space | FM-1 | Proven | Builds with the pinned toolchain; figures above |
-| 4 | Name, credits, unofficial notice | Both | **Start picture done**, the rest to do | The start shows FRUITY SLOOPS 3 and "BUILT ON SLOOP", an original drawing (2.1 KB): an orange under sail, not FL Studio's fruit. The rest is text only. GPL-3.0 stays; SLOOP 3 and CoralFlower credited |
+| 4 | Name, credits, unofficial notice | Both | **Done** (2026-12-30), the final name open (38) | The start shows FRUITY SLOOPS 3 and "BUILT ON SLOOP", an original drawing (2.1 KB): an orange under sail, not FL Studio's fruit. The rest is text only. GPL-3.0 stays; SLOOP 3 and CoralFlower credited, in the README, which says what is different from the one and what comes from the other. Its pictures: `tools/dev/pictures.mjs` |
 
 ### B. Music out
 
@@ -120,7 +120,7 @@ this firmware, in Chrome on a computer.
 
 | # | Item | Where | Verdict | What was checked, what it needs |
 |---|---|---|---|---|
-| 34 | iPhone app with USB | App | **Written** (2026-12-30), needs hardware | Safari has no Web MIDI, so: the web app in a thin native shell with CoreMIDI (`phone/ios`, 3 Swift files). The page's half is tested with USB messages in pieces, as CoreMIDI gives them. The Swift has not been built with Xcode yet. Needs a Mac with Xcode, an iPhone and the FM-1. The App Store with GPL-3.0 code needs the SLOOP author's agreement |
+| 34 | iPhone app with USB | App | **Written** (2026-12-30), needs hardware | Safari has no Web MIDI, so: the web app in a thin native shell with CoreMIDI (`phone/ios`, 3 Swift files). The page's half is tested with USB messages in pieces, as CoreMIDI gives them. It builds with Xcode and starts in the iPhone simulator (`.github/workflows/ios.yml`). Needs a Mac with Xcode, an iPhone and the FM-1. The App Store with GPL-3.0 code needs the SLOOP author's agreement |
 | 35 | Full test on the real FM-1 | FM-1 | Needs hardware | Speed, sound, saving, recovery, on both chips |
 | 36 | Installer with backup and restore | Both | Needs hardware | See below |
 | 37 | Android parity | App | Needs hardware | Chrome has Web MIDI |
