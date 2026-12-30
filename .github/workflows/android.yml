@@ -19,13 +19,16 @@ jobs:
       - name: The firmware and the emulated FM-1
         run: sudo apt-get update -q && sudo apt-get install -yq libasound2-dev libudev-dev && sh tools/dev/setup.sh && npm install --prefix build/pw playwright@1.63.0
       - name: Start Android
+        env: { ANDROID_AVD_HOME: /tmp/avd }          # (its two tools do not agree on where, else)
         run: |
+          mkdir -p "$ANDROID_AVD_HOME"
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
           SDK="$ANDROID_HOME/cmdline-tools/latest/bin"; I="system-images;android-${{ matrix.android }};google_apis;x86_64"
           yes | "$SDK/sdkmanager" emulator platform-tools "$I" > /dev/null
           echo no | "$SDK/avdmanager" create avd -n fs -k "$I" -d pixel_6
-          nohup "$ANDROID_HOME/emulator/emulator" -avd fs -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader > emulator.log 2>&1 &
-          timeout 600 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done; settings put global window_animation_scale 0; settings put global transition_animation_scale 0; settings put global animator_duration_scale 0; input keyevent 82'
+          nohup "$ANDROID_HOME/emulator/emulator" -avd fs -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader > emulator.log 2>&1 & E=$!
+          sleep 15; kill -0 $E || { cat emulator.log; exit 1; }
+          timeout 480 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done; settings put global window_animation_scale 0; settings put global transition_animation_scale 0; settings put global animator_duration_scale 0; input keyevent 82' || { tail -40 emulator.log; exit 1; }
       - name: Use it as a person would, with the emulated FM-1 of each chip plugged in
         run: NODE_PATH=build/pw/node_modules node tools/dev/android-test.cjs
       - uses: actions/upload-artifact@v4
