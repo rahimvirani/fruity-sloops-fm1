@@ -131,7 +131,7 @@ int main(void)
     /* MIX: GLO held */
     snprintf(v.title, sizeof v.title, "MIX"); v.title_col = 0; snprintf(v.sub, sizeof v.sub, "MUTE  SOLO  FILL  TAP");
     snprintf(v.sub, sizeof v.sub, "1-5 MUTE · 6-10 SOLO"); v.cols = 5;
-    ui_view was = v; v.trk = 1; v.mute[3] = 1; v.solo[2] = 1; v.dpage = 2;
+    ui_view was = v; v.trk = 1; v.mute[3] = 1; v.solo[2] = 1; v.dpage = 2 | 4 << 2;
     { static const uint8_t M[8] = { 80, 50, 70, 0, 60, 85, 75, 1 }; for (int t = 0; t < 5; t++) v.level[t] = (uint8_t)(81 - t * 9); memcpy(v.meter, M, 8); }
     knob(&v, 0, "LVL 2", "75", 75, 0); knob(&v, 1, "PAN 2", "-12", 38, 0); knob(&v, 2, "DLY 2", "20", 20, 0); knob(&v, 3, "REV 2", "35", 35, 0);
     shoot(&v, "05-mix"); v.info = "MIDI LEARN: TURN A KNOB"; shoot(&v, "05b-mix-message");
@@ -234,6 +234,7 @@ int main(void)
     static const char *const DG[16] = { "x...x...x...x...", "", "....x.......x...", "............x..x", "..x...x...x...x.", "......x.......x.", "", "", "", "", "", "x...............", "", "", "", "" };
     for (int r = 0; r < 16; r++) { v.drum_row[r] = 0; for (int i = 0; DG[r][i]; i++) if (DG[r][i] == 'x') v.drum_row[r] |= (uint16_t)(1u << i); }
     knob(&v, 0, "SOUND", "HAT", 26, 0); knob(&v, 1, "QUANT", "100", 100, 0); knob(&v, 2, "GATE", "100", 50, 0); knob(&v, 3, "STEPS", "16", 12, 0);
+    memset(v.drum_soft, 0, sizeof v.drum_soft); for (int i = 0; i < 16; i++) v.drum_soft[i] = (uint16_t)(v.drum_row[i] & 0x4892);   /* (Fruity Sloops) every sound's ghost hits small */
     shoot(&v, "31-drums");
     v.drum_sel = 11; v.drum_cur = -1; v.drum_at = -1; v.drum_sheet = 1; snprintf(v.page_name, sizeof v.page_name, "SHEET 1"); knob(&v, 2, "OCT+", "CHANGE", -1, 0); knob(&v, 3, "OCT-", "CLOSE", -1, 0); v.knob[2].dial = v.knob[3].dial = 0;
     shoot(&v, "31b-drums-feuille"); v.drum_sheet = 0; v.pad_mute = 0;

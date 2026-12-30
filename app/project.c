@@ -253,6 +253,7 @@ static void save_body(wr *wp, const seq_t *q, const gb_sound *s, const project_e
      * its length (16 bits), its bytes; kind 0 the end. A kind not known is passed over */
     w8(&w, 'F'); w8(&w, 'S'); w8(&w, 1u); w16(&w, sizeof x->chord);
     for (uint32_t i = 0; i < sizeof x->chord; i++) w8(&w, x ? ((const uint8_t *)x->chord)[i] : 0u);
+    w8(&w, 2u); w16(&w, 1u); w8(&w, q->fill_every);
     w8(&w, 0u);
     *wp = w;
 }
@@ -276,7 +277,7 @@ int project_check(const uint8_t *b, uint32_t len)
 {
     return len >= 16 && (b[0] | b[1] << 8 | b[2] << 16 | (uint32_t)b[3] << 24) == PMAGIC && b[4] >= 1u && b[4] <= PVERSION ? 0 : -1;
 }
-static int own_read(rd *r, project_extra *x)            /* Fruity Sloops' own part (save_body) into x (0: only checked); -1: cut short */
+static int own_read(rd *r, seq_t *q, project_extra *x)  /* Fruity Sloops' own part (save_body) into q, x (0: only checked); -1: cut short */
 {
     uint32_t kd;
     if (r->n >= r->len || r8(r) != 'F') return 0;         /* (none: SLOOP 3's) */
@@ -285,6 +286,7 @@ static int own_read(rd *r, project_extra *x)            /* Fruity Sloops' own pa
         uint32_t n = r16(r), at = r->n;
         if (r->bad || at + n > r->len) return -1;
         if (kd == 1u && x) for (uint32_t i = 0; i < n && i < sizeof x->chord; i++) ((uint8_t *)x->chord)[i] = (uint8_t)r8(r);
+        if (kd == 2u && q && n) { uint32_t v = r8(r); q->fill_every = (uint8_t)(v == 2u || v == 4u || v == 8u ? v : 0u); }
         r->n = at + n;
     }
     return r->bad ? -1 : 0;
@@ -340,7 +342,7 @@ static int load_body(seq_t *q, gb_sound *s, project_extra *x, rd r, int check_on
             chk.n += 8u * n + 3u * nl;
         }
     }
-    if (chk.bad || chk.n > len || (ver >= 16 && own_read(&chk, 0))) return -1;
+    if (chk.bad || chk.n > len || (ver >= 16 && own_read(&chk, 0, 0))) return -1;
     if (check_only) return 0;
     /* the real load */
     seq_play(q, 0);
@@ -512,7 +514,8 @@ static int load_body(seq_t *q, gb_sound *s, project_extra *x, rd r, int check_on
         }
     }
     if (x) memset(x->chord, 0, sizeof x->chord);          /* (a SLOOP 3 project: none) */
-    if (ver >= 16) own_read(&r, x);
+    q->fill_every = 0;
+    if (ver >= 16) own_read(&r, q, x);
     if (ver < 3 && x) {                               /* older: the effects as they were, no preset known */
         x->dly_div = 0xFF;
         for (int t = 0; t < SEQ_NTRK; t++) x->preset[t] = 0xFF;

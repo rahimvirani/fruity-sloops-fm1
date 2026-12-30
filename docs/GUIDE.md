@@ -153,18 +153,18 @@ power-on (SPEAKER LOWCUT ON: HOME > AUDIO).
 | SEL tapped / held | SEL (ROOT SCL QNT CHORD), SEL 2 (TRN STRUM INV HOLD; STRUM in ms, below 0 from the highest note down), CHORDS (LAYOUT CHORD BASS INV) / CHORD, SCALE, KEYS (QNT with chords), TRANSPOSE; a key sets the key |
 | ARP tapped / held | ARP, ARP 2 / the roll: RATE |
 | GLO tapped | GLOBAL (BPM SWING CLICK), MASTER, SYSTEM, DRUMS, TEXTURE, TEXTURE 2, MIDI, MIDI 2, REC (TRACK: STOP or KEEP when you change track while recording; START: NOTE or CLICK); GLO + F#3: MIDI LEARN (CC 1, the mod wheel, and CC 11 can be learnt too; the keys' pressure acts as CC 1; CC 11 alone is the track's level) |
-| GLO held: MIX | one strip a track (its meter, its fader), then the output, left and right: keys 1–5 mute, 6–10 solo, then FILL, BAR, TAP 16 and the tempo; ALGORITHM the track, KNOB 1–4 its LVL, PAN, DLY, REV. **CLIP** lights when the mix goes past full scale: turn tracks down |
+| GLO held: MIX | one strip a track (its meter, its fader), then the output, left and right: keys 1–5 mute, 6–10 solo, then FILL, BAR, AUTO, TAP 16 and the tempo. **AUTO (key 13)**: a fill by itself on the last bar of every 2, 4 or 8 (AUTO 2, 4, 8; each press the next, then off): your steps marked FILL play, NO FILL ones rest, and a drum track with no such marks plays its last beat's hits twice as fast. It is saved with the project; ALGORITHM the track, KNOB 1–4 its LVL, PAN, DLY, REV. **CLIP** lights when the mix goes past full scale: turn tracks down |
 | SAVE tapped, on the main screen | **SONG 1/3** (the patterns on the keys), **SONG 2/3** (the PLAYLIST, below), **PROJECT 3/3**: KNOB 1 **SAVE**, KNOB 2 **NEW**, KNOB 3 **LOAD** (the saved project); NEW and LOAD ask for one more turn when something would be lost. SELECT goes from one page to the next, SAVE from SONG to PROJECT and back, HOME leaves |
 | SAVE tapped, on a sound's page | PRESETS, USER (SLOT LOAD ERASE SAVE: your 32 sounds), PATTERNS (PAT ERASE LOAD SAVE), TOOLS (CLRSQ INIT NEW) |
 | SAVE held | 1–8 **tapped**: that pattern, as it was saved, on the bar (stopped: at once); the one playing comes back as saved; several tapped without letting go of SAVE: a **chain** (each pattern plays whole, to the end of its longest track that has notes; one tapped twice plays twice; PLAY starts it from its first). **Held 1.5 s** (its tile fills): what plays is saved into that pattern, and the project with it; a pattern already used asks once more (AGAIN: SAVE INTO n). A big green **✓ SAVED** says it is done. 13 LOOP / SONG (on the SONG pages: from the LINE shown, then round to line 1), 14 SONG REC, 15 this track / all, 16 the SONG screen |
 | HOME | **tapped**: the main screen (there: the visualiser). **Held 0.7 s: the menu** (SCREEN, LIGHTS, AUDIO, SEQ, SYSTEM), which stays open when you let go; SELECT the sections, KNOB 1–4 their settings, HOME closes it. SYSTEM, KNOB 4: the **VERSION**. While HOME is held, white key 1 **OPEN**, key 3 **NEW**, key 5 **SAVE** |
 | FX held + a key | a punch-in effect while the key is held (27, white and black keys); KNOB FILTER, DUST, DUCK, TRK FILT; FADE shown top left; **FX held + HOME** locks the layer |
 | EDIT held | a key erases its notes (on the drums: its sound); KNOB SHIFT, LENGTH, TRANSPOSE; EDIT held + a black key (drums): **MUTE** mode, the white keys mute their sound (not saved) |
-| DRUMS grid | the **black keys** pick the sound, the **white keys** are the 16 steps of the page for that sound (silently). KNOB 1 SOUND, KNOB 2 STEP, KNOB 3 HIT, KNOB 4 LEVEL; OCT- / OCT+ the page; **OCT+ held** the hit's sheet: RATCHET, NUDGE, FILL, MOVE, COPY, DELETE. The screen shows 8 of the 16 sounds, those around the one picked; the marks at the right are all 16, lit where a sound plays |
+| DRUMS grid | the **black keys** pick the sound, the **white keys** are the 16 steps of the page for that sound (silently). KNOB 1 SOUND, KNOB 2 STEP, KNOB 3 HIT, KNOB 4 LEVEL; OCT- / OCT+ tapped the page; **OCT- held + a step: a ghost hit** (soft, drawn small; a full hit turns into a ghost, a ghost is cleared); **OCT+ held** the hit's sheet: RATCHET, NUDGE, FILL, MOVE, COPY, DELETE. The screen shows 8 of the 16 sounds, those around the one picked; the marks at the right are all 16, lit where a sound plays |
 | NOTES | the keys write the step; KNOB STEP NOTE LEN FORCE; PRESETS the zoom (8 16 32 64 steps); **OCT+ held** the note's sheet: SLIDE NUDGE FILL MOVE COPY DELETE |
 | SEQ held | the track's SOUND / NOTE, DIV, SWING, LENGTH; an empty step's key writes the last note played, **a set step's key clears it** (on a synth track with all its notes); a step held: that step (on the drums, KNOB 1 picks which sound of the step) |
 | REC | **tapped**: REC on or off; **held 2 s**: the track erased (EDIT + OCT- brings it back) |
-| Undo | EDIT held + OCT- (3 levels), OCT+ redoes |
+| Undo | EDIT held + OCT- (3 levels), OCT+ redoes: notes, steps, and the Playlist (SONG: UNDONE; a whole knob turn is one step back) |
 
 ## Chords (Fruity Sloops)
 
@@ -204,7 +204,7 @@ off there. The thin line at the top is the whole song.
 | Key 15 | what PAT changes: every track, or the chosen one |
 | F#4 G#4 A#4 C#5 D#5 | the clips of tracks 1 to 5 in this section: off, on |
 
-An edit to the section playing is heard from the next bar. There is no undo for the song: save first.
+An edit to the section playing is heard from the next bar. EDIT held + OCT- takes it back, as for notes. Opening another project empties the undo.
 
 ## The start and the visualiser
 

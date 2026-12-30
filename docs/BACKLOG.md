@@ -35,14 +35,14 @@ for feasibility on 2026-12-29, with no FM-1 at hand.
 
 Measured with `sh tools/dev/size.sh`, on the unmodified 3.4.5 build and now, with BREAK out (16: 16,376 bytes
 free then), the new screens (22, 25), the start picture (4)
-the chords (17-21) and the Playlist (23, 24) in:
+the chords (17-21), the Playlist (23, 24) with its undo, the automatic fills (26) and the ghost hits (27) in:
 
 | | Free in 3.4.5 | Free now |
 |---|---|---|
-| Flash for firmware, before the sample bank | 32 bytes | 2,624 bytes |
+| Flash for firmware, before the sample bank | 32 bytes | 1,236 bytes |
 | Flash after the sample bank | 118 bytes | 246 bytes |
-| Flash window (address room for code run from flash) | 72,796 bytes | 59,308 bytes |
-| RAM, in three areas | 812 bytes (476 + 184 + 152) | 644 bytes (124 + 184 + 336) |
+| Flash window (address room for code run from flash) | 72,796 bytes | 57,956 bytes |
+| RAM, in three areas | 812 bytes (476 + 184 + 152) | 628 bytes (108 + 184 + 336) |
 
 **RAM is the tightest limit**: every firmware item must reuse memory SLOOP already has, or free some first (moving
 rarely used code from RAM to flash).
@@ -95,11 +95,11 @@ rarely used code from RAM to flash).
 | # | Item | Where | Verdict | What was checked, what it needs |
 |---|---|---|---|---|
 | 22 | Repaint the main screen, drum grid, piano roll, mixer | FM-1 | **Done** | The drum grid, the piano roll and the mixer share the main screen's keys and dials, and took 280 bytes less than SLOOP's. COLOR has FRUITY first (the default), SLOOP's six palettes kept. The main screen, the colours and the knobs everywhere: 4.1 KB of flash (1.9 of it a smaller size of the font), 40 bytes of RAM. Drawing code runs from flash, so it costs flash more than RAM. The screen takes about 77 ms to redraw whole, so animation must stay small |
-| 23 | Editable Playlist in place of the song list | FM-1 | **Done** (2026-12-30) | A lane a track, a clip a section, on the same song data: saving, SLOOP 3 and the web editor are unaffected. SLOOP's four knobs stay (LINE PAT BARS LINES). 2.3 KB of flash, 96 bytes of RAM |
+| 23 | Editable Playlist in place of the song list | FM-1 | **Done** (2026-12-30) | A lane a track, a clip a section, on the same song data: saving, SLOOP 3 and the web editor are unaffected. Undo and redo with EDIT + OCT-/OCT+, among the same 3 levels as notes. SLOOP's four knobs stay (LINE PAT BARS LINES). 2.3 KB of flash, 96 bytes of RAM |
 | 24 | Insert, split, duplicate song sections | FM-1 | **Done** (2026-12-30) | Keys 9 to 12: INSERT, SPLIT, DUPLICATE, DELETE. Black keys switch each track's clip off and on. An edit to what plays is heard from the next bar |
 | 25 | Level meter and clip warning | Both | **On the FM-1**, the app to do | MIX has a meter a track, the output left and right, and CLIP (the mix past full scale: SLOOP's limiter then holds it down by more than 6 dB). No RAM |
-| 26 | A fill every 2, 4 or 8 bars | Both | Feasible | SLOOP has fills (played by hand); needs a counter and one setting |
-| 27 | Ghost notes | Both | Feasible, smaller than planned | SLOOP's drums already have ghost hits. Left: making them easy to see and place |
+| 26 | A fill every 2, 4 or 8 bars | Both | **On the FM-1** (2026-12-30), the app to do | AUTO on MIX (GLO held, key 13). Counts the song's bars when a song plays. Uses the steps marked FILL / NO FILL; a drum track without any plays its last beat twice as fast. One byte in our part of the project, passed over by SLOOP 3 |
+| 27 | Ghost notes | Both | **On the FM-1** (2026-12-30), the app to do | DRUMS grid: OCT- held + a step. Ghost hits of every sound are drawn small. Stored as SLOOP's soft hits, so SLOOP 3 plays them |
 | 28 | Repaint the remaining screens | FM-1 | Tight | After 22, with what room is left |
 
 If the room runs out: chords (17) and the Playlist (23) win; 26 and 27 move to the app alone.

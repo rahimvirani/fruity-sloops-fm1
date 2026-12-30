@@ -946,7 +946,7 @@ static void page_song(const ui_view *v)
 }
 
 /* MIX (GLO held): a strip a track (keys 1-5 mute, 6-10 solo), its meter and its fader; MASTER, its two meters, CLIP
- * (the limiter holds the mix down), FILL, BAR and TAP (keys 11, 12, 16), the tempo */
+ * (the limiter holds the mix down), FILL, BAR, AUTO and TAP (keys 11, 12, 13, 16), the tempo */
 static void page_mix(const ui_view *v)
 {
     if (gfx_visible(0, 0, GFX_W, H3)) head3(v->title, v->sub, 236, v->info);
@@ -970,12 +970,13 @@ static void page_mix(const ui_view *v)
     if (!gfx_visible(192, 30, 46, 152)) return;
     gfx_rfill(192, 30, 46, 152, 3, gfx_mix(BG, 0, 3));
     ttc(215, 34, "MASTER", 44, F_DIM);
-    vbar(202, 47, 11, 50, v->meter[5], 0); vbar(217, 47, 11, 50, v->meter[6], 0);
-    static const char *const K[4] = { "CLIP", "FILL", "BAR", "TAP 16" };
-    for (int k = 0; k < 4; k++) {
-        int on = k ? (v->dpage >> (k - 1)) & 1 : v->meter[7];
-        bev(195, 100 + k * 16, 40, 15, !on ? k ? F_RAISE : F_WELL : k ? WHITE : TE_RED);
-        ttc(215, 102 + k * 16, K[k], 38, on && k ? BG : on || k ? WHITE : F_DIM);
+    vbar(202, 47, 11, 34, v->meter[5], 0); vbar(217, 47, 11, 34, v->meter[6], 0);
+    char ev[8] = { 'A', 'U', 'T', 'O', ' ', (char)('0' + (v->dpage >> 2)), 0 };          /* (Fruity Sloops) a fill every 2 4 8 bars */
+    const char *const K[5] = { "CLIP", "FILL", "BAR", v->dpage >> 2 ? ev : "AUTO", "TAP 16" };
+    for (int k = 0; k < 5; k++) {
+        int on = !k ? v->meter[7] : k == 3 ? v->dpage >> 2 : k == 4 ? 0 : (v->dpage >> (k - 1)) & 1;
+        bev(195, 84 + k * 16, 40, 15, !on ? k ? F_RAISE : F_WELL : k ? WHITE : TE_RED);
+        ttc(215, 86 + k * 16, K[k], 38, on && k ? BG : on || k ? WHITE : F_DIM);
     }
     char b[8]; *put_u(b, v->bpm) = 0;
     rect(195, 164, 40, 16, F_WELL); tsc(215, 163, b, F_GRN);
@@ -1004,10 +1005,10 @@ static void page_drums3(const ui_view *v)
         gfx_rfill(2, y, 229, 18, 3, pn);
         if (v->pad_names) fitt(5, y + 4, v->pad_names[r], 41, off ? F_DIM : sel ? tc : WHITE);
         for (int j = 0; j < 16; j++) {
-            int x = 48 + j * 11 + j / 4 * 2, on = (v->drum_row[r] >> j) & 1, lv = sel && on ? (int)(v->drum_lvl >> (2 * j)) & 3 : 2;
+            int x = 48 + j * 11 + j / 4 * 2, on = (v->drum_row[r] >> j) & 1, lv = sel && on ? (int)(v->drum_lvl >> (2 * j)) & 3 : on && v->drum_soft[r] >> j & 1 ? 0 : 2;
             uint16_t c = on && sel ? tc : stepc(j, on);
             if (off) c = gfx_mix(pn, c, 16);
-            bev(x, y + 2, 10, 14, lv < 2 ? stepc(j, 0) : c);   /* (3.3.8) the sound picked: its levels, GHOST and SOFT smaller, HARD capped white */
+            bev(x, y + 2, 10, 14, lv < 2 ? stepc(j, 0) : c);   /* (3.3.8) the sound picked: its levels, GHOST and SOFT smaller, HARD capped white; every sound's ghosts small */
             if (lv < 2) rect(x + 2, y + (lv ? 6 : 10), 6, lv ? 8 : 4, c);
             if (lv == 3) rect(x, y + 2, 10, 3, WHITE);
             if (on && sel) for (int k = (int)(v->drum_rat >> (2 * j)) & 3; k > 0; k--) rect(x - 2 + k * 3, y + 12, 2, 3, BG);   /* its ratchets: notches */

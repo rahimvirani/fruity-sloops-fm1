@@ -1116,9 +1116,10 @@ COLD static void ne_sheet_do(void)                              /* OCT+ tapped i
 COLD static int notes_on(void) { return sticky == PG_NOTES && !is_drum(trk) && hold_step < 0 && !Q.recording && !recording_armed && !ft_on && !countin; }
 /* (3.3.8, SLOOP 2.8.5's DRUMS grid) SEQ tapped on the drums: the white keys are the 16 steps of the page for the sound
  * picked (a black key, KNOB 1): set, or cleared, silently; KNOB 2 the step, 3 its hit (right set, left cleared), 4 its
- * level; OCT- / OCT+ tapped the page; OCT+ held the hit's sheet (RATCHET, NUDGE, FILL, MOVE, COPY, DELETE). Recording
+ * level; OCT- / OCT+ tapped the page; OCT- held ghost hits; OCT+ held the hit's sheet (RATCHET, NUDGE, FILL, MOVE, COPY, DELETE). Recording
  * or armed, the keys play (and record) as on the other pages */
 static int dg_cur, dg_sheet, dg_row = 0;
+static uint32_t t_octdn; static uint8_t dg_gh;   /* (Fruity Sloops) OCT- held: the steps are ghosts; let go with none, the page before */
 static const char *const DG_ROW[6] = { "RATCHET", "NUDGE", "FILL", "MOVE", "COPY", "DELETE" };
 COLD static int grid_on(void) { return sticky == PG_STEPS && is_drum(trk) && !lay() && hold_step < 0 && !Q.recording && !recording_armed && !ft_on && !countin; }
 COLD static int dg_steps(void) { return Q.t[trk].pat[Q.t[trk].cur].steps; }
@@ -1477,7 +1478,7 @@ COLD static void fill_view(ui_view *v)
              * some milliseconds with a full pattern, the sound's crackle) */
             int n = last_note & 15, vv = 0, rr = 1, has;
             seq_cells sc; seq_cells_get(&Q, trk, page * 16, n, &sc); (void)steps;
-            for (int r = 0; r < 16; r++) v->drum_row[r] = sc.row[r];
+            for (int r = 0; r < 16; r++) { v->drum_row[r] = sc.row[r]; v->drum_soft[r] = sc.soft[r]; }
             /* (3.3.8) the step picked framed, the sound picked's levels as shades and its ratchets as notches */
             if (grid_on()) dg_fix();
             v->drum_cur = (int8_t)(grid_on() && dg_cur / 16 == page ? dg_cur % 16 : -1);
@@ -1520,7 +1521,7 @@ COLD static void fill_view(ui_view *v)
         } else if (layer == BTN_GLO) {                       /* (4.0.2, Sam: SLOOP 3's MIX back) */
             put_s(v->title, "MIX")[0] = 0;
             put_s(v->sub, "1-5 MUTE · 6-10 SOLO")[0] = 0; v->cols = 5;   /* (a strip a track: ui.c, page_mix) */
-            v->dpage = (uint8_t)((Q.fill ? 1 : 0) | (Q.fill_bar ? 2 : 0));
+            v->dpage = (uint8_t)((Q.fill ? 1 : 0) | (Q.fill_bar ? 2 : 0) | Q.fill_every << 2);
             static char LB[4][8]; static const char *const NM[4] = { "LVL ", "PAN ", "DLY ", "REV " };
             for (int i = 0; i < 4; i++) *put_u(put_s(LB[i], NM[i]), (uint32_t)POS[trk] + 1u) = 0;
             const gb_track *mk = &S.trk[trk];
@@ -2127,6 +2128,7 @@ COLD static void load_project(int w)
     proj = 0; safe_hold = 0; proj_used = have ? 1u : 0u;
     project_extra x; memset(&x, 0, sizeof x); x.ps = &PS; x.keep = keep;
     if (have && project_load_from(&Q, &S, &x, proj_fetch, n, 0) == 0) {
+        HIST.n_undo = HIST.n_redo = 0;                         /* (Fruity Sloops) the edits were another project's */
         load_after(&x);
         say("PROJECT OPENED");
     } else {                                                 /* none yet: a new project, as SLOOP's NEW */
@@ -3408,7 +3410,7 @@ COLD static void leds(void)
     } else if (L & (1u << BTN_GLO)) {
         for (int t = 0; t < NTRK; t++) led_(14 + white_key[POS[t]], !Q.t[t].mute);
         for (int t = 0; t < NTRK; t++) led_(14 + white_key[NTRK + POS[t]], solo[t]);
-        led_(14 + white_key[10], Q.fill); led_(14 + white_key[11], Q.fill_bar != 0);
+        led_(14 + white_key[10], Q.fill); led_(14 + white_key[11], Q.fill_bar != 0); led_(14 + white_key[12], Q.fill_every);
         for (int w = 0; w < 16; w += 4) panel_glow(14 + white_key[w]);
     } else if (L & (1u << BTN_FX)) {                    /* PUNCH: the effect held */
         if (punch_key >= 0) led_(14 + punch_key, 1);
@@ -3619,7 +3621,16 @@ COLD static void home_do(int w)
     if (!again) { home_arm = HK_NEW + 1; home_arm_t = now; say_imp("AGAIN FOR A NEW ONE"); return; }   /* NEW */
     new_project(0); recording_armed = 0; say("NEW PROJECT");
 }
-/* (Fruity Sloops) the Playlist's own keys. PAT as the knob has it: -1 OFF (ALL: every track's clip) */
+/* (Fruity Sloops) EDIT + OCT- / OCT+: the pattern's edits and the song's, in the order they were made */
+static uint8_t pl_g, pl_gdone; static uint32_t pl_gt;                 /* the knob turned on the Playlist, when: one turn, one undo */
+COLD static void undo_do(int redo)
+{
+    int u = redo ? seq_redo(&Q) : seq_undo(&Q); pl_g = 0;
+    if (!u) say_bad(redo ? "NOTHING TO REDO" : "NOTHING TO UNDO");
+    else say(u == 2 ? redo ? "SONG: REDONE" : "SONG: UNDONE" : redo ? "REDONE" : "UNDONE");
+    if (sg_cur >= Q.song_n) sg_cur = Q.song_n ? Q.song_n - 1 : 0;
+}
+/* the Playlist's own keys. PAT as the knob has it: -1 OFF (ALL: every track's clip) */
 COLD static int pl_pat(void)
 {
     const seq_song_ev *e = &Q.song[sg_cur]; uint8_t m = (uint8_t)(scope_one ? 1u << trk : (1u << NTRK) - 1u);
@@ -3652,6 +3663,7 @@ COLD static int pl_key(int k, int w)                                 /* 1: it wa
 }
 COLD static void keys(void)
 {
+    { unsigned m = 0; for (int t = 0; t < NTRK; t++) m |= (unsigned)(is_drum(t) != 0) << t; Q.fill_drum = (uint8_t)m; }
     uint32_t rel, pr = panel_key_edges(&rel);
     pr |= ek_pr; rel |= ek_rel; ek_pr = ek_rel = 0;
     pat_tick(rel);
@@ -3710,6 +3722,10 @@ COLD static void keys(void)
             if (w >= NTRK && w < 2 * NTRK) solo[POS[w - NTRK]] = (uint8_t)!solo[POS[w - NTRK]];
             if (w == 10) seq_fill(&Q, 1);
             if (w == 11) { if (Q.fill_bar) Q.fill_bar = 0; else seq_fill_next_bar(&Q); }
+            if (w == 12) {                                   /* (Fruity Sloops) by itself: OFF, every 2, 4, 8 bars */
+                Q.fill_every = (uint8_t)(Q.fill_every > 4 ? 0 : Q.fill_every ? Q.fill_every * 2 : 2);
+                if (Q.fill_every) { char fb[24]; *put_s(put_u(put_s(fb, "A FILL EVERY "), Q.fill_every), " BARS") = 0; say(fb); } else say("NO AUTOMATIC FILL");
+            }
             if (w == 15) tap_tempo();
             continue;
         }
@@ -3721,7 +3737,10 @@ COLD static void keys(void)
         }
         if (L & (1u << BTN_SAVE)) {                          /* SONG */
             layer_used = 1;
-            if (!lay() && sticky == PG_SONG2 && pl_key(k, w)) continue;
+            if (!lay() && sticky == PG_SONG2) {
+                Q.batch = 1; Q.batch_done = 0; int own = pl_key(k, w); Q.batch = 0; pl_g = 0;   /* (a key, one undo) */
+                if (own) continue;
+            }
             if (w == 12 || k == 3) {
                 /* (3.4.2, issue #27) on the SONG pages: from the LINE shown (to hear an edit), then round to line 1 */
                 int from = (sticky == PG_SONG || sticky == PG_SONG2) ? sg_cur : 0;
@@ -3779,7 +3798,10 @@ COLD static void keys(void)
             int st = page * 16 + w;
             if (st >= dg_steps()) continue;
             dg_cur = st; Q.batch = 0;
-            seq_step_toggle(&Q, trk, st, last_note & 15, DG_LV[2]);
+            int n = last_note & 15, vv = 0, gh = (held_btn >> BTN_OCT_DOWN) & 1u;   /* (Fruity Sloops) OCT- held: a ghost hit, as when playing */
+            if (gh) dg_gh = 1;
+            if (gh && seq_hit_get(&Q, trk, st, n, &vv, 0) && dg_lvl(vv)) seq_hit_set(&Q, trk, st, n, DG_LV[0], -1);
+            else seq_step_toggle(&Q, trk, st, n, DG_LV[gh ? 0 : 2]);
             continue;
         }
         if (!nn) continue;                                   /* (a black key silent with KEYS WHITE) */
@@ -3861,6 +3883,11 @@ COLD static void buttons(void)
         else if (rel & (1u << BTN_OCT_UP)) { t_octup = 0; if (g) { if (dg_cur + 16 < dg_steps()) { dg_cur += 16; dg_fix(); } } else if (oct < 3) oct++; }
         else if ((uint32_t)(time_ticks() - t_octup) > 400000u * lsb) { t_octup = 0; if (g) dg_sheet = 1; else ne_sheet = 1; say("SHEET: KNOB 1 THE ROW · OCT+ DOES IT"); }
     }
+    if (t_octdn) {
+        if (!grid_on()) t_octdn = 0;
+        else if (rel & (1u << BTN_OCT_DOWN)) { t_octdn = 0; if (!dg_gh && dg_cur >= 16) { dg_cur -= 16; dg_fix(); } }
+        else if (!dg_gh && (uint32_t)(time_ticks() - t_octdn) > 400000u * lsb) { dg_gh = 1; say("GHOST HITS: TAP STEPS"); }
+    }
     if (ne_sheet && !notes_on()) ne_sheet = 0;
     if (dg_sheet && !grid_on()) dg_sheet = 0;
     if (!lay_on(BTN_SEQ) && hold_step >= 0) {                        /* SEQ let go before the step's key */
@@ -3906,13 +3933,13 @@ COLD static void buttons(void)
         switch (b) {
         case BTN_OCT_DOWN:
             if (lay_on(BTN_FX)) layer_used = 1;              /* (FX: the reverb throw, above) */
-            else if (lay_on(BTN_EDIT)) { layer_used = 1; if (seq_undo(&Q)) say("UNDONE"); else say_bad("NOTHING TO UNDO"); }
+            else if (lay_on(BTN_EDIT)) { layer_used = 1; undo_do(0); }
             else if (hold_step >= 0) {
                 for (int si = -1; si < 16; si++) { int st = si < 0 ? hold_step : ((hold_more >> si) & 1u) ? hold_page * 16 + si : -1; if (st < 0) continue; seq_step_reset(&Q, trk, st); seq_step_nudge(&Q, trk, st, 0); }
                 hold_erase = 0;
             }
             else if (dg_sheet && grid_on()) { dg_sheet = 0; t_octup = 0; }   /* (3.3.8: the grid's sheet closed) */
-            else if (grid_on()) { if (dg_cur >= 16) { dg_cur -= 16; dg_fix(); } }
+            else if (grid_on()) { t_octdn = time_ticks() | 1u; dg_gh = 0; }
             else if (steps_on_keys() || (!lay() && sticky == PG_STEPS)) { layer_used = 1; if (page > 0) page--; }
             else if (ne_sheet && notes_on()) { ne_sheet = 0; t_octup = 0; }   /* (NOTES: the sheet closed) */
             else if (is_drum(trk)) { }                       /* drums: ghost hits while held */
@@ -3921,7 +3948,7 @@ COLD static void buttons(void)
             break;
         case BTN_OCT_UP:
             if (lay_on(BTN_FX)) layer_used = 1;              /* (FX: the echo throw) */
-            else if (lay_on(BTN_EDIT)) { layer_used = 1; if (seq_redo(&Q)) say("REDONE"); else say_bad("NOTHING TO REDO"); }
+            else if (lay_on(BTN_EDIT)) { layer_used = 1; undo_do(1); }
             else if (hold_step >= 0) {                       /* the step's condition, the next one */
                 hold_erase = 0;
                 int c; seq_step_info(&Q, trk, hold_step, &c, 0);
@@ -4452,6 +4479,9 @@ COLD static void encoders(void)
             if (kn == 0) { int c = sg_cur + d, n = Q.song_n; sg_cur = c < 0 || !n ? 0 : c > n - 1 ? n - 1 : c; continue; }
             if (kn < 1 || kn > 3) continue;
             if (Q.song_rec) { say_bad("SONG REC RUNNING"); continue; }
+            uint8_t g = (uint8_t)(kn == 3 ? 255 : 1 + sg_cur * 2 + (kn - 1));   /* (Fruity Sloops) a turn, its clicks within 1.5 s: one undo */
+            Q.batch = 1; Q.batch_done = g == pl_g && (uint32_t)(time_ticks() - pl_gt) < 1500000u * lsb ? pl_gdone : 0;
+            pl_g = g; pl_gt = time_ticks();
             if (kn == 3) {
                 int had = Q.song_n; seq_song_set_count(&Q, Q.song_n + d);
                 if (Q.song_n > had) sg_cur = Q.song_n - 1;
@@ -4463,6 +4493,7 @@ COLD static void encoders(void)
                 if (pp >= 0) seq_song_set_pat(&Q, sg_cur, t, pp);
                 if ((pp < 0) != (was < 0)) seq_song_clip(&Q, sg_cur, t, pp >= 0);
             } else seq_song_set_len(&Q, sg_cur, seq_song_len_of(&Q, sg_cur) + d);
+            pl_gdone = Q.batch_done; Q.batch = 0;
             continue;
         }
         if ((L & (1u << BTN_SAVE)) || (!L && sticky == PG_SONG)) {  /* SONG: KNOB 1 the track's sound to all its patterns */

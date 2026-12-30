@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * The sequencer (seq.h). Written for this project. */
 #include "seq.h"
+#include <stddef.h>
 #include "../core/gb.h"          /* memset, memcpy, memmove: the C library on the PC, core/libc.c on the FM-1 */
 
 /* (3.3.7) what only the interface calls (editing, never while a save has the flash window off): run from the window,
@@ -54,38 +55,51 @@ uint32_t seq_local(const seq_t *s, int trk, uint32_t tick) { return local_of(&s-
 /* ---------------------------------------------------------------- history */
 /* One array for both: h[0 .. n_undo) the states before each edit, h[n_undo .. n_undo + n_redo) the states an undo
  * left. Undo and redo swap a slot with the pattern, so the slot then holds what the other one needs. */
-static void swap_pat(seq_pat *a, seq_pat *b)
+static seq_snap *snap(seq_t *s)                       /* a slot for what is about to change; none: it is not to be kept */
 {
-    uint8_t *x = (uint8_t *)a, *y = (uint8_t *)b;
-    for (uint32_t i = 0; i < sizeof *a; i++) { uint8_t t = x[i]; x[i] = y[i]; y[i] = t; }
+    seq_hist *h = s->hist;
+    if (!h) return 0;
+    if (s->batch) { if (s->batch_done) return 0; s->batch_done = 1; }   /* one gesture, one undo */
+    if (h->n_undo == SEQ_UNDO) { memmove(h->h, h->h + 1, sizeof h->h[0] * (SEQ_UNDO - 1)); h->n_undo--; }   /* the oldest goes */
+    h->n_redo = 0;
+    return &h->h[h->n_undo++];
 }
 static void edit(seq_t *s, int trk, int pat)          /* before an edit: what it was, for undo; redo forgotten */
 {
-    seq_hist *h = s->hist;
-    if (!h) return;
-    if (s->batch) { if (s->batch_done) return; s->batch_done = 1; }   /* one gesture, one undo */
-    if (h->n_undo == SEQ_UNDO) { memmove(h->h, h->h + 1, sizeof h->h[0] * (SEQ_UNDO - 1)); h->n_undo--; }   /* the oldest goes */
-    seq_snap *x = &h->h[h->n_undo++];
-    x->trk = (uint8_t)trk; x->pat = (uint8_t)pat; x->p = s->t[trk].pat[pat];
-    h->n_redo = 0;
+    seq_snap *x = snap(s);
+    if (x) { x->trk = (uint8_t)trk; x->pat = (uint8_t)pat; x->p = s->t[trk].pat[pat]; }
 }
-int seq_undo(seq_t *s)
+/* (Fruity Sloops) the song, its entries and lengths, in a pattern's slot: it is the smaller */
+#define SNAP_SONG 255
+#define SONG_BYTES (offsetof(seq_t, song_len) + sizeof(uint16_t) - offsetof(seq_t, song))
+_Static_assert(SONG_BYTES <= sizeof(seq_pat), "the song does not fit an undo's slot");
+SEQ_COLD static void edit_song(seq_t *s)
+{
+    seq_snap *x = snap(s);
+    if (x) { x->trk = SNAP_SONG; memcpy(&x->p, s->song, SONG_BYTES); }
+}
+SEQ_COLD static int swap_in(seq_t *s, seq_snap *x)    /* 1 a pattern, 2 the song */
+{
+    int song = x->trk == SNAP_SONG;
+    if (song) seq_song_record(s, 0);                  /* (one being recorded ends: redo brings it back) */
+    uint8_t *a = (uint8_t *)&x->p, *b = song ? (uint8_t *)s->song : (uint8_t *)&s->t[x->trk].pat[x->pat];
+    for (uint32_t i = 0, n = song ? SONG_BYTES : sizeof x->p; i < n; i++) { uint8_t t = a[i]; a[i] = b[i]; b[i] = t; }
+    if (song) { s->song_re = 1; if (!s->song_n) s->song_play = 0; }
+    return 1 + song;
+}
+SEQ_COLD int seq_undo(seq_t *s)
 {
     seq_hist *h = s->hist;
     if (!h || !h->n_undo) return 0;
-    seq_snap *x = &h->h[--h->n_undo];
-    swap_pat(&x->p, &s->t[x->trk].pat[x->pat]);
     h->n_redo++;
-    return 1;
+    return swap_in(s, &h->h[--h->n_undo]);
 }
-int seq_redo(seq_t *s)
+SEQ_COLD int seq_redo(seq_t *s)
 {
     seq_hist *h = s->hist;
     if (!h || !h->n_redo) return 0;
-    seq_snap *x = &h->h[h->n_undo++];
-    swap_pat(&x->p, &s->t[x->trk].pat[x->pat]);
     h->n_redo--;
-    return 1;
+    return swap_in(s, &h->h[h->n_undo++]);
 }
 
 /* ---------------------------------------------------------------- pattern edits */
@@ -391,7 +405,7 @@ SEQ_COLD void seq_cells_get(const seq_t *s, int trk, int first, int note, seq_ce
         uint32_t b = 1u << st;
         c->any |= (uint16_t)b;
         if (!(seen & b)) { seen |= b; if (e->cond != SEQ_ALWAYS) c->cond |= (uint16_t)b; if (SEQ_RAT(e->ratchet) > 1) c->rat |= (uint16_t)b; }
-        if (e->note < 16) c->row[e->note] |= (uint16_t)b;
+        if (e->note < 16) { c->row[e->note] |= (uint16_t)b; if (e->vel < 50) c->soft[e->note] |= (uint16_t)b; }
         if ((note < 0 || e->note == note) && !(c->hit & b)) { c->hit |= (uint16_t)b; c->vel[st] = e->vel; c->ratn[st] = (uint8_t)SEQ_RAT(e->ratchet); }
     }
     for (int i = 0; i < p->nlock; i++) { int st = (int)p->lk[i].step - first; if (st >= 0 && st < 16) c->lock |= (uint16_t)(1u << st); }
@@ -588,7 +602,15 @@ void seq_queue(seq_t *s, int trk, int pat)   /* (in RAM: the main loop's quick c
 void seq_mute(seq_t *s, int trk, int on) { s->t[trk].mute = (uint8_t)(on != 0); }
 void seq_fill(seq_t *s, int on) { s->fill = (uint8_t)(on != 0); }
 void seq_fill_next_bar(seq_t *s) { s->fill_bar = s->playing ? seq_bar(s) + 2u : 1u; }   /* the bar after this one */
-static int filling(const seq_t *s, uint32_t t) { return s->fill || (s->fill_bar && t / SEQ_BAR + 1u == s->fill_bar); }
+/* (Fruity Sloops) the last bar of every 2, 4 or 8: the song's, when it plays */
+static int auto_fill(const seq_t *s)
+{
+    uint32_t b = seq_bar(s), n = s->fill_every;
+    if (n < 2) return 0;
+    if (s->song_play && b >= s->song_start) b = seq_song_bar(s);
+    return b % n == n - 1u;
+}
+static int filling(const seq_t *s, uint32_t t) { return auto_fill(s) || s->fill || (s->fill_bar && t / SEQ_BAR + 1u == s->fill_bar); }
 
 /* where an event plays: its tick pulled towards the grid by quant % (the take itself is not changed), then the
  * swing: every second step late, by up to half a step (100: a pair played 75 / 25) */
@@ -674,6 +696,9 @@ static void play_range(seq_t *s, int trk, uint32_t a, uint32_t b)
             if (!k->mute) start_note(s, trk, k->rat[i].note, k->rat[i].vel, k->rat[i].at, k->rat[i].len);
         }
     if (k->mute) return;
+    /* (Fruity Sloops) an automatic fill on drums with no step marked FILL or NO FILL: its last beat's hits twice */
+    int roll = (s->fill_drum >> trk & 1) && s->tick % SEQ_BAR >= SEQ_BAR / 4 * 3 && auto_fill(s);
+    for (int i = 0; roll && i < p->n; i++) if (p->ev[i].cond == SEQ_FILL || p->ev[i].cond == SEQ_NOFILL) roll = 0;
     for (int i = 0; i < p->n; i++) {
         const seq_ev *e = &p->ev[i];
         if (e->tick >= len) continue;                    /* past a shortened end: kept, not played */
@@ -683,6 +708,7 @@ static void play_range(seq_t *s, int trk, uint32_t a, uint32_t b)
         if (t >= b) continue;
         if (!cond_ok(s, e->cond, t, loop + (r + d >= len))) continue;
         uint32_t nr = SEQ_RAT(e->ratchet), sd = SEQ_TPS;
+        if (roll && nr < 2) nr = 2;
         /* (3.4.2, issue #17) the hits share the step as swung (as 2.8.5): an even step is longer, an odd one shorter */
         if (sw && nr > 1) { uint32_t o = sw * (SEQ_TPS / 2) / 100u; sd = (((uint32_t)e->tick + SEQ_TPS / 2) / SEQ_TPS & 1u) ? SEQ_TPS - o : SEQ_TPS + o; }
         uint32_t gap = sd / nr;
@@ -757,6 +783,7 @@ static void song_capture(seq_t *s, uint32_t bar)                /* what plays fr
 SEQ_COLD void seq_song_record(seq_t *s, int on)
 {
     if (on) {
+        edit_song(s);
         s->song_rec = 1; s->song_play = 0; s->song_n = 0; s->song_len = 0; s->song_from = 0;
         s->song_start = s->playing ? seq_bar(s) + 1u : 0u;       /* from the next bar */
         if (!s->playing) song_capture(s, 0);
@@ -787,6 +814,7 @@ SEQ_COLD int seq_song_set_len(seq_t *s, int i, int bars)
     bars = bars < 1 ? 1 : bars > SEQ_SONG_BARS ? SEQ_SONG_BARS : bars;
     int d = bars - seq_song_len_of(s, i);
     if (!d || (int)s->song_len + d > 65535) return 0;
+    edit_song(s);
     for (int j = i + 1; j < s->song_n; j++) s->song[j].bar = (uint16_t)(s->song[j].bar + d);
     s->song_len = (uint16_t)(s->song_len + d); s->song_re = 1;
     return 1;
@@ -795,6 +823,7 @@ SEQ_COLD int seq_song_insert(seq_t *s, int i, const seq_song_ev *e, int bars)
 {
     seq_song_ev x = *e;                                   /* (e may be one of those that move) */
     if (i < 0 || i > s->song_n || s->song_n >= SEQ_SONG || (int)s->song_len + bars > 65535) return 0;
+    edit_song(s);
     x.bar = i < s->song_n ? s->song[i].bar : s->song_len;
     for (int j = s->song_n; j > i; j--) { s->song[j] = s->song[j - 1]; s->song[j].bar = (uint16_t)(s->song[j].bar + bars); }
     s->song[i] = x; s->song_n++; s->song_len = (uint16_t)(s->song_len + bars); s->song_re = 1;
@@ -805,6 +834,7 @@ SEQ_COLD void seq_song_delete(seq_t *s, int i)
     int bars = seq_song_len_of(s, i);
     if (!bars) return;
     if (s->song_n == 1) { seq_song_set_count(s, 0); return; }
+    edit_song(s);
     s->song_n--; s->song_len = (uint16_t)(s->song_len - bars); s->song_re = 1;
     for (int j = i; j < s->song_n; j++) { s->song[j] = s->song[j + 1]; s->song[j].bar = (uint16_t)(s->song[j].bar - bars); }
 }
@@ -812,11 +842,16 @@ SEQ_COLD void seq_song_clip(seq_t *s, int i, int trk, int on)
 {
     if (i < 0 || i >= s->song_n) return;
     uint8_t m = (uint8_t)(trk < 0 ? (1u << SEQ_NTRK) - 1u : 1u << trk);
-    s->song[i].mute = (uint8_t)(on ? s->song[i].mute & ~m : s->song[i].mute | m); s->song_re = 1;
+    m = (uint8_t)(on ? s->song[i].mute & ~m : s->song[i].mute | m);
+    if (m != s->song[i].mute) { edit_song(s); s->song[i].mute = m; s->song_re = 1; }
 }
-void seq_song_set_pat(seq_t *s, int i, int trk, int pat)
+SEQ_COLD void seq_song_set_pat(seq_t *s, int i, int trk, int pat)
 {
     if (i < 0 || i >= s->song_n || pat < 0 || pat >= SEQ_NPAT) return;
+    int any = 0;
+    for (int t = 0; t < SEQ_NTRK; t++) any |= (trk < 0 || t == trk) && s->song[i].pat[t] != pat;
+    if (!any) return;
+    edit_song(s);
     for (int t = 0; t < SEQ_NTRK; t++) if (trk < 0 || t == trk) s->song[i].pat[t] = (uint8_t)pat;
     s->song_re = 1;
 }
@@ -824,6 +859,7 @@ void seq_song_set_pat(seq_t *s, int i, int trk, int pat)
 SEQ_COLD void seq_song_set_count(seq_t *s, int n)
 {
     n = n < 0 ? 0 : n > SEQ_SONG ? SEQ_SONG : n;
+    if (n != s->song_n) edit_song(s);
     if (n < s->song_n) {
         int keep = n ? seq_song_len_of(s, n - 1) : 0;
         s->song_n = (uint16_t)n;

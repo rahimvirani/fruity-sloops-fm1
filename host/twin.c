@@ -1911,10 +1911,20 @@ static void sc_playlist(void)
     EXPECT(seq_song_at(&Q) == 0, "it plays line %d", seq_song_at(&Q) + 1); shot("playlist-playing");
     KEY_(kC1); wait_ms(1200); EXPECT(Q.t[POS[0]].mute, "the clip playing off: heard on the bar"); KEY_(kC1); wait_ms(1200); EXPECT(!Q.t[POS[0]].mute, "on again");
     turn(ENC_KNOB3, -9); SONG_IS("1:11111 3:-1222 4:-1222 4:-1222", "shortened as it plays"); wait_ms(3000);
-    for (int i = 0; i < 40; i++) { static const uint8_t R[] = { kINS, kSPL, kDUP, kDEL, kDEL, kC1, kC4, kDUP }; KEY_(R[tw_rnd() & 7u]); turn(ENC_KNOB1 + (int)(tw_rnd() & 3u), (int)(tw_rnd() % 5u) - 2); }
+    for (int i = 0; i < 40; i++) { static const uint8_t R[] = { kINS, kSPL, kDUP, kDEL, kDEL, kC1, kC4, kDUP }; int rk = R[tw_rnd() & 7u]; KEY_(rk); turn(ENC_KNOB1 + (int)(tw_rnd() & 3u), (int)(tw_rnd() % 5u) - 2); }
     int bad = !Q.song_n ? 0 : Q.song[0].bar != 0; for (int i = 1; i < Q.song_n; i++) if (Q.song[i].bar <= Q.song[i - 1].bar || Q.song[i].bar >= Q.song_len) bad++;
     EXPECT(!bad && Q.song_n <= SEQ_SONG && sg_cur <= (Q.song_n ? Q.song_n - 1 : 0), "40 edits as it plays: %d out of order, %d lines, on %d", bad, Q.song_n, sg_cur);
     if (Q.playing) tap(B_PLAY);
+    /* EDIT + OCT-: undone, OCT+: redone; a turn of a knob is one */
+    wait_ms(300); Q.song_play = 0; for (int t = 0; t < NTRK; t++) { Q.t[t].mute = 0; Q.t[t].cur = 0; } scope_one = 0; seq_song_set_count(&Q, 0); seq_song_set_count(&Q, 3); sg_cur = 1; HIST.n_undo = HIST.n_redo = 0; SONG_IS("4:11111 4:11111 4:11111", "three lines");
+    #define UNDO_(b) do { press(B_EDIT); wait_ms(60); tap(b); wait_ms(60); release(B_EDIT); wait_ms(80); EXPECT(sticky == PG_SONG2, "EDIT + OCT: page %d", sticky); } while (0)
+    KEY_(kDEL); KEY_(kDEL); SONG_IS("4:11111 4:11111", "DELETE"); UNDO_(B_OCTD); SONG_IS("4:11111 4:11111 4:11111", "undone"); UNDO_(B_OCTU); SONG_IS("4:11111 4:11111", "redone"); UNDO_(B_OCTD);
+    sg_cur = 1; turn(ENC_KNOB3, 2); turn(ENC_KNOB3, 3); SONG_IS("4:11111 9:11111 4:11111", "BARS, two turns running"); KEY_(kSPL); SONG_IS("4:11111 4:11111 5:11111 4:11111", "SPLIT");
+    UNDO_(B_OCTD); SONG_IS("4:11111 9:11111 4:11111", "the split undone, whole"); UNDO_(B_OCTD); SONG_IS("4:11111 4:11111 4:11111", "the turn undone, whole"); UNDO_(B_OCTD); SONG_IS("4:11111 4:11111 4:11111", "nothing more");
+    /* GLO + key 13: a fill every 2, 4, 8 bars, saved */
+    press(B_GLO); wait_ms(80); KEY_(white_key[12]); EXPECT(Q.fill_every == 2, "GLO + 13: every %d", Q.fill_every); KEY_(white_key[12]); EXPECT(Q.fill_every == 4 && V.dpage >> 2 == 4, "twice: every %d", Q.fill_every); wait_ms(1700); shot("mix-auto"); release(B_GLO); wait_ms(80);
+    save_project(0); wait_ms(1500); Q.fill_every = 0; load_project(0); wait_ms(500); EXPECT(Q.fill_every == 4 && !HIST.n_undo, "saved, opened again: every %d, %d undos", Q.fill_every, HIST.n_undo); sticky = PG_SONG2; wait_ms(60);
+    press(B_GLO); wait_ms(80); KEY_(white_key[12]); KEY_(white_key[12]); release(B_GLO); wait_ms(80); EXPECT(!Q.fill_every, "round to OFF: %d", Q.fill_every);
     /* SAVE held on this page: its layer, no edit */
     int n = Q.song_n; press(B_SAVE); wait_ms(80); KEY_(kDUP); release(B_SAVE); wait_ms(100); EXPECT(Q.song_n == n, "SAVE held + key 11 changed the song");
 }
@@ -3055,6 +3065,15 @@ static void sc_drums285(void)
     EXPECT(dg_cur == 4, "grid: the step picked %d (4)", dg_cur);
     tapkey(white_key[4]); wait_ms(200);
     EXPECT(!seq_step_has(&Q, dt, 4, 2), "grid key 5 again: not cleared");
+    /* (Fruity Sloops) OCT- held: a ghost hit; a full one made a ghost; a ghost cleared; tapped alone: the page */
+    { int vv = 0; press(B_OCTD); wait_ms(60); tapkey(white_key[4]); wait_ms(60); release(B_OCTD); wait_ms(100);
+      EXPECT(seq_hit_get(&Q, dt, 4, 2, &vv, 0) && vv == DG_LV[0] && (V.drum_soft[2] >> 4 & 1), "OCT- + step 5: no ghost hit (%d)", vv);
+      tapkey(white_key[4]); tapkey(white_key[4]); wait_ms(60); EXPECT(seq_hit_get(&Q, dt, 4, 2, &vv, 0) && vv == DG_LV[2] && !V.drum_soft[2], "a full hit again (%d)", vv);
+      press(B_OCTD); wait_ms(600); tapkey(white_key[4]); wait_ms(60); EXPECT(seq_hit_get(&Q, dt, 4, 2, &vv, 0) && vv == DG_LV[0], "a full hit made a ghost (%d)", vv);
+      tapkey(white_key[4]); wait_ms(60); EXPECT(!seq_step_has(&Q, dt, 4, 2), "a ghost tapped: still there"); release(B_OCTD); wait_ms(100);
+      seq_set_len(&Q, dt, 32); tap(B_OCTU); wait_ms(150); EXPECT(page == 1, "OCT+: page %d", page);
+      press(B_OCTD); wait_ms(60); tapkey(white_key[1]); release(B_OCTD); wait_ms(100); EXPECT(page == 1 && dg_cur == 17, "a ghost on page 2: page %d, step %d", page, dg_cur + 1);
+      tapkey(white_key[1]); tap(B_OCTD); wait_ms(150); EXPECT(page == 0, "OCT- tapped: page %d", page); seq_set_len(&Q, dt, 16); dg_cur = 4; wait_ms(60); }
     /* KNOB 2 the step, KNOB 3 the hit, KNOB 4 the level */
     turn(ENC_KNOB2, 3); wait_ms(100);
     EXPECT(dg_cur == 7, "KNOB 2: step %d (7)", dg_cur);

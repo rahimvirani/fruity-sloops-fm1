@@ -84,6 +84,7 @@ typedef struct seq {
     seq_hist *hist;                      /* undo / redo (kept apart: it is big), or none */
     /* fills: held (fill), or for one bar (fill_bar: the bar + 1, 0 none) */
     uint8_t fill;
+    uint8_t fill_every, fill_drum;       /* (Fruity Sloops) by itself, the last bar of every 2 4 8 (0 never); the drum tracks (a bit each) */
     uint32_t fill_bar;
     uint32_t rnd;
     /* the song */
@@ -157,10 +158,10 @@ int seq_step_write(seq_t *s, int trk, int step, const uint8_t *notes, int n, int
 void seq_step_reset(seq_t *s, int trk, int step);        /* its locks, condition and ratchet cleared */
 int seq_step_info(const seq_t *s, int trk, int step, int *cond, int *ratchet);   /* the number of locks */
 /* (3.4.4) 16 steps from `first` for the screen and the keys' lights, in one pass over the events (a bit a step):
- * any note, the first event's condition not ALWAYS and its ratchet over 1, a lock, each drum sound's row (notes
+ * any note (soft: the ghost hits), the first event's condition not ALWAYS and its ratchet over 1, a lock, each drum sound's row (notes
  * 0-15), `note`'s hits (note < 0: any) and their velocity and ratchet. (Was a pass a step and a sound: 256 passes
  * of a full pattern for the drums' grid, some milliseconds on the FM-1: the sound's crackle) */
-typedef struct { uint16_t any, cond, rat, lock, hit, row[16]; uint8_t vel[16], ratn[16]; } seq_cells;
+typedef struct { uint16_t any, cond, rat, lock, hit, row[16], soft[16]; uint8_t vel[16], ratn[16]; } seq_cells;
 void seq_cells_get(const seq_t *s, int trk, int first, int note, seq_cells *c);
 int seq_step_get(const seq_t *s, int trk, int step, int *note, int *vel, int *nudge);   /* 0: an empty step */
 void seq_step_note(seq_t *s, int trk, int step, int delta);   /* every note of the step, semitones */
@@ -192,5 +193,5 @@ int seq_song_insert(seq_t *s, int i, const seq_song_ev *e, int bars);
 void seq_song_delete(seq_t *s, int i);
 void seq_song_clip(seq_t *s, int i, int trk, int on);
 /* history */
-int seq_undo(seq_t *s);                                  /* 1 if something was undone */
+int seq_undo(seq_t *s);                                  /* 1 if something was undone, 2 the song */
 int seq_redo(seq_t *s);

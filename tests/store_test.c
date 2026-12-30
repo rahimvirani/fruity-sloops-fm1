@@ -191,7 +191,7 @@ static void pack_tests(void)
          * project, whole: that one loads) */
         if (r < 20) for (int cut = 1; cut < n; cut += 1 + n / 200) {
             if (project_load(&Q2, &S2, 0, big, (uint32_t)cut)) continue;
-            whole_at++; if (big[cut] != 'F' || n - cut != 2 + 3 + 3 * SEQ_NTRK + 1) { bad++; break; }
+            whole_at++; if (big[cut] != 'F' || n - cut != 2 + 3 + 3 * SEQ_NTRK + 4 + 1) { bad++; break; }
         }
     }
     CHECK(bad == 0, "%d patterns came back different (of %d projects)", bad, rounds); printf("  %d cut where our own part starts: whole\n", whole_at);
@@ -209,7 +209,7 @@ static void project_tests(void)
     seq_step_cond(&Q1, 4, 3, SEQ_CHANCE + 3); seq_step_ratchet(&Q1, 4, 3, 3); seq_lock_set(&Q1, 4, 3, 6, 77); seq_lock_set(&Q1, 4, 3, 7, 200);
     Q1.song_n = 2; Q1.song_len = 8; Q1.song[1].bar = 4; Q1.song[1].mute = 5; Q1.song[1].pat[2] = 3;
     X1.dly_div = 5; for (int t = 0; t < SEQ_NTRK; t++) X1.preset[t] = (uint8_t)(t * 3); S1.dly_fb = 0.61f; S1.rev_fb = 0.9f; Q1.swing = 37; Q1.t[3].swing = 12; X1.harm[2][0] = 2; X1.harm[2][1] = 7; X1.harm[2][3] = 3; X1.harm[2][4] = 64 + 5;
-    S1.dust = 0.37f; S1.duck = 0.5f; sm_set(&S1.mfilt, -0.42f); X1.fade = 9; X1.strum[1] = 40; X1.vlead[2] = 1; X1.vlead[3] = 4; for (int i = 0; i < SEQ_NTRK * 3; i++) ((uint8_t *)X1.chord)[i] = (uint8_t)(200 - i * 11); X1.harm[1][3] = 6; memset(X1.home, 0xFF, sizeof X1.home); X1.home[3] = 7; X1.home[39] = 0; for (int i = 0; i < 8; i++) X1.tex[i] = (uint8_t)(i + 3); for (int i = 0; i < 4; i++) X1.fxv[i] = (uint8_t)(10 * i + 5); for (int i = 0; i < 8; i++) X1.midi[i] = (uint8_t)(i < 5 ? i % 3 : 0xFF); S1.trk[3].patch.dtune[2] = -5; S1.trk[3].patch.ddec[15] = 3; S1.trk[3].patch.ddec[14] = gb_dpack(-2, -7); S1.trk[3].patch.dmute = 0x8001; Q1.t[2].div = SEQ_DIV_8T; Q1.t[1].gate = 60; sm_set(&S1.trk[2].send_cho, 0.4f); sm_set(&S1.trk[3].filt, 0.25f); sm_set(&S1.trk[1].filt, -1.0f);
+    Q1.fill_every = 4; S1.dust = 0.37f; S1.duck = 0.5f; sm_set(&S1.mfilt, -0.42f); X1.fade = 9; X1.strum[1] = 40; X1.vlead[2] = 1; X1.vlead[3] = 4; for (int i = 0; i < SEQ_NTRK * 3; i++) ((uint8_t *)X1.chord)[i] = (uint8_t)(200 - i * 11); X1.harm[1][3] = 6; memset(X1.home, 0xFF, sizeof X1.home); X1.home[3] = 7; X1.home[39] = 0; for (int i = 0; i < 8; i++) X1.tex[i] = (uint8_t)(i + 3); for (int i = 0; i < 4; i++) X1.fxv[i] = (uint8_t)(10 * i + 5); for (int i = 0; i < 8; i++) X1.midi[i] = (uint8_t)(i < 5 ? i % 3 : 0xFF); S1.trk[3].patch.dtune[2] = -5; S1.trk[3].patch.ddec[15] = 3; S1.trk[3].patch.ddec[14] = gb_dpack(-2, -7); S1.trk[3].patch.dmute = 0x8001; Q1.t[2].div = SEQ_DIV_8T; Q1.t[1].gate = 60; sm_set(&S1.trk[2].send_cho, 0.4f); sm_set(&S1.trk[3].filt, 0.25f); sm_set(&S1.trk[1].filt, -1.0f);
     /* each pattern's own sound: track 1's pattern 3 another cutoff and engine, the drums' pattern 6 a tune */
     for (int t = 0; t < SEQ_NTRK; t++) ps_fill(&PS1, t, 0, &S1.trk[t].patch, S1.trk[t].patch.p, 5);
     PS1.s[0][2].p[6] = 200; PS1.s[0][2].engine = ENG_FM; PS1.s[0][2].preset = -9; PS1.d[5].dtune[3] = -7; PS1.d[5].dmute = 0x0102;
@@ -243,6 +243,7 @@ static void project_tests(void)
     CHECK(S2.trk[3].patch.dtune[2] == -5 && S2.trk[3].patch.ddec[15] == 3 && S2.trk[3].patch.dmute == 0x8001 && S2.trk[0].patch.dtune[2] == 0, "the drums' sounds differ");
     CHECK(GB_DDEC(S2.trk[3].patch.ddec[14]) == -2 && gb_dlev(S2.trk[3].patch.ddec[14]) == -7, "a drum sound's level (3.4.2) not kept");
     CHECK(X2.strum[1] == 40 && X2.vlead[2] == 1 && X2.strum[0] == 0, "STRUM or VLEAD differ");
+    CHECK(Q2.fill_every == 4, "the automatic fill: %d", Q2.fill_every);
     CHECK(!memcmp(X1.chord, X2.chord, sizeof X1.chord) && X2.vlead[3] == 4 && X2.harm[1][3] == 6, "the chord buttons' settings differ");
     {   /* (Fruity Sloops) our own part after SLOOP's data: without it, SLOOP 3's project, the settings as new; cut anywhere, refused; a
          * part of a kind not known, passed over */
@@ -250,7 +251,7 @@ static void project_tests(void)
         for (int i = n - 5; i > n - 80 && !own; i--) if (buf[i] == 'F' && buf[i + 1] == 'S' && buf[i + 2] == 1) own = i;
         CHECK(own, "our own part is not at the end");
         memset(&X3, 0x55, sizeof X3); X3.ps = 0; X3.keep = 0;
-        CHECK(own && project_load(&Q2, &S2, &X3, buf, (uint32_t)own) == 0 && !X3.chord[0][0] && !X3.chord[SEQ_NTRK - 1][2] && X3.strum[1] == 40 && X3.vlead[2] == 1, "SLOOP 3's project: the chord buttons not as new");
+        CHECK(own && project_load(&Q2, &S2, &X3, buf, (uint32_t)own) == 0 && !Q2.fill_every && !X3.chord[0][0] && !X3.chord[SEQ_NTRK - 1][2] && X3.strum[1] == 40 && X3.vlead[2] == 1, "SLOOP 3's project: the chord buttons not as new");
         int took = 0; for (int cut = own + 1; own && cut < n; cut++) took += project_load(&Q2, &S2, 0, buf, (uint32_t)cut) == 0;
         CHECK(!took, "%d projects cut in our own part were loaded", took);
         memcpy(alt, buf, (size_t)own + 2); static const uint8_t K9[6] = { 9, 3, 0, 1, 2, 3 }; memcpy(alt + own + 2, K9, 6); memcpy(alt + own + 8, buf + own + 2, (size_t)(n - own - 2));

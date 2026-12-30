@@ -230,6 +230,31 @@ static void song_test(void)
     seq_play(&S, 0);
 }
 
+/* (Fruity Sloops) a fill by itself every 2 4 8 bars: the steps marked; none marked, the drums' last beat twice */
+static int hits(int trk, int note, uint32_t to) { nlog = 0; run_to(to); int n = 0; for (int i = 0; i < nlog; i++) n += log_[i].on && log_[i].trk == trk && log_[i].note == note; return n; }
+static void auto_fill_test(void)
+{
+    printf("a fill every 2, 4, 8 bars\n");
+    for (int ev = 0; ev <= 8; ev = ev ? ev * 2 : 2) {
+        reset(120.0f); S.fill_drum = 1u << 3; S.fill_every = (uint8_t)ev;
+        for (int i = 0; i < 16; i += 4) { seq_step_toggle(&S, 3, i, 0, 100); seq_step_toggle(&S, 0, i, 40, 100); }   /* drums, a synth: 4 hits */
+        seq_step_toggle(&S, 2, 0, 50, 100); seq_step_toggle(&S, 2, 8, 51, 100); seq_step_cond(&S, 2, 8, SEQ_FILL);
+        seq_play(&S, 1); int bad = 0; run_to(10);
+        for (uint32_t b = 0; b < 16; b++) {
+            int f = ev && b % (uint32_t)ev == (uint32_t)ev - 1u; nlog = 0; run_to((b + 1) * SEQ_BAR - 10);
+            int d = 0, y = 0, m = 0; for (int i = 0; i < nlog; i++) if (log_[i].on) { d += log_[i].trk == 3; y += log_[i].trk == 0; m += log_[i].trk == 2 && log_[i].note == 51; }
+            if (d != 3 + (b > 0) + f || y != 3 + (b > 0) || m != f) { bad++; printf("  every %d, bar %u: %d hits, %d notes, %d marked\n", ev, b + 1, d, y, m); }
+        }
+        CHECK(!bad, "every %d: %d bars wrong", ev, bad); seq_play(&S, 0);
+    }
+    reset(120.0f); S.fill_drum = 1u << 3; S.fill_every = 2;      /* a step marked: no roll of our own */
+    for (int i = 0; i < 16; i += 4) seq_step_toggle(&S, 3, i, 0, 100);
+    seq_step_cond(&S, 3, 12, SEQ_NOFILL); seq_play(&S, 1); run_to(SEQ_BAR - 10); CHECK(hits(3, 0, 2 * SEQ_BAR - 10) == 3, "marked by hand: as marked"); seq_play(&S, 0);
+    seq_step_cond(&S, 3, 12, SEQ_ALWAYS); seq_song_set_count(&S, 1); seq_song_set_len(&S, 0, 3); seq_play(&S, 1);   /* a song of 3 bars from bar 2: its bars count */
+    run_to(SEQ_BAR / 2); seq_song_play(&S, 1); run_to(SEQ_BAR - 10);
+    int a = hits(3, 0, 2 * SEQ_BAR - 10), c = hits(3, 0, 3 * SEQ_BAR - 10), e = hits(3, 0, 4 * SEQ_BAR - 10), g = hits(3, 0, 5 * SEQ_BAR - 10);
+    CHECK(a == 4 && c == 5 && e == 4 && g == 4, "in a song of 3 bars: %d %d %d %d", a, c, e, g); seq_play(&S, 0); seq_song_set_count(&S, 0);
+}
 static void song_hand_test(void)
 {
     printf("song by hand: entries, their patterns and bars, as SLOOP's SONG screen\n");
@@ -271,6 +296,25 @@ static void song_hand_test(void)
     seq_song_play(&S, 0);
     seq_song_set_count(&S, 2); CHECK(S.song_n == 2 && S.song_len == 3, "2 entries: %d bars", S.song_len);
     seq_song_set_count(&S, 0); CHECK(!S.song_n && !S.song_len && !S.song_play, "no song");
+    /* (Fruity Sloops) undone and redone with the patterns' edits, in the order made */
+    { seq_t *s = &S; seq_song_set_count(s, 0); H.n_undo = H.n_redo = 0;
+      seq_song_set_count(s, 2); seq_song_set_len(s, 0, 7);
+      seq_song_ev was[2]; memcpy(was, s->song, sizeof was); int n0 = seq_count(s, 0);
+      seq_song_delete(s, 0); CHECK(s->song_n == 1 && s->song_len == 4, "deleted");
+      CHECK(seq_undo(s) == 2 && s->song_n == 2 && s->song_len == 11 && !memcmp(was, s->song, sizeof was), "a delete undone: %d, %d bars", s->song_n, s->song_len);
+      CHECK(seq_redo(s) == 2 && s->song_n == 1 && s->song_len == 4 && seq_undo(s) == 2, "redone, undone");
+      seq_step_toggle(s, 0, 9, 77, 100); seq_song_clip(s, 1, 2, 0);
+      CHECK(seq_undo(s) == 2 && !s->song[1].mute && seq_count(s, 0) == n0 + 1, "the clip back, the note kept");
+      CHECK(seq_undo(s) == 1 && seq_count(s, 0) == n0 && s->song_n == 2, "then the note");
+      H.n_undo = H.n_redo = 0; s->batch = 1; s->batch_done = 0; for (int i = 0; i < 9; i++) seq_song_set_len(s, 0, 8 + i);
+      s->batch = 0; CHECK(seq_undo(s) == 2 && seq_song_len_of(s, 0) == 7 && !seq_undo(s), "a knob's turn: one undo");
+      seq_song_set_pat(s, 0, 0, s->song[0].pat[0]); seq_song_clip(s, 0, 0, 1); seq_song_set_len(s, 0, 7); seq_song_set_count(s, 2);
+      CHECK(seq_redo(s) == 2 && seq_undo(s) == 2, "edits that change nothing are not kept");
+      seq_song_record(s, 1); CHECK(s->song_n == 1, "SONG REC: %d", s->song_n);
+      CHECK(seq_undo(s) == 2 && !s->song_rec && s->song_n == 2 && s->song_len == 11, "recorded over: the song back");
+      CHECK(seq_redo(s) == 2 && s->song_n == 1 && s->song_len == 1, "the take back");
+    }
+    seq_song_set_count(&S, 0);
     /* (Fruity Sloops) the Playlist's edits: put in, out, clips; 4 + 4 + 4 bars of patterns 1 2 3 */
     seq_song_set_count(&S, 3); for (int i = 0; i < 3; i++) seq_song_set_pat(&S, i, 0, i);
     seq_song_ev e = S.song[1]; e.pat[0] = 5;
@@ -653,7 +697,7 @@ static void cells_test(void)
 int main(void)
 {
     cells_test(); chain_test(); add_test(); div_test(); swing_switch_test();
-    timing_test(); polymeter_test(); switch_test(); record_test(); edit_test(); step_test(); song_test(); song_hand_test(); move_test(); lenmax_test(); put_test(); sloop_test(); accent_slide_test(); loop_stack_test();
+    timing_test(); polymeter_test(); switch_test(); record_test(); edit_test(); step_test(); song_test(); auto_fill_test(); song_hand_test(); move_test(); lenmax_test(); put_test(); sloop_test(); accent_slide_test(); loop_stack_test();
     printf("%d checks, %d failed\n", checks, fails);
     return fails != 0;
 }
