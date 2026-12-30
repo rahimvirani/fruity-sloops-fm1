@@ -27,8 +27,8 @@
  *          DAMP CRT CDP), MASTER · hold: PUNCH (a key held: its effect on the whole mix, 27 of them;
  *          KNOB 1 the DJ filter, 2 DUST, 3 DUCK, 4 the track's filter; SELECT the fade; OCT- REV THROW, OCT+
  *          ECHO THROW)
- *   SEL    tap: the track's key, scale, KEYS, chord; again: STRUM, VLEAD · hold: KEY (a key: the key of the song; KNOB chord, scale of
- *          every synth track, KEYS OFF / SNAP / WHITE, transpose); chords on the white keys, CHORD+ on the black
+ *   SEL    tap: the track's key, scale, KEYS, chord; again: STRUM, INV, HOLD; again: CHORDS, the chord buttons · hold: KEY (a key: the key of the song; KNOB chord, scale of
+ *          every synth track, KEYS OFF / SNAP / WHITE, transpose); chords on the white keys, the chord buttons on the black
  *   ARP    tap: the arpeggiator (MODE, 15 of them, RATE, OCT, GATE; then SWG, PROB, HOLD, ORD) · hold + a key:
  *          the roll, the key again on the grid (KNOB 1 the rate: 1/8 .. 1/64), recorded
  *   LFO    the LFO (RATE, WAVE, SYNC, FADE), where it goes (PIT FLT SHP AMP), its trigger (TRIG POL PHASE)
@@ -213,14 +213,14 @@ enum { PG_TRACKS, PG_STEPS, PG_OSC, PG_FILTER, PG_VOICE, PG_ENV, PG_ENVDEST, PG_
        PG_LFO, PG_SEL, PG_ARP, PG_LFODEST, PG_MASTER, PG_PLAY, PG_ARP2, PG_FX2, PG_DSOUND, PG_SEL2, PG_MIDI, PG_MIDI2, PG_NOTES,
        PG_LFO3, PG_INS, PG_INSMIX, PG_SLC, PG_USER, PG_TEX1, PG_TEX2, PG_SONG2, PG_SND, PG_FX3, PG_GREC,
        /* (4.0, as SLOOP 2.8.5) */
-       PG_PAT, PG_AFLT, PG_VOICE2, PG_TFLT, PG_SYS, PG_GDRUM, PG_PRESETS, PG_SAVEPAT, PG_TOOLS, PG_PROJ, PG_NPG };
+       PG_PAT, PG_AFLT, PG_VOICE2, PG_TFLT, PG_SYS, PG_GDRUM, PG_PRESETS, PG_SAVEPAT, PG_TOOLS, PG_PROJ, PG_CHORD, PG_NPG };
 /* (4.0) each button's pages, in SLOOP 2.8.5's order: tapped again, the next; SELECT, the previous / next (it stops at
  * the ends). PG_PLAY (3.x's PLUS) is gone: its values went where SLOOP 2.8.5 has them (GLMOD to VOICE, TYPE to
  * FILTER, DST to FX, TRIM to VOICE 2). (PG_PLAY PG_SONG PG_SND: kept, no button opens them) */
 static const uint8_t GRP_EDIT[6] = { PG_OSC, PG_FILTER, PG_AFLT, PG_VOICE, PG_VOICE2, PG_SND },   /* (4.0.1: SOUNDS back, as SLOOP 3, Sam) */
                      GRP_FX[7] = { PG_FX, PG_TFLT, PG_SLC, PG_INS, PG_INSMIX, PG_FX2, PG_FX3 },
                      GRP_LFO[3] = { PG_LFO, PG_LFO3, PG_LFODEST }, GRP_ENV[2] = { PG_ENV, PG_ENVDEST },
-                     GRP_SEL[2] = { PG_SEL, PG_SEL2 }, GRP_ARP[2] = { PG_ARP, PG_ARP2 },
+                     GRP_SEL[3] = { PG_SEL, PG_SEL2, PG_CHORD }, GRP_ARP[2] = { PG_ARP, PG_ARP2 },
                      GRP_GLO[9] = { PG_GLOBAL, PG_MASTER, PG_SYS, PG_GDRUM, PG_TEX1, PG_TEX2, PG_MIDI, PG_MIDI2, PG_GREC },
                      GRP_SAVE[4] = { PG_PRESETS, PG_USER, PG_SAVEPAT, PG_TOOLS },   /* (as SLOOP 2.8.5; 4.0.7: PROJECT only after SONG) */
                      GRP_SEQ[3] = { PG_NOTES, PG_PAT, PG_SONG2 },                    /* a synth track (SONG: a screen of its own) */
@@ -228,7 +228,7 @@ static const uint8_t GRP_EDIT[6] = { PG_OSC, PG_FILTER, PG_AFLT, PG_VOICE, PG_VO
 static const char *const PG_NAME[PG_NPG] = { "TRACKS", "GRID", "", "", "VOICE", "ENV", "ENV DEST", "FX", "KIT", "GLOBAL", "SONG",
     "LFO", "SEL", "ARP", "LFO DEST", "MASTER", "PLUS", "ARP 2", "DLY", "SOUND", "SEL 2", "MIDI", "MIDI 2", "NOTES",
     "LFO 2", "INSERT", "INSERT 2", "SLICER", "USER", "TEXTURE", "TEXTURE 2", "SONG", "SOUNDS", "REV/CHO", "REC",
-    "PATTERN", "FILTER", "VOICE 2", "FILTER", "SYSTEM", "DRUMS", "PRESETS", "PATTERNS", "TOOLS", "PROJECT" };
+    "PATTERN", "FILTER", "VOICE 2", "FILTER", "SYSTEM", "DRUMS", "PRESETS", "PATTERNS", "TOOLS", "PROJECT", "CHORDS" };
 /* the sound's pages (SLOOP's model, engine.h SP_*): EDIT 1/4 and 2/4 the engine's eight (its own names, engdesc.c),
  * 3/4 how it plays, 4/4 the rest; ENV, ENV DEST; LFO, its depths, its trigger */
 static const int8_t P_OSC[4] = { SP_E0, SP_E1, SP_E2, SP_E3 }, P_FLT[4] = { SP_E4, SP_E5, SP_E6, SP_E7 },
@@ -296,8 +296,12 @@ static const char *const PK_NAME[PK_N] = { "1/4", "1/8", "1/16", "1/32", "STUT",
     "-LOW", "-MID", "-HIGH", "RWND", "OCT+", "FLANG", "PAN", "FREEZ", "8T", "MONO", "FADE" };
 /* the key, scale and chords of each track (SEL), the roll's rate (ARP), the click */
 static harm_cfg harm[NTRK];
-static int8_t strum[NTRK]; static uint8_t vlead[NTRK];    /* SEL 2/2: a chord's notes one after the other (0..100: up to 120 ms); the
-                                               chords voiced near the one before (0/1) */
+static int8_t strum[NTRK];                                /* SEL 2/3: a chord's notes one after the other (0..100: up to 120 ms) */
+/* (Fruity Sloops) the chord buttons (app/harmony.h): each track's settings, the hand on the current track's; the roots
+ * down, the last at the end (it plays); the last one played, its chord */
+static chord_set chs[NTRK]; static chord_hand chh; static chord_is ch_is, ch_now;
+static uint8_t last_chord[NTRK][HARM_MAX], last_chord_n[NTRK]; static int8_t key_trk[27];   /* (below) */
+static uint8_t rk[8], rk_n; static int8_t ch_trk = -1, ch_lay, ch_last = -1, ch_oct[NTRK];
 static int roll_rate = 1;                   /* 1/8, 1/16, 1/32, 32T, 1/64 */
 RAMCONST static const uint16_t ROLL_TICKS[5] = { 192, 96, 48, 32, 24 };
 static const char *const ROLL_NAME[5] = { "1/8", "1/16", "1/32", "32T", "1/64" };
@@ -701,7 +705,7 @@ COLD static void new_project(int with_loop)
     { static const uint8_t FX0[4] = { 70, 90, 60, 40 }; for (int i = 0; i < 4; i++) fxv[i] = FX0[i]; fxv_apply(); }
     S.dust = 0.0f; S.duck = 0.0f; sm_set(&S.mfilt, 0.0f); S.pk_fade = 0; S.cho_depth = 0.5f;
     { static const uint8_t TX0[7] = { 0, 64, 0, 40, 2, 0, 0 }; for (int i = 0; i < 7; i++) S.tx[i] = TX0[i]; }   /* (TEXTURE off) */
-    for (int t = 0; t < NTRK; t++) { arpc[t] = (arp_cfg){ 0, 3, 1, 50, 0, 100, 0, 0 }; strum[t] = 0; vlead[t] = 0; }
+    for (int t = 0; t < NTRK; t++) { arpc[t] = (arp_cfg){ 0, 3, 1, 50, 0, 100, 0, 0 }; strum[t] = 0; chs[t] = (chord_set){ 0, 0, 0, 0, 0 }; }
     for (int t = 0; t < GB_NTRACK; t++) sm_set(&S.trk[t].filt, 0.0f);
     for (int t = 0; t < NTRK; t++) { harm[t].root = 0; harm[t].scale = 0; harm[t].keys = KEYS_OFF; harm[t].chord = CH_OFF; harm[t].transpose = 0; }
     base_from_sound(); ps_all(); keep_all();
@@ -863,7 +867,7 @@ static int grp_of(int b, const uint8_t **l)  /* (4.0) a button's pages */
     case BTN_FX: *l = GRP_FX; return 7;
     case BTN_LFO: *l = GRP_LFO; return 3;
     case BTN_ENV: *l = GRP_ENV; return 2;
-    case BTN_SEL: *l = GRP_SEL; return 2;
+    case BTN_SEL: *l = GRP_SEL; return 3;
     case BTN_ARP: *l = GRP_ARP; return 2;
     case BTN_GLO: *l = GRP_GLO; return 9;
     case BTN_SAVE: *l = GRP_SAVE; return 4;
@@ -1000,6 +1004,20 @@ COLD static void tile(ui_view *v, int i, const char *text, int style, int flags,
     int j = 0; for (; text[j] && j < (int)sizeof t->text - 1; j++) t->text[j] = text[j];
     t->text[j] = 0; t->style = (uint8_t)style; t->flags = (uint8_t)flags; t->col = col;
 }
+COLD static void knob_keys(ui_view *v, const char *name)       /* KEYS; with chords, how their roots and notes keep to the scale */
+{
+    int c = harm[trk].chord != CH_OFF, q = (chs[trk].qnt + 1) % QNT_N;   /* (the knob: OFF BASIC FULL) */
+    knob(v, 2, name, c ? harm_qnt_name[chs[trk].qnt] : harm_keys_name[harm[trk].keys], (c ? q : harm[trk].keys) * 50, 0);
+}
+/* what a key plays or is, named: a chord button, or its chord (its note); root: its pitch class; nn 0: neither */
+COLD static void sel_key(int k, char *lab, int *nn, int *root)
+{
+    const chord_set *cs = &chs[trk]; int b = harm[trk].chord != CH_OFF ? harm_button(cs->lay, k) : -1; uint8_t n[HARM_MAX]; chord_is is;
+    lab[0] = 0; *nn = 0; *root = 0;
+    if (b >= 0) { put_s(lab, harm_button_name(cs->lay, b))[0] = 0; return; }
+    *nn = harm_notes(&harm[trk], &chh, cs, k, 0, 0, 0, n, &is);
+    if (*nn) { harm_name(&is, lab); *root = is.root; }
+}
 static int punch_key = -1;                  /* the key whose punch-in is held (FX + key), -1 none */
 static int ft_on;                           /* (a free take under way: below) */
 static int punch_of_key(int k) { static const int8_t BLK[27] = { 0, 16, 0, 17, 0, 18, 0, 0, 19, 0, 20, 0, 0, 21, 0, 22, 0, 23, 0, 0, 24, 0, 25, 0, 0, 26, 0 };
@@ -1055,7 +1073,7 @@ static const uint8_t NE_ZOOM[4] = { 8, 16, 32, 64 };
 static int ne_zoom = 1, ne_sheet, ne_row = 3;
 static uint32_t t_octup;
 static const char *const NE_ROW[6] = { "SLIDE", "NUDGE", "FILL", "MOVE", "COPY", "DELETE" };
-static uint8_t ne_buf[4];
+static uint8_t ne_buf[HARM_MAX];
 static int ev_step(const seq_pat *p, uint32_t tick)          /* (as the sequencer: the nearest step) */
 {
     uint32_t st = (tick + SEQ_TPS / 2) / SEQ_TPS;
@@ -1564,15 +1582,14 @@ COLD static void fill_view(ui_view *v)
                 if (h->transpose) { p = put_s(p, " · "); p = put_i(p, h->transpose); }
                 *p = 0;
                 for (int i = 0; i < 16; i++) {
-                    char lab[12]; harm_chord_label(h, i, lab);
-                    uint8_t n[5]; int nn = harm_notes(h, white_key[i], 0, 0, n);
-                    int root = nn && ((n[0] - h->transpose) % 12 + 12) % 12 == h->root;
-                    tile(v, i, lab[0] ? lab : "-", !nn ? T_EMPTY : root ? T_ON : T_DIM, 0, RGB(80, 230, 120));
+                    char lab[16];
+                    int nn, root; sel_key(white_key[i], lab, &nn, &root);
+                    tile(v, i, lab[0] ? lab : "-", !nn ? T_EMPTY : ((root - h->transpose - h->root) % 12 + 12) % 12 == 0 ? T_ON : T_DIM, 0, RGB(80, 230, 120));
                 }
                 (void)sel_page;                                  /* (4.0, as SLOOP 2.8.5) held: CHORD SCALE KEYS TRANSPOSE */
-                knob(v, 0, "CHORD", harm_chord_name[h->chord], h->chord * 20, 0);
+                knob(v, 0, "CHORD", harm_chord_name[h->chord], h->chord * 100 / (CH_N - 1), 0);
                 knob(v, 1, "SCALE", harm_scale_name[h->scale], h->scale * 100 / (SCALE_N - 1), 0);
-                knob(v, 2, "KEYS", harm_keys_name[h->keys], h->keys * 50, 0);
+                knob_keys(v, h->chord ? "QNT" : "KEYS");
                 *put_i(b, h->transpose) = 0; knob(v, 3, "TRANSP", b, 50 + h->transpose * 50 / 24, 0);
             }
         } else if (layer == BTN_ARP) {                           /* ROLL */
@@ -1716,9 +1733,32 @@ COLD static void fill_view(ui_view *v)
             v->page = UI_GENERIC;
             knob(v, 0, "ROOT", harm_note_name[h->root], h->root * 100 / 11, 0);
             knob(v, 1, "SCL", harm_scale_name[h->scale], h->scale * 100 / (SCALE_N - 1), 0);
-            knob(v, 2, "QNT", harm_keys_name[h->keys], h->keys * 50, 0);
-            knob(v, 3, "CHORD", harm_chord_name[h->chord], h->chord * 20, 0);
-        } else if (pg == PG_SEL2 && !is_drum(trk)) {                             /* SEL 2/2: STRUM, VLEAD */
+            knob_keys(v, "QNT");
+            knob(v, 3, "CHORD", harm_chord_name[h->chord], h->chord * 100 / (CH_N - 1), 0);
+        } else if (pg == PG_CHORD && !is_drum(trk)) {            /* (Fruity Sloops) SEL 3/3: the chord buttons, on the keys */
+            const chord_set *cs = &chs[trk]; int on = harm[trk].chord != CH_OFF; unsigned lit = on ? harm_buttons(&chh, cs) : 0u;
+            v->page = UI_CHORD;
+            put_s(v->title, on ? harm_lay_name[cs->lay] : "OFF: KNOB 2")[0] = 0;
+            p = v->sub;                                          /* the last chord played: its name, then its notes */
+            if (last_chord_n[trk] > 1 && ch_trk == trk && ch_now.mask > 1u) harm_name(&ch_now, p); else put_s(p, harm_note_name[last_chord[trk][0] % 12])[0] = 0;
+            while (*p) p++;
+            p++;
+            for (int i = 0; i < last_chord_n[trk]; i++) { if (i) *p++ = ' '; p = put_s(p, harm_note_name[last_chord[trk][i] % 12]); }
+            *p = 0;
+            for (int k = 0, nb = 0; k < 27; k++) {
+                char lab[16]; int nn, root; sel_key(k, lab, &nn, &root);
+                int hb = on ? harm_button(cs->lay, k) : -1, dn = key_nn[k] && key_trk[k] == trk;
+                ui_tile *t = white_of[k] >= 0 ? &v->tile[white_of[k]] : &v->btile[nb++];
+                if (hb < 0 && nn) put_s(lab, harm_note_name[root])[0] = 0;
+                int j = 0; for (; lab[j] && j < (int)sizeof t->text - 1; j++) t->text[j] = lab[j];
+                t->text[j] = 0; t->flags = hb >= 0;
+                t->style = (uint8_t)(hb == CB_HOLD ? (arpc[trk].hold ? T_ON : T_DIM) : hb >= 0 ? ((lit >> hb) & 1u ? T_ON : T_DIM) : dn ? T_WHITE : T_EMPTY);
+            }
+            knob(v, 0, "LAYOUT", harm_lay_name[cs->lay], cs->lay * 100 / (LAY_N - 1), 0);
+            knob(v, 1, "CHORD", harm_chord_name[harm[trk].chord], harm[trk].chord * 100 / (CH_N - 1), 0);
+            knob(v, 2, "BASS", cs->bass == 2 ? "-2 OCT" : cs->bass ? "-1 OCT" : "OFF", cs->bass * 50, 0);
+            knob(v, 3, "INV", harm_inv_name[cs->inv], cs->inv * 25, 0);
+        } else if (pg == PG_SEL2 && !is_drum(trk)) {                             /* SEL 2/3: STRUM, INV (SLOOP's VLEAD: AUTO) */
             v->page = UI_GENERIC;
             if (is_drum(trk)) for (int i = 0; i < 4; i++) v->knob[i].label = 0;
             else {
@@ -1726,8 +1766,8 @@ COLD static void fill_view(ui_view *v)
                 /* (3.4.2, issue #30) < 0: from the highest note down, as 2.8.5; the spread in ms, always the same way */
                 *put_i(b, strum[trk] * 120 / 100) = 0;
                 knob(v, 1, "STRUM", strum[trk] ? b : "OFF", 50 + strum[trk] / 2, 0);
-                knob(v, 2, "VLEAD", vlead[trk] ? "ON" : "OFF", vlead[trk] * 100, 0);
-                v->knob[3].label = 0;
+                knob(v, 2, "INV", harm_inv_name[chs[trk].inv], chs[trk].inv * 25, 0);
+                knob(v, 3, "HOLD", arpc[trk].hold ? "ON" : "OFF", arpc[trk].hold * 100, 0);
             }
         } else if (pg == PG_TEX1 || pg == PG_TEX2) {          /* TEXTURE: the bed under the mix */
             static const char *const SRC[11] = { "OFF", "VINYL", "TAPE", "RAIN", "WIND", "RADIO", "ROOM", "USR1", "USR2", "USR3", "USR4" };
@@ -1979,7 +2019,8 @@ COLD static void proj_extra(project_extra *xp)
     project_extra x; memset(&x, 0, sizeof x);
     x.ps = &PS; x.keep = keep;                           /* (4.0: PS's current ones and keep: as last saved; the live sound: the header) */
     x.dly_div = (uint8_t)dly_div; x.fade = S.pk_fade;
-    for (int t = 0; t < SEQ_NTRK; t++) { x.strum[t] = t < NTRK ? strum[t] : 0; x.vlead[t] = t < NTRK ? vlead[t] : 0; }
+    for (int t = 0; t < SEQ_NTRK; t++) { x.strum[t] = t < NTRK ? strum[t] : 0; x.vlead[t] = t < NTRK ? chs[t].inv : 0; }
+    for (int t = 0; t < NTRK; t++) { const chord_set *cs = &chs[t]; uint8_t *c = x.chord[t]; c[0] = (uint8_t)(cs->lay | cs->qnt << 2 | cs->bass << 4); c[1] = (uint8_t)cs->lock; c[2] = (uint8_t)(cs->lock >> 8); }
     for (int t = 0; t < SEQ_NTRK; t++) { const arp_cfg *c = &arpc[t < NTRK ? t : 0]; uint8_t *a = x.arp[t];
         a[0] = c->mode; a[1] = c->rate; a[2] = c->oct; a[3] = c->gate; a[4] = c->swing; a[5] = c->prob; a[6] = c->hold; a[7] = c->ord; }
     for (int t = 0; t < SEQ_NTRK; t++) {
@@ -2143,7 +2184,11 @@ COLD static void load_after(project_extra *xp)
             midi_cfg_check(&MC);
         }
         if (!midi_kept && x.home[0] != 0xFF) home_from(x.home);   /* the device's settings, as the MIDI's */
-        for (int t = 0; t < NTRK; t++) { strum[t] = x.strum[t]; vlead[t] = x.vlead[t]; }
+        for (int t = 0; t < NTRK; t++) {
+            const uint8_t *c = x.chord[t]; strum[t] = x.strum[t];
+            chs[t] = (chord_set){ c[0] & 3u, (c[0] >> 2 & 3u) % QNT_N, x.vlead[t] % INV_N, (c[0] >> 4 & 3u) % 3u, (uint16_t)((c[1] | c[2] << 8) & ((1u << CB_N) - 1u)) };
+        }
+        ch_trk = -1;
         for (int t = 0; t < NTRK; t++) {                    /* (an older project: the arpeggiator off, as it was) */
             const uint8_t *a = x.arp[t]; arp_cfg *c = &arpc[t];
             if (!a[1] && !a[2]) { *c = (arp_cfg){ 0, 3, 1, 50, 0, 100, 0, 0 }; continue; }
@@ -2207,10 +2252,10 @@ COLD static void proj_feed(void)
 }
 
 /* ---------------------------------------------------------------- the panel */
-/* each key's notes sounding (a chord: up to 5), its track; the last chord each track played (what a step writes) */
-static uint8_t key_notes[27][5], key_nn[27], key_vel[27];
+/* each key's notes sounding (a chord: up to 8), its track; the last chord each track played (what a step writes) */
+static uint8_t key_notes[27][HARM_MAX], key_nn[27], key_vel[27];
 static int8_t key_trk[27];
-static uint8_t last_chord[NTRK][5] = { { 45 }, { 57 }, { 69 }, { 0 }, { 57 } }, last_chord_n[NTRK] = { 1, 1, 1, 1, 1 };   /* (3.3.7: as last_notes, not note 0) */
+static uint8_t last_chord[NTRK][HARM_MAX] = { { 45 }, { 57 }, { 69 }, { 0 }, { 57 } }, last_chord_n[NTRK] = { 1, 1, 1, 1, 1 };   /* (3.3.7: as last_notes, not note 0) */
 /* (3.3.7, issue #3) the sound shown changed by hand (KNOB 1, a drum's black key, a note edited): it is also what a
  * step will be written with (the last chord played was, whatever the screen showed) */
 static void shown_note(int n) { last_notes[trk] = n; last_chord[trk][0] = (uint8_t)n; last_chord_n[trk] = 1; }
@@ -2429,7 +2474,7 @@ static void roll_step(void)
     for (int k = 0; k < 27; k++) {
         if (!roll[k].on || !key_nn[k]) continue;
         if ((int32_t)(now - roll[k].next) < 0) continue;
-        uint8_t n[5]; int nn = key_nn[k]; float vel = (float)key_vel[k] * (1.0f / 127.0f);
+        uint8_t n[HARM_MAX]; int nn = key_nn[k]; float vel = (float)key_vel[k] * (1.0f / 127.0f);
         for (int i = 0; i < nn; i++) n[i] = key_notes[k][i];
         int t = key_trk[k];
         out_seq = 1; Q.rec_free = 1; key_off(k, 0); key_on(k, t, n, nn, vel, 0); Q.rec_free = 0; out_seq = 0;   /* (3.4.2, #28: on the roll's grid) */
@@ -2554,7 +2599,7 @@ COLD static void midi_note(int ch, int t, int n, int vel)
     mh[slot].arp = (uint8_t)arp_on(t);
     /* what a step written now takes (STEPS: play a note or a chord, then the step's key), as the keys do */
     int held = 0; for (int i = 0; i < MH; i++) if (i != slot && mh[i].on && !mh[i].sus && mh[i].trk == t) held++;
-    if (!held || last_chord_n[t] >= 5) last_chord_n[t] = 0;
+    if (!held || last_chord_n[t] >= HARM_MAX) last_chord_n[t] = 0;
     last_chord[t][last_chord_n[t]++] = (uint8_t)n; last_notes[t] = n;
     if (t == trk && hold_step >= 0) {                /* a step held: it takes this note */
         int cur = 0, v = 0, nud = 0;
@@ -3245,25 +3290,70 @@ COLD static void ed_bank_apply(void)
         say_imp("FM6 BANK SAVED · PRESETS: DX7");
     }
 }
-COLD static int plus_held(void)                                    /* CHORD+: the black keys held */
-{
-    uint32_t keys = (panel_keys() | ek_held); int pl = 0;
-    for (int k = 0; k < 27; k++) if (keys & (1u << k)) pl |= harm_plus_of_key(k);
-    return pl;
-}
+COLD static int chord_on(int t) { return !is_drum(t) && !is_slice(t) && harm[t].chord != CH_OFF; }
 COLD static int notes_for_key(int k, uint8_t *out)                 /* what a key plays on the current track */
 {
     if (is_drum(trk)) { out[0] = (uint8_t)drum_note_of_key(k); return 1; }
     if (is_slice(trk)) { int n = 60 + k + 12 * oct; out[0] = (uint8_t)(n < 0 ? 0 : n > 127 ? 127 : n); return 1; }   /* (a slice a key: no scale, no chord) */
-    int nn = harm_notes(&harm[trk], k, oct, harm[trk].chord != CH_OFF ? plus_held() : 0, out);
-    if (vlead[trk] && nn > 1 && last_chord_n[trk] > 1) {      /* VLEAD: each note to the octave nearest the last chord */
-        int c = 0; for (int i = 0; i < last_chord_n[trk]; i++) c += last_chord[trk][i];
-        c /= last_chord_n[trk];
-        for (int i = 0; i < nn; i++) { int x = out[i]; while (x - c > 6 && x >= 12) x -= 12; while (c - x > 6 && x <= 115) x += 12; out[i] = (uint8_t)x; }
-        for (int i = 1; i < nn; i++) { uint8_t x = out[i]; int j = i; while (j > 0 && out[j - 1] > x) { out[j] = out[j - 1]; j--; } out[j] = x; }
-        for (int i = 1; i < nn; i++) if (out[i] == out[i - 1] && out[i] <= 115) out[i] += 12;   /* (no note twice) */
+    uint8_t pv[HARM_MAX]; int np = 0;                      /* INV AUTO: near the last chord (its bass left out, OCT followed) */
+    for (int i = chs[trk].bass && last_chord_n[trk] > 1; i < last_chord_n[trk]; i++) pv[np++] = (uint8_t)clampi(last_chord[trk][i] - harm[trk].transpose + 12 * (oct - ch_oct[trk]), 0, 127);
+    return harm_notes(&harm[trk], &chh, &chs[trk], k, oct, pv, np, out, &ch_is);
+}
+COLD static void played(const uint8_t *n, int nn)                  /* the last chord played: what a step writes, what INV AUTO follows */
+{
+    for (int i = 0; i < nn; i++) last_chord[trk][i] = n[i];
+    last_chord_n[trk] = (uint8_t)nn; last_note = n[0]; ch_now = ch_is; ch_oct[trk] = (int8_t)oct;
+}
+/* (Fruity Sloops) the chord buttons. The last root down plays its chord; let go, the one still down before it; with no
+ * button and CHORD NOTES, each key its note. A button pressed or let go changes what is held, under the fingers */
+COLD static void chord_sync(void)                                  /* another track, another layout: the hand starts over */
+{
+    if (ch_trk == trk && ch_lay == chs[trk].lay && chord_on(trk)) return;
+    ch_trk = (int8_t)trk; ch_lay = (int8_t)chs[trk].lay; rk_n = 0; ch_last = -1; harm_hand_clear(&chh);
+}
+COLD static void chord_refresh(void)
+{
+    uint32_t lat = latency_frames(); int one = !harm_single(&harm[trk], &chh, &chs[trk]);
+    for (int i = 0; i < rk_n; i++) {
+        int j = rk[i]; uint8_t n[HARM_MAX]; int nn = one && i < rk_n - 1 ? 0 : notes_for_key(j, n);
+        if (nn == key_nn[j] && !memcmp(n, key_notes[j], (size_t)nn)) continue;
+        float vel = (float)key_vel[j] * (1.0f / 127.0f);
+        key_off(j, lat); if (nn) { played(n, nn); key_on(j, trk, n, nn, vel, lat); }
     }
-    return nn;
+    if (!rk_n && ch_last >= 0 && arpc[trk].hold && ((kh_n && kh_trk == trk) || (A.trk == trk && A.n))) {   /* HOLD: what it keeps */
+        uint8_t n[HARM_MAX]; int nn = notes_for_key(ch_last, n);
+        if (nn) { played(n, nn); key_on(ch_last, trk, n, nn, (float)key_vel[ch_last] * (1.0f / 127.0f), lat); key_off(ch_last, lat); }
+    }
+}
+COLD static void hold_set(int on)
+{
+    arpc[trk].hold = (uint8_t)on;
+    if (!on) { kh_release(); if (A.trk == trk && !A.keys) { A.n = 0; A.latched = 0; } }
+}
+COLD static void chord_button(int b, int down)
+{
+    if (b == CB_HOLD) { if (down) { hold_set(!arpc[trk].hold); say(arpc[trk].hold ? "HOLD ON" : "HOLD OFF"); } return; }
+    harm_press(&chh, &chs[trk], b, down);
+    chord_refresh();
+    if (down && sticky != PG_CHORD) {   /* (in capitals: the large type has no small ones) */
+        char t[16]; const char *q = harm_button_name(chs[trk].lay, b);
+        char *p = put_s(t, "CHORD "), k = *q; p = put_s(p, k == 'M' ? "MAJ" : k == 'm' ? "MIN" : k == 's' ? "SUS" : k == 'd' ? "DIM" : "ADD ");
+        put_s(p, k == 'd' ? "" : k <= '9' ? q : q + 1)[0] = 0; say(t);
+    }
+}
+COLD static void root_up(int k)
+{
+    int n = 0, top = rk_n && rk[rk_n - 1] == k;
+    for (int i = 0; i < rk_n; i++) if (rk[i] != k) rk[n++] = rk[i];
+    rk_n = (uint8_t)n;
+    if (top && n && chord_on(trk) && !arpc[trk].hold) chord_refresh();   /* (HOLD: the last one stays) */
+}
+COLD static void root_down(int k)
+{
+    if (!chord_on(trk)) return;
+    if (rk_n == sizeof rk) { key_off(rk[0], 0); root_up(rk[0]); }
+    rk[rk_n++] = (uint8_t)k; ch_last = (int8_t)k;
+    if (!harm_single(&harm[trk], &chh, &chs[trk])) for (int i = 0; i < rk_n - 1; i++) key_off(rk[i], latency_frames());
 }
 /* the step written with the last chord played (on) or taken off (!on) */
 static void step_write(int st, int on)
@@ -3338,6 +3428,10 @@ COLD static void leds(void)
     } else {
         uint32_t keys = (panel_keys() | ek_held);
         for (int k = 0; k < 27; k++) if (keys & (1u << k)) led_(14 + k, 1);
+        if (chord_on(trk)) {                                /* the chord buttons faint, the ones in the chord lit */
+            unsigned m = harm_buttons(&chh, &chs[trk]);
+            for (int k = 0; k < 27; k++) { int b = harm_button(chs[trk].lay, k); if (b >= 0) { if (b == CB_HOLD ? arpc[trk].hold : (int)(m >> b & 1u)) led_(14 + k, 1); else panel_glow(14 + k); } }
+        }
         if (is_drum(trk) || hs[HS_NOTES]) {                 /* (3.3.8) what the sequencer plays, as SLOOP 2.8.5 */
             uint8_t now8 = (uint8_t)(time_ticks() / lsb >> 13);
             for (int k = 0; k < 27; k++) {
@@ -3392,7 +3486,7 @@ COLD static void tap_tempo(void)
 }
 /* ERASE (EDIT + a key held) while playing: the note out of each step the playhead passes, as an MPC does: hold the
  * hat's key for a bar and that bar's hats are gone (one undo for the hold) */
-static uint8_t er_on[27], er_n[27], er_note[27][5]; static int16_t er_last[27];
+static uint8_t er_on[27], er_n[27], er_note[27][HARM_MAX]; static int16_t er_last[27];
 COLD static void erase_pass(void)
 {
     if (!Q.playing || !lay_on(BTN_EDIT)) { for (int k = 0; k < 27; k++) er_on[k] = 0; return; }
@@ -3526,6 +3620,7 @@ COLD static void keys(void)
     if (pr | rel) t_input = time_ticks();
     uint32_t L = lay();
     if (!L && (sticky == PG_SONG || sticky == PG_SONG2)) L = 1u << BTN_SAVE;     /* the SONG pages (SAVE tapped): their keys, hands free */
+    chord_sync();
     for (int k = 0; k < 27; k++) {
         if ((rel & (1u << k)) && white_of[k] >= 0 && hold_more && page == hold_page) hold_more &= (uint16_t)~(1u << white_of[k]);
         if ((rel & (1u << k)) && hold_step >= 0 && white_of[k] >= 0 && page * 16 + white_of[k] == hold_step) {
@@ -3539,14 +3634,10 @@ COLD static void keys(void)
             for (int j = 0; j < 27; j++) if (still & (1u << j)) { punch_key = j; break; }
             snd_punch(&S, punch_key >= 0 ? punch_of_key(punch_key) : -1);
         }
-        if (rel & (1u << k)) { roll[k].on = 0; key_off(k, latency_frames()); }
-        /* CHORD+: a black key pressed or let go changes the chords held, under the fingers */
-        if (((pr | rel) & (1u << k)) && harm_plus_of_key(k) && !is_drum(trk) && harm[trk].chord != CH_OFF && !(L & ~(1u << BTN_ARP))) {
-            for (int j = 0; j < 27; j++) if (key_nn[j] && key_trk[j] == trk && white_of[j] >= 0) {
-                uint8_t n[5]; int nn = notes_for_key(j, n); float vel = (float)key_vel[j] * (1.0f / 127.0f);
-                key_off(j, latency_frames()); key_on(j, trk, n, nn, vel, latency_frames());
-            }
-        }
+        if (rel & (1u << k)) { roll[k].on = 0; key_off(k, latency_frames()); root_up(k); }
+        int cb = chord_on(trk) ? harm_button(chs[trk].lay, k) : -1;
+        if (cb >= 0 && (rel & (1u << k))) chord_button(cb, 0);
+        if (cb >= 0 && (pr & (1u << k)) && !(L & ~(1u << BTN_ARP))) { chord_button(cb, 1); continue; }
         if (!(pr & (1u << k))) continue;
         key_off(k, latency_frames());                        /* a press in a layer plays nothing */
         int w = white_of[k];
@@ -3619,7 +3710,7 @@ COLD static void keys(void)
             continue;
         }
         if (!L && sticky == PG_SND && sb_back < 0 && sb_was && w >= 0) sb_key(w);   /* SOUNDS: the tile's sound, then its note */
-        uint8_t nts[5]; int nn = notes_for_key(k, nts);
+        uint8_t nts[HARM_MAX]; int nn = notes_for_key(k, nts);
         /* (3.3.8, SLOOP 2.8.5's) the drums' live mutes: EDIT + a black key, the white keys mute and unmute their sound in
          * the sequencer (the keys and MIDI still play it), erase no more; a black key again: back to erasing. It stays
          * so when EDIT is let go; not saved, not undone; a project opened or a new one plays every sound */
@@ -3652,15 +3743,14 @@ COLD static void keys(void)
             seq_step_toggle(&Q, trk, st, last_note & 15, DG_LV[2]);
             continue;
         }
-        if (!nn) continue;                                   /* (a black key: CHORD+, or silent with KEYS WHITE) */
+        if (!nn) continue;                                   /* (a black key silent with KEYS WHITE) */
         if (!L && notes_on()) {                              /* NOTES: the keys write the step edited */
             if (!ne_wrote) { ne_n = 0; Q.batch = 1; Q.batch_done = 0; }
             if (gb_vmode(S.trk[trk].patch.p) != VM_POLY) ne_n = 0;   /* (MONO, LEG: one note) */
-            for (int i = 0; i < nn && ne_n < 4; i++) ne_buf[ne_n++] = nts[i];
+            for (int i = 0; i < nn && ne_n < HARM_MAX; i++) ne_buf[ne_n++] = nts[i];
             seq_step_write(&Q, trk, ne_step, ne_buf, ne_n, 100); ne_sub = 0; ne_wrote = 1;
         }
-        for (int i = 0; i < nn; i++) last_chord[trk][i] = nts[i];
-        last_chord_n[trk] = (uint8_t)nn; last_note = nts[0];
+        played(nts, nn); root_down(k);
         float vel = 0.8f;
         if (is_drum(trk)) { if (held_btn & (1u << BTN_OCT_DOWN)) vel = 0.35f; else if (held_btn & (1u << BTN_OCT_UP)) vel = 1.0f; }
         uint32_t lat = latency_frames();
@@ -4233,7 +4323,8 @@ COLD static void encoders(void)
             if (fk == 0) harm[trk].root = (uint8_t)clampi(h->root + d, 0, 11);
             if (fk == 1) { int sc = clampi(h->scale + d, 0, SCALE_N - 1); for (int t = 0; t < NTRK; t++) if (!is_drum(t) && (layer || t == trk)) harm[t].scale = (uint8_t)sc; }
             if (fk == 2) h->chord = (uint8_t)clampi(h->chord + d, 0, CH_N - 1);
-            if (fk == 3) h->keys = (uint8_t)clampi(h->keys + d, 0, KEYS_N - 1);
+            if (fk == 3 && h->chord == CH_OFF) h->keys = (uint8_t)clampi(h->keys + d, 0, KEYS_N - 1);
+            if (fk == 3 && h->chord != CH_OFF) chs[trk].qnt = (uint8_t)((clampi((chs[trk].qnt + 1) % QNT_N + d, 0, QNT_N - 1) + QNT_N - 1) % QNT_N);
             if (fk == 4) { int tr = h->transpose + d; h->transpose = (int8_t)(tr < -24 ? -24 : tr > 24 ? 24 : tr); }
             continue;
         }
@@ -4250,8 +4341,7 @@ COLD static void encoders(void)
                 if (kn == 0) { int w = c->swing + 2 * da; c->swing = (uint8_t)(w < 0 ? 0 : w > 100 ? 100 : w); }
                 if (kn == 1) { int pb = c->prob + 2 * da; c->prob = (uint8_t)(pb < 0 ? 0 : pb > 100 ? 100 : pb); }
                 if (kn == 2) {
-                    c->hold = (uint8_t)(d > 0);
-                    if (!c->hold) { kh_release(); if (A.trk == trk && !A.keys) { A.n = 0; A.latched = 0; } }
+                    hold_set(d > 0);
                     if (c->hold && c->mode == AM_OFF) say("KBD HOLD");
                 }
                 if (kn == 3) c->ord = (uint8_t)(d > 0);
@@ -4478,10 +4568,22 @@ COLD static void encoders(void)
             continue;
         }
         if (pg == PG_SEL2) {
-            if (e == ENC_SELECT) { sticky = d < 0 ? PG_SEL : PG_SEL2; continue; }
+            if (e == ENC_SELECT) { pg_walk(d); continue; }
             if (!is_drum(trk) && kn == 0) { int tr = harm[trk].transpose + d; harm[trk].transpose = (int8_t)(tr < -24 ? -24 : tr > 24 ? 24 : tr); }
             if (!is_drum(trk) && kn == 1) { int x = strum[trk] + 2 * da; strum[trk] = (int8_t)(x < -100 ? -100 : x > 100 ? 100 : x); }
-            if (!is_drum(trk) && kn == 2) vlead[trk] = (uint8_t)(d > 0);
+            if (!is_drum(trk) && kn == 2) chs[trk].inv = (uint8_t)clampi(chs[trk].inv + d, 0, INV_N - 1);
+            if (!is_drum(trk) && kn == 3) hold_set(d > 0);
+            if (e == ENC_PRESETS) choose_preset(d);
+            continue;
+        }
+        if (pg == PG_CHORD) {
+            if (e == ENC_SELECT) { pg_walk(d); continue; }
+            chord_set *cs = &chs[trk];
+            if (is_drum(trk)) continue;
+            if (kn == 0) { cs->lay = (uint8_t)clampi(cs->lay + d, 0, LAY_N - 1); chord_sync(); }
+            if (kn == 1) harm[trk].chord = (uint8_t)clampi(harm[trk].chord + d, 0, CH_N - 1);
+            if (kn == 2) cs->bass = (uint8_t)clampi(cs->bass + d, 0, 2);
+            if (kn == 3) cs->inv = (uint8_t)clampi(cs->inv + d, 0, INV_N - 1);
             if (e == ENC_PRESETS) choose_preset(d);
             continue;
         }

@@ -894,6 +894,37 @@ static void head3(const char *title, const char *sub, int right, const char *msg
 /* "NOTES 1-16": the name, the rest */
 static const char *split3(const char *s, char *t) { while (*s && *s != ' ') *t++ = *s++; *t = 0; return *s ? s + 1 : s; }
 
+/* CHORDS (SEL, third tap): the last chord large, its notes; the black keys and the white as they are now: a chord button
+ * orange, lit in the chord; a root its note, white while it is down */
+static void capk(const ui_tile *t, int x, int y, int w, int h)
+{
+    uint16_t c = t->style == T_WHITE ? WHITE : t->flags ? (t->style == T_ON ? F_ORG : F_RAISE) : F_PANEL;
+    bev(x, y, w, h, c);
+    uint16_t tc = t->style == T_WHITE || t->style == T_ON ? RGB(0, 0, 0) : t->flags ? F_ORG : F_DIM;
+    int n = 0; while (t->text[n]) n++;
+    if (n > 3 || wt(t->text) <= w - 2) { fitt(x + w / 2, y + h / 2 - 5, t->text, -(w - 1), tc); return; }
+    for (int i = 0; i < n; i++) {                            /* (a name too wide for its cap: down it) */
+        char b[2] = { t->text[i], 0 };
+        tt(x + (w - wt(b)) / 2, y + h / 2 - n * 11 / 2 + i * 11, b, tc);
+    }
+}
+static void page_chord(const ui_view *v)
+{
+    head3("CHORDS", v->title, 208, v->toast ? v->toast : v->info);
+    if (!v->toast && !v->info) battery(v, 236, 5);
+    const char *nt = v->sub; while (*nt) nt++;
+    char rt[3] = { v->sub[0], 0, 0 }; const char *q = v->sub + (v->sub[0] != 0);   /* its root large, its kind beside it */
+    if (*q == '#') rt[1] = *q++;
+    int xr = 120 - (wl(rt) + (*q ? 3 + ws(q) : 0)) / 2;
+    tl(xr, 35, rt, tcol(v)); if (*q) ts(xr + wl(rt) + 3, 37, q, tcol(v));
+    fitt(120, 74, nt + 1, -232, WHITE);
+    for (int k = 0, x = 3; k < 11; k++) {                    /* in their groups on the keys: 3 2 3 2 1 */
+        int w = k == 10 ? 34 : 18;
+        capk(&v->btile[k], x, 93, w, 36); x += w + 1 + (k == 2 || k == 4 || k == 7 || k == 9 ? 3 : 0);
+    }
+    for (int k = 0; k < 16; k++) capk(&v->tile[k], k * 15, 133, 14, 44);
+}
+
 /* MIX (GLO held): a strip a track (keys 1-5 mute, 6-10 solo), its meter and its fader; MASTER, its two meters, CLIP
  * (the limiter holds the mix down), FILL, BAR and TAP (keys 11, 12, 16), the tempo */
 static void page_mix(const ui_view *v)
@@ -1059,6 +1090,7 @@ void ui_draw(const ui_view *v)
     case UI_LAYER: if (v->cols == 5) { page_mix(v); dials(v, 184, 0, 0); } else { layer_title(v); tiles(v); dials(v, 184, 0, 0); } break;
     case UI_PUNCH: layer_title(v); punch_tiles(v); dials(v, 184, 0, 0); break;
     case UI_DRUMS: page_drums3(v); dials(v, 184, 0, 0); break;
+    case UI_CHORD: page_chord(v); dials(v, 184, 0, 0); break;
     case UI_NOTES: page_notes3(v); dials(v, 184, 0, 0); break;
     case UI_KIT: if (is_drum_v(v)) page_drums(v); else page_frame(v); break;
     case UI_REC: page_rec(v); break;

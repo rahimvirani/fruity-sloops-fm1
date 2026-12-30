@@ -1,11 +1,11 @@
 # Fruity Sloops
 
 **An unofficial fork of [SLOOP 3](https://github.com/isod89/sloop3-fm1) for the M-VAVE FM-1, in development. There is
-nothing to install yet.** Planned: CoralFlower's chords, a look inspired by FL Studio, and a phone app that exports songs
-and stems. [The backlog](docs/BACKLOG.md) · [Working without an FM-1](docs/EMULATOR.md)
+nothing to install yet.** In so far: CoralFlower's chords and a look inspired by FL Studio. Planned: a playlist, and a
+phone app that exports songs and stems. [The backlog](docs/BACKLOG.md) · [Working without an FM-1](docs/EMULATOR.md)
 
 Forked in December 2026 from SLOOP 3.4.5; changed files say so. SLOOP 3 is the work of isod89 and its contributors, and the
-chord code to come is from [CoralFlower](https://github.com/ficusficusov/coralflower). GPL-3.0-only, as both are. Not made,
+chord buttons are modelled on [CoralFlower](https://github.com/ficusficusov/coralflower). GPL-3.0-only, as both are. Not made,
 endorsed or supported by them, by M-VAVE, or by Image-Line (FL Studio is their trademark). Please don't report this
 fork's problems to SLOOP.
 

@@ -1833,6 +1833,51 @@ static void sc_chordrec(void)
     }
     harm[0].chord = CH_OFF; strum[0] = 0;
 }
+/* (Fruity Sloops) the chord buttons under the fingers: what sounds after each press, on the screen, saved and back */
+static const char *now_plays(void)
+{
+    static char b[2][128]; static int w; char *p = b[w ^= 1]; int on[128] = { 0 }; *p = 0;
+    for (int k = 0; k < 27; k++) for (int i = 0; i < key_nn[k]; i++) on[key_notes[k][i]]++;
+    for (int i = 0; i < kh_n; i++) on[kh_note[i]]++;
+    for (int n = 0; n < 128; n++) if (on[n]) p += sprintf(p, on[n] > 1 ? "%d*%d " : "%d ", n, on[n]);
+    return p == b[w] ? "-" : (p[-1] = 0, b[w]);
+}
+#define PLAYS(want, what) do { wait_ms(40); const char *g_ = now_plays(); printf("[%8.3f]    %-46s %s\n", tw_s(), what, g_); EXPECT(!strcmp(g_, want), "%s: %s plays, not %s", what, g_, want); } while (0)
+static void sc_chordbtn(void)
+{
+    enum { cF3 = 0, cGs3 = 3, cC4 = 7, cD4 = 9, cE4 = 11, cG4 = 14, cGs4 = 15, cDs5 = 22, cFs5 = 25 };
+    boot_wait(); wait_ms(800); select_track(0); wait_ms(150);
+    harm[0].root = 0; harm[0].scale = 1; harm[0].chord = CH_TRIAD; harm[0].transpose = 0; arpc[0].mode = AM_OFF; oct = 0; chs[0].lay = LAY_TOP; wait_ms(60);
+    keydown(cC4); PLAYS("60 64 67", "C4: C");
+    keydown(cGs3); PLAYS("60 64 67 71", "M7 pressed under it: CM7");
+    keyup(cGs3); PLAYS("60 64 67", "M7 let go: C again");
+    keydown(cG4); PLAYS("67 71 74", "G4 too: G alone");
+    keyup(cG4); PLAYS("60 64 67", "G4 let go: C, still down");
+    keydown(cG4); keyup(cC4); PLAYS("67 71 74", "C4 let go under G4: G"); keyup(cG4); PLAYS("-", "all let go");
+    chs[0].lay = LAY_TOP_LOCK; wait_ms(60);
+    keydown(cGs4); keyup(cGs4); keydown(cC4); PLAYS("60 63 67 70", "LOCK: m7 tapped, C4: Cm7"); keyup(cC4);
+    save_project(0); wait_ms(1500); chs[0].lock = 0; load_project(0); wait_ms(600); select_track(0); wait_ms(100);
+    EXPECT(chs[0].lock && chs[0].lay == LAY_TOP_LOCK && harm[0].chord == CH_TRIAD, "the button on was not saved (lock %x)", chs[0].lock);
+    keydown(cC4); PLAYS("60 63 67 70", "saved, opened again: Cm7"); keyup(cC4);
+    keydown(cGs4); keyup(cGs4); keydown(cC4); PLAYS("60 64 67", "m7 tapped again: C"); keyup(cC4);
+    tap(B_SEL); tap(B_SEL); tap(B_SEL); wait_ms(100); EXPECT(sticky == PG_CHORD, "SEL three times: page %d", sticky);
+    turn(ENC_KNOB1 + 3 - 1, 1); keydown(cC4); PLAYS("48 60 64 67", "BASS -1 OCT"); shot("chords"); keyup(cC4); turn(ENC_KNOB1 + 3 - 1, -1);
+    turn(ENC_KNOB1 + 4 - 1, 2); keydown(cC4); PLAYS("64 67 72", "INV 1ST"); keyup(cC4); turn(ENC_KNOB1 + 4 - 1, -2);
+    turn(ENC_KNOB1 + 4 - 1, 1); keydown(cC4); keyup(cC4); keydown(cG4);
+    PLAYS("62 67 71", "INV AUTO: G, near the C before it (E G C)"); keyup(cG4); turn(ENC_KNOB1 + 4 - 1, -1);
+    keydown(cFs5); keyup(cFs5); EXPECT(arpc[0].hold, "the HOLD key"); keydown(cC4); keyup(cC4); PLAYS("60 64 67", "HOLD: C stays");
+    keydown(cGs3); keyup(cGs3); PLAYS("60 64 67 71", "a button alone changes what is held: CM7"); shot("chords-hold");
+    keydown(cFs5); keyup(cFs5); PLAYS("-", "HOLD off"); keydown(cGs3); keyup(cGs3); EXPECT(!chs[0].lock, "M7 off");
+    turn(ENC_KNOB1 + 2 - 1, 9); EXPECT(harm[0].chord == CH_NOTES, "KNOB 2 up to NOTES: %d", harm[0].chord);
+    keydown(cC4); keydown(cE4); PLAYS("60 64", "NOTES: C4 and E4, two notes"); keyup(cC4); keyup(cE4); turn(ENC_KNOB1 + 2 - 1, -5);
+    turn(ENC_KNOB1 + 1 - 1, 3); keydown(cGs4); PLAYS("67 71 74", "SIDE: G4's black neighbour a root (QNT BASIC)"); keyup(cGs4);
+    keydown(cF3); keyup(cF3); PLAYS("-", "SIDE: F3 is a button"); turn(ENC_KNOB1 + 1 - 1, -3);
+    /* a hundred roots and buttons at random: nothing left sounding */
+    unsigned r = 7; for (int i = 0; i < 400; i++) { r = r * 1103515245u + 12345u; tw_keys ^= 1u << ((r >> 16) % 27u); if (i % 40 == 39) chs[0].lay = (uint8_t)((r >> 8) & 3u); if (i % 90 == 89) select_track((int)((r >> 9) & 1u)); wait_ms(9); }
+    tw_keys = 0; wait_ms(100); for (int t = 0; t < 2; t++) arpc[t].hold = 0; select_track(0); wait_ms(100); kh_release(); wait_ms(60); PLAYS("-", "400 keys at random, then none");
+    int left = 0; wait_ms(100); for (int k = 0; k < 27; k++) left += key_nn[k]; EXPECT(!left && !rk_n && !chh.held, "%d notes, %d roots, buttons %x left", left, rk_n, chh.held);
+    harm[0].chord = CH_OFF; chs[0].lay = 0;
+}
 /* (3.4.0, Sam: "a MIDI file imported in the editor shows in the FM-1's sequencer, but PLAY gives no sound") what
  * midiImport + patWrite send (ED_NOTES2: cond 0, ratchet 1, the playing pattern), then each track alone, playing */
 static double solo_peak(int t, double ms) { for (int u = 0; u < NTRK; u++) solo[u] = u == t; wait_ms(200); double pk = peak_over(ms); for (int u = 0; u < NTRK; u++) solo[u] = 0; return pk; }
@@ -3111,7 +3156,7 @@ static const struct { const char *name; void (*fn)(void); } SC[] = {
     { "freetake", sc_freetake }, { "drums285", sc_drums285 }, { "savestutter", sc_savestutter }, { "savepat", sc_savepat }, { "oversave", sc_oversave }, { "recsave", sc_recsave }, { "sections", sc_sections },
     { "boot", sc_boot }, { "reboot", sc_reboot }, { "sounds", sc_sounds }, { "ukit", sc_ukit }, { "pages", sc_pages }, { "record", sc_record },
     { "powercut", sc_powercut }, { "aftercut", sc_after_cut }, { "sample", sc_sample }, { "editor", sc_editor },
-    { "monkey", sc_monkey }, { "import", sc_import }, { "midi", sc_midi }, { "rescue", sc_rescue }, { "calib", sc_calib }, { "settings", sc_settings }, { "play", sc_play }, { "slice345", sc_slice345 }, { "slice345-back", sc_slice345_back }, { "levels", sc_levels }, { "mixui", sc_mixui }, { "fx", sc_fx }, { "editor2", sc_editor2 }, { "serve", sc_serve }, { "vis", sc_vis }, { "banksave", sc_banksave }, { "punch", sc_punch }, { "film", sc_film }, { "inst", sc_inst }, { "lowend", sc_lowend }, { "tour", sc_tour }, { "saveproj", sc_saveproj }, { "selwalk", sc_selwalk }, { "punchsnd", sc_punchsnd }, { "midiimp", sc_midiimp }, { "arpall", sc_arpall }, { "chordrec", sc_chordrec }, { "songeng", sc_songeng }, { "midi2", sc_midi2 }, { "savecrackle", sc_savecrackle }, { "pagecost", sc_pagecost }, { "punchbig", sc_punchbig }, { "film2", sc_film2 }, { "bigproj", sc_bigproj }, { "bigcut", sc_bigcut }, { "punch2", sc_punch2 }, { "crumb", sc_crumb }, { "core2", sc_core2 }, { "issues345", sc_issues345 }, { "mix345", sc_mix345 }, { "saveload", sc_saveload }, { "nan", sc_nan } };
+    { "monkey", sc_monkey }, { "import", sc_import }, { "midi", sc_midi }, { "rescue", sc_rescue }, { "calib", sc_calib }, { "settings", sc_settings }, { "play", sc_play }, { "slice345", sc_slice345 }, { "slice345-back", sc_slice345_back }, { "levels", sc_levels }, { "mixui", sc_mixui }, { "fx", sc_fx }, { "editor2", sc_editor2 }, { "serve", sc_serve }, { "vis", sc_vis }, { "banksave", sc_banksave }, { "punch", sc_punch }, { "film", sc_film }, { "inst", sc_inst }, { "lowend", sc_lowend }, { "tour", sc_tour }, { "saveproj", sc_saveproj }, { "selwalk", sc_selwalk }, { "punchsnd", sc_punchsnd }, { "midiimp", sc_midiimp }, { "arpall", sc_arpall }, { "chordrec", sc_chordrec }, { "chordbtn", sc_chordbtn }, { "songeng", sc_songeng }, { "midi2", sc_midi2 }, { "savecrackle", sc_savecrackle }, { "pagecost", sc_pagecost }, { "punchbig", sc_punchbig }, { "film2", sc_film2 }, { "bigproj", sc_bigproj }, { "bigcut", sc_bigcut }, { "punch2", sc_punch2 }, { "crumb", sc_crumb }, { "core2", sc_core2 }, { "issues345", sc_issues345 }, { "mix345", sc_mix345 }, { "saveload", sc_saveload }, { "nan", sc_nan } };
 static void (*tw_sc)(void);
 static void *tw_script(void *arg)
 {

@@ -80,7 +80,7 @@ for rel in ["app/store.c", "fw/main.c"]:
             if re.search(r"\b(erase_start|program_start|flash_erase_start|flash_program_start)\s*\(", "\n".join(body)):
                 bad.append(f"{rel}:{i + 1}: a window function starts flash work: {l.strip()[:80]}")
 # a RAM table holding a window address (a pointer followed while the window is off: 3.1's SF, found by hand)
-import struct
+import json, struct
 img = open(elf, "rb").read()
 sh = subprocess.run([f"{tc}/llvm-readelf", "-S", elf], capture_output=True, text=True).stdout
 for m in re.finditer(r"\]\s+(\.data)\s+PROGBITS\s+([0-9a-f]+)\s+([0-9a-f]+)\s+([0-9a-f]+)", sh):
@@ -99,13 +99,31 @@ for l in rs.splitlines():
         a = int(f[1], 16)
         if f[3] == "FUNC": fn[a] = f[7]
         elif WIN_LO <= a < WIN_HI: objs.append((a, int(f[2]), f[7]))
+# (Fruity Sloops) a table of numbers can hold the same 32 bits as an address by chance (a font's glyphs did). What says
+# which: the object file. An address there is a relocation; a table without one holds none
+import glob
+def no_address(name):
+    """True: every object file that has this table says that it holds no address"""
+    found = False
+    for o in glob.glob(os.path.join(os.path.dirname(elf), "o", "*.o")):
+        for l in subprocess.run([f"{tc}/llvm-readelf", "-s", o], capture_output=True, text=True).stdout.splitlines():
+            f = l.split()
+            if len(f) < 8 or f[3] != "OBJECT" or f[7] != name: continue
+            found = True; lo, n, sec = int(f[1], 16), int(f[2]), f[6]
+            j = json.loads(subprocess.run([f"{tc}/llvm-readobj", "--elf-output-style=JSON", "-r", o], capture_output=True, text=True).stdout)
+            secs = subprocess.run([f"{tc}/llvm-readelf", "-SW", o], capture_output=True, text=True).stdout
+            for r in j[0].get("Relocations", []):
+                info = re.search(r"\[\s*%d\]\s+\S+\s+RELA?\s+(?:\S+\s+){4}(?:\S+\s+)?(\d+)\s+(\d+)\s+\d+\s*$" % r["SectionIndex"], secs, re.M)
+                if not info: return False
+                if info.group(2) == sec and any(lo <= x["Relocation"]["Offset"] < lo + n for x in r["Relocs"]): return False
+    return found
 m = re.search(r"\]\s+\.xtext\s+PROGBITS\s+([0-9a-f]+)\s+([0-9a-f]+)\s+([0-9a-f]+)", sh)
 if m:
     xa, xo = int(m.group(1), 16), int(m.group(2), 16)
     for a, n, nm in objs:
         ram = sorted({fn[v] for i in range(0, n - 3, 4) if (a + i) % 4 == 0
                       for v in [struct.unpack_from("<I", img, xo + a - xa + i)[0]] if v in fn and not WIN_LO <= v < WIN_HI})
-        if ram:
+        if ram and not no_address(nm):
             bad.append(f"the window's {nm} holds RAM code's addresses ({', '.join(ram)}): put it in RAM (RAMCONST)")
 print(f"xipcheck: {len(seen)} functions may run with the window off; {sum(1 for f in funcs if in_window(f))} in the window"
       + (f"; roots not found: {', '.join(missing)}" if missing else ""))

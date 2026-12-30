@@ -150,7 +150,7 @@ power-on (SPEAKER LOWCUT ON: HOME > AUDIO).
 | FX tapped | FX (DST CHO DLY REV), FILTER, SLICER (its 16 steps drawn, the one playing marked), INSERT, INSERT 2, DLY, REV · CHO |
 | LFO, ENV tapped | LFO, LFO 2, LFO DEST · ENV, ENV DEST |
 | SEQ tapped | NOTES (the full-screen piano roll), PATTERN (LEN DIV SWG GATE), SONG. The drums: the DRUMS grid, KIT, SOUND (each sound's TUNE, DEC and LEVEL, from -12 to +6 dB; the kit's level: MIX), PATTERN, SONG |
-| SEL tapped / held | SEL (ROOT SCL QNT CHORD), SEL 2 (TRN STRUM VLEAD; STRUM in ms, below 0 from the highest note down) / CHORD, SCALE, KEYS, TRANSPOSE; a key sets the key |
+| SEL tapped / held | SEL (ROOT SCL QNT CHORD), SEL 2 (TRN STRUM INV HOLD; STRUM in ms, below 0 from the highest note down), CHORDS (LAYOUT CHORD BASS INV) / CHORD, SCALE, KEYS (QNT with chords), TRANSPOSE; a key sets the key |
 | ARP tapped / held | ARP, ARP 2 / the roll: RATE |
 | GLO tapped | GLOBAL (BPM SWING CLICK), MASTER, SYSTEM, DRUMS, TEXTURE, TEXTURE 2, MIDI, MIDI 2, REC (TRACK: STOP or KEEP when you change track while recording; START: NOTE or CLICK); GLO + F#3: MIDI LEARN (CC 1, the mod wheel, and CC 11 can be learnt too; the keys' pressure acts as CC 1; CC 11 alone is the track's level) |
 | GLO held: MIX | one strip a track (its meter, its fader), then the output, left and right: keys 1–5 mute, 6–10 solo, then FILL, BAR, TAP 16 and the tempo; ALGORITHM the track, KNOB 1–4 its LVL, PAN, DLY, REV. **CLIP** lights when the mix goes past full scale: turn tracks down |
@@ -165,6 +165,25 @@ power-on (SPEAKER LOWCUT ON: HOME > AUDIO).
 | SEQ held | the track's SOUND / NOTE, DIV, SWING, LENGTH; an empty step's key writes the last note played, **a set step's key clears it** (on a synth track with all its notes); a step held: that step (on the drums, KNOB 1 picks which sound of the step) |
 | REC | **tapped**: REC on or off; **held 2 s**: the track erased (EDIT + OCT- brings it back) |
 | Undo | EDIT held + OCT- (3 levels), OCT+ redoes |
+
+## Chords (Fruity Sloops)
+
+On a synth track, SEL then CHORD (or SEL three times, the CHORDS page, KNOB 2): TRIAD, 7TH, 9TH, SUS4 and POWER play as in
+SLOOP. NOTES plays single notes until a chord button is on. The buttons take the place of SLOOP's CHORD+:
+
+| LAYOUT | The chord buttons | The roots |
+|---|---|---|
+| TOP | the black keys, left to right: M6 M7 M9, s2 s4, m6 m7 m9, M m, HOLD | the white keys, C4 the key's own note |
+| SIDE | F#3 G#3 A#3: M m dim; F3 G3 A3 B3: s2 s4 7 9; F#5: HOLD | the other keys, laid out as a piano (QNT BASIC moves them into the scale) |
+
+- TOP LK and SIDE LK (LOCK): a button tapped stays on; tapped again, off. TOP and SIDE: only while it is held.
+- Press a button while a root is down, and the chord changes under your finger. Buttons can be combined.
+- One chord at a time: the last root pressed plays; let it go, and the one still held comes back.
+- HOLD: the chord goes on when you let go. A button tapped alone then changes it.
+- BASS: the root again, one or two octaves lower. INV: AUTO picks the notes nearest to the chord before; 1ST to 3RD: fixed.
+- QNT: BASIC keeps the roots in the scale, FULL the chord's notes too, OFF gives a semitone a key.
+
+The settings are each track's own, saved with the project. SLOOP 3 still opens such a project, without the buttons.
 
 ## The start and the visualiser
 

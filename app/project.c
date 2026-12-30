@@ -2,6 +2,7 @@
  * A project as bytes (project.h). Written for this project. */
 #include "project.h"
 
+#define OWN_LEN (2u + 3u + 3u * SEQ_NTRK + 1u)      /* Fruity Sloops' own part (save_body) */
 #define PMAGIC 0x4A504247u                      /* "GBPJ" */
 #define PVERSION 17u                              /* 2: conditions, ratchets, locks, the song; 3: the effects, the
                                                    * presets; 4: the swing; 5: 24 sound parameters (the LFO); 6: the
@@ -235,7 +236,7 @@ static void save_body(wr *wp, const seq_t *q, const gb_sound *s, const project_e
         const seq_pat *k = x && x->keep ? &x->keep[t] : 0, *c = &q->t[t].pat[cur];
         int diff = k && (k->n != c->n || k->steps != c->steps || k->nlock != c->nlock ||
                          memcmp(k->ev, c->ev, sizeof k->ev[0] * k->n) || memcmp(k->lk, c->lk, sizeof k->lk[0] * k->nlock));
-        uint32_t fl = (x && x->ps ? 1u : 0u) | (diff ? 2u : 0u), need = 1u, rest = 0;
+        uint32_t fl = (x && x->ps ? 1u : 0u) | (diff ? 2u : 0u), need = 1u, rest = OWN_LEN;
         if (fl & 1u) need += PS_BYTES + (t == PS_DRUM ? PS_DRUM_BYTES : 0u);
         for (int u = t + 1; u < SEQ_NTRK; u++) rest += 1u + (x && x->ps ? PS_BYTES + (u == PS_DRUM ? PS_DRUM_BYTES : 0u) : 0u);
         if (diff && w.n + need + 5u + 8u * k->n + 3u * k->nlock + rest > STORE_PMAX) fl &= ~2u;   /* (the largest project: it must fit
@@ -248,6 +249,11 @@ static void save_body(wr *wp, const seq_t *q, const gb_sound *s, const project_e
             for (int l = 0; l < k->nlock; l++) { w8(&w, k->lk[l].step); w8(&w, k->lk[l].param); w8(&w, k->lk[l].value); }
         }
     }
+    /* Fruity Sloops' own, after SLOOP's data (SLOOP 3 reads the project and leaves it): "FS", then parts, each its kind,
+     * its length (16 bits), its bytes; kind 0 the end. A kind not known is passed over */
+    w8(&w, 'F'); w8(&w, 'S'); w8(&w, 1u); w16(&w, sizeof x->chord);
+    for (uint32_t i = 0; i < sizeof x->chord; i++) w8(&w, x ? ((const uint8_t *)x->chord)[i] : 0u);
+    w8(&w, 0u);
     *wp = w;
 }
 int project_save(const seq_t *q, const gb_sound *s, const project_extra *x, uint8_t *buf, uint32_t cap)
@@ -269,6 +275,19 @@ static float clamp01(float v) { return v < 0.0f ? 0.0f : v > 1.0f ? 1.0f : v; }
 int project_check(const uint8_t *b, uint32_t len)
 {
     return len >= 16 && (b[0] | b[1] << 8 | b[2] << 16 | (uint32_t)b[3] << 24) == PMAGIC && b[4] >= 1u && b[4] <= PVERSION ? 0 : -1;
+}
+static int own_read(rd *r, project_extra *x)            /* Fruity Sloops' own part (save_body) into x (0: only checked); -1: cut short */
+{
+    uint32_t kd;
+    if (r->n >= r->len || r8(r) != 'F') return 0;         /* (none: SLOOP 3's) */
+    if (r8(r) != 'S') return -1;
+    while ((kd = r8(r)) != 0) {
+        uint32_t n = r16(r), at = r->n;
+        if (r->bad || at + n > r->len) return -1;
+        if (kd == 1u && x) for (uint32_t i = 0; i < n && i < sizeof x->chord; i++) ((uint8_t *)x->chord)[i] = (uint8_t)r8(r);
+        r->n = at + n;
+    }
+    return r->bad ? -1 : 0;
 }
 static int load_body(seq_t *q, gb_sound *s, project_extra *x, rd r, int check_only)
 {
@@ -321,7 +340,7 @@ static int load_body(seq_t *q, gb_sound *s, project_extra *x, rd r, int check_on
             chk.n += 8u * n + 3u * nl;
         }
     }
-    if (chk.bad || chk.n > len) return -1;
+    if (chk.bad || chk.n > len || (ver >= 16 && own_read(&chk, 0))) return -1;
     if (check_only) return 0;
     /* the real load */
     seq_play(q, 0);
@@ -403,7 +422,7 @@ static int load_body(seq_t *q, gb_sound *s, project_extra *x, rd r, int check_on
     for (int t = 0; t < PRJ_NTRK; t++) for (int i = 0; i < 5; i++) {
         uint32_t h = ver >= 5 ? r8(&r) : (i == 4 ? 64u : 0u);
         if (t >= SEQ_NTRK) continue;
-        static const uint8_t MAXV[5] = { 11, 15, 2, 5, 112 };   /* (harmony.h's ranges; transpose +-24 around 64) */
+        static const uint8_t MAXV[5] = { 11, 15, 2, 6, 112 };   /* (harmony.h's ranges; transpose +-24 around 64) */
         if (i == 4 && (h < 40 || h > 88)) h = 64;
         if (i < 4 && h > MAXV[i]) h = 0;
         if (x) x->harm[t][i] = (uint8_t)h;
@@ -440,7 +459,7 @@ static int load_body(seq_t *q, gb_sound *s, project_extra *x, rd r, int check_on
     if (x) { memset(x->strum, 0, sizeof x->strum); memset(x->vlead, 0, sizeof x->vlead); }
     if (ver >= 9) for (int t = 0; t < PRJ_NTRK; t++) {
         uint32_t a = r8(&r), b = r8(&r);
-        if (x && t < SEQ_NTRK) { { int sa = (int8_t)a; x->strum[t] = (int8_t)(sa < -100 ? -100 : sa > 100 ? 100 : sa); } x->vlead[t] = (uint8_t)(b != 0); }
+        if (x && t < SEQ_NTRK) { { int sa = (int8_t)a; x->strum[t] = (int8_t)(sa < -100 ? -100 : sa > 100 ? 100 : sa); } x->vlead[t] = (uint8_t)(b < 5 ? b : 1); }
     }
     if (x) memset(x->midi, 0xFF, sizeof x->midi);   /* (0xFF: none kept, an older project) */
     if (ver >= 10) for (int i = 0; i < 8; i++) { uint32_t a = r8(&r); if (x) x->midi[i] = (uint8_t)a; }
@@ -492,6 +511,8 @@ static int load_body(seq_t *q, gb_sound *s, project_extra *x, rd r, int check_on
             if (x && x->keep) x->keep_got[t] = 1;
         }
     }
+    if (x) memset(x->chord, 0, sizeof x->chord);          /* (a SLOOP 3 project: none) */
+    if (ver >= 16) own_read(&r, x);
     if (ver < 3 && x) {                               /* older: the effects as they were, no preset known */
         x->dly_div = 0xFF;
         for (int t = 0; t < SEQ_NTRK; t++) x->preset[t] = 0xFF;

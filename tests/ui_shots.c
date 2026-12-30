@@ -276,6 +276,21 @@ int main(void)
     v.nr_lo = 43; v.nr_hi = 58; v.nr_cur = 8; v.nr_play = 37;
     knob(&v, 0, "STEP", "9", 56, 0); knob(&v, 1, "NOTE", "A2", 35, 0); knob(&v, 2, "LEN", "2", 12, 0); knob(&v, 3, "FORCE", "NORM", 75, 0);
     shoot(&v, "45-notes");
+    {                                                    /* SEL 3/3: CHORDS, TOP: M7 on, E4 down */
+        static const char *const BL[11] = { "M6", "M7", "M9", "s2", "s4", "m6", "m7", "m9", "M", "m", "HOLD" };
+        static const char *const WL[16] = { "F", "G", "A", "B", "C", "D", "E", "F", "G", "A", "B", "C", "D", "E", "F", "G" };
+        int was = v.page; v.page = UI_CHORD; strcpy(v.title, "TOP LK"); memcpy(v.sub, "EM7\0E G# B D#", 14);
+        for (int i = 0; i < 11; i++) { strcpy(v.btile[i].text, BL[i]); v.btile[i].flags = 1; v.btile[i].style = i == 1 ? T_ON : T_DIM; }
+        for (int i = 0; i < 16; i++) { strcpy(v.tile[i].text, WL[i]); v.tile[i].flags = 0; v.tile[i].style = i == 6 ? T_WHITE : T_EMPTY; }
+        knob(&v, 0, "LAYOUT", "TOP LK", 0, 0); knob(&v, 1, "CHORD", "TRIAD", 17, 0); knob(&v, 2, "BASS", "-1 OCT", 50, 0); knob(&v, 3, "INV", "AUTO", 25, 0);
+        shoot(&v, "46-chords");
+        strcpy(v.title, "SIDE LK"); memcpy(v.sub, "C#m7b5ADD9\0C# E G B D#", sizeof "C#m7b5ADD9\0C# E G B D#");
+        static const char *const SB[11] = { "M", "m", "dim", "C#", "D#", "F#", "G#", "A#", "C#", "D#", "HOLD" };
+        for (int i = 0; i < 11; i++) { strcpy(v.btile[i].text, SB[i]); v.btile[i].flags = i < 3 || i == 10; v.btile[i].style = i == 2 || i == 10 ? T_ON : i < 3 ? T_DIM : i == 3 ? T_WHITE : T_EMPTY; }
+        for (int i = 0; i < 4; i++) { static const char *const W4[4] = { "s2", "s4", "7", "9" }; strcpy(v.tile[i].text, W4[i]); v.tile[i].flags = 1; v.tile[i].style = i > 1 ? T_ON : T_DIM; }
+        v.tile[6].style = T_EMPTY;
+        shoot(&v, "46b-chords-side"); v.page = was;
+    }
     /* NOTES zoomed out (32 steps), the note's sheet open */
     for (int i = 0; i < v.nr_n; i++) { v.nr[i].x = (uint8_t)(v.nr[i].x / 2); v.nr[i].len = (uint8_t)(v.nr[i].len / 2 ? v.nr[i].len / 2 : 1); }
     v.nr_cols = 32; v.nr_cur = 8; v.nr_play = 18; snprintf(v.page_name, sizeof v.page_name, "SHEET 9");

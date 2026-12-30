@@ -25,6 +25,8 @@ enum {
     UI_PLAY,                   /* EDIT 4/4: how the track plays (POLY, MONO, LEGATO), its glide */
     UI_ARP,                    /* the arpeggiator: its pattern drawn */
     UI_DRUMS,                  /* SEQ tapped on the drums: 16 sounds x 16 steps */
+    UI_CHORD,                  /* SEL 3/3: the chord buttons (title: the layout; sub: the last chord's name, then, after its
+                                * end, its notes; tile, btile: the white and black keys, flags 1 a chord button) */
     UI_GENERIC,                /* another engine's page: its four values as bars */
     UI_NOTES,                  /* SEQ tapped twice (a synth track): the pattern as a piano roll, a step edited */
     UI_SONG,                   /* SONG 2/2: the song's entries, each its pattern and its bars (as SLOOP's SONG screen) */

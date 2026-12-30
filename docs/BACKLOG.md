@@ -34,15 +34,15 @@ for feasibility on 2026-12-29, with no FM-1 at hand.
 ## The room on the FM-1
 
 Measured with `sh tools/dev/size.sh`, on the unmodified 3.4.5 build and now, with BREAK out (16: 16,376 bytes
-free then) and the new screens (22, 25) and the start
-picture (4) in:
+free then), the new screens (22, 25), the start picture (4)
+and the chords (17-21) in:
 
 | | Free in 3.4.5 | Free now |
 |---|---|---|
-| Flash for firmware, before the sample bank | 32 bytes | 10,408 bytes |
+| Flash for firmware, before the sample bank | 32 bytes | 4,984 bytes |
 | Flash after the sample bank | 118 bytes | 246 bytes |
-| Flash window (address room for code run from flash) | 72,796 bytes | 66,896 bytes |
-| RAM, in three areas | 812 bytes (476 + 184 + 152) | 1,140 bytes (652 + 184 + 304) |
+| Flash window (address room for code run from flash) | 72,796 bytes | 61,548 bytes |
+| RAM, in three areas | 812 bytes (476 + 184 + 152) | 740 bytes (252 + 184 + 304) |
 
 **RAM is the tightest limit**: every firmware item must reuse memory SLOOP already has, or free some first (moving
 rarely used code from RAM to flash).
@@ -84,11 +84,11 @@ rarely used code from RAM to flash).
 | # | Item | Where | Verdict | What was checked, what it needs |
 |---|---|---|---|---|
 | 16 | Free space by trimming factory sounds | FM-1 | **Done** (2026-12-29) | The built-in BREAK loop and its three sounds (BREAK 16, CHOP 8, REVERSE) are out; USR SLICE stays, for one's own samples. 16,376 bytes free for the firmware (32 before). SLOOP 3 projects open, those tracks on USR SLICE, silent until a slot is chosen (checked with a project saved by 3.4.5). A SLOOP 3 track that started from one of the three but played one's own sample is about 9 dB quieter. If more room is needed: 22 techno and chip sounds and 8 kits, about 3 KB |
-| 17 | CoralFlower chords in place of SLOOP's chord mode | FM-1 | Tight | Its chord code was linked into a trial build: +8,380 bytes of flash (up to 1,670 back from what it replaces), +384 bytes of RAM, leaving 92 in the largest area. Not called or played yet. CoralFlower builds up to 12 notes and a SLOOP track plays 8 at most, so big chords are thinned |
-| 18 | Lock, Hold, second key layout | FM-1 | Tight | Part of the same chord code; a few bytes of RAM each |
-| 19 | Automatic inversions | FM-1 | Tight | As 18 |
-| 20 | Save chord settings, SLOOP 3 projects still open | FM-1 | Feasible | The project format can carry more. Needs a test with real SLOOP 3 projects, both ways |
-| 21 | Optional bass note under chords | FM-1 | Tight | Uses one more of the track's 8 notes |
+| 17 | CoralFlower chords in place of SLOOP's chord mode | FM-1 | **Done** (2026-12-30) | `app/harmony.c`: CoralFlower's chord model rewritten on SLOOP's scales, 5.4 KB of flash and 336 bytes of RAM for 17-21 (its own code: 8.4 KB). Compared with CoralFlower's: 186,480 chords the same. With no button on, every chord is SLOOP 3.4.5's (`tests/harmony_test.c`) |
+| 18 | Lock, Hold, second key layout | FM-1 | **Done** (2026-12-30) | TOP and SIDE, each with LOCK or held; HOLD is the last black key |
+| 19 | Automatic inversions | FM-1 | **Done** (2026-12-30) | INV: OFF, AUTO (SLOOP's VLEAD), 1ST, 2ND, 3RD |
+| 20 | Save chord settings, SLOOP 3 projects still open | FM-1 | **Done** (2026-12-30) | They follow SLOOP's data in the project. Tried both ways with SLOOP 3.4.5's own code: it opens ours (CHORD NOTES reads as OFF, the inversions as VLEAD ON), ours opens its |
+| 21 | Optional bass note under chords | FM-1 | **Done** (2026-12-30) | BASS: one or two octaves below; it takes one of the track's 8 voices |
 
 ### E. The FL-style FM-1
 
