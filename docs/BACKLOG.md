@@ -30,19 +30,23 @@ for feasibility on 2026-12-29, with no FM-1 at hand.
   firmware waited for each answer: 83 % of the CPU. It now asks no more after 3 waits in vain, and tries again four
   times a second (`hal/fm1/usb.c`). `tools/dev/cable-test.mjs` checks it, on both chips. To confirm on a real FM-1:
   whether its port goes silent too. If it answers, nothing changes there.
+- **Buttons held took 2.5 times too long in the emulator (fixed 2026-12-30).** It counted SLOOP's clock at 24 MHz; the
+  FM-1's runs at 60 (`hal/fm1/board.h`). Only the emulator was wrong. `tools/dev/screens-test.mjs`, which opens every
+  page and every held layer on both chips, found it.
 
 ## The room on the FM-1
 
 Measured with `sh tools/dev/size.sh`, on the unmodified 3.4.5 build and now, with BREAK out (16: 16,376 bytes
 free then), the new screens (22, 25), the start picture (4)
-the chords (17-21), the Playlist (23, 24) with its undo, the automatic fills (26) and the ghost hits (27) in:
+the chords (17-21), the Playlist (23, 24) with its undo, the automatic fills (26), the ghost hits (27),
+the other screens (28) and the samples read back (15) in:
 
 | | Free in 3.4.5 | Free now |
 |---|---|---|
-| Flash for firmware, before the sample bank | 32 bytes | 1,236 bytes |
+| Flash for firmware, before the sample bank | 32 bytes | 2,856 bytes |
 | Flash after the sample bank | 118 bytes | 246 bytes |
-| Flash window (address room for code run from flash) | 72,796 bytes | 57,956 bytes |
-| RAM, in three areas | 812 bytes (476 + 184 + 152) | 628 bytes (108 + 184 + 336) |
+| Flash window (address room for code run from flash) | 72,796 bytes | 59,572 bytes |
+| RAM, in three areas | 812 bytes (476 + 184 + 152) | 620 bytes (100 + 184 + 336) |
 
 **RAM is the tightest limit**: every firmware item must reuse memory SLOOP already has, or free some first (moving
 rarely used code from RAM to flash).
@@ -77,7 +81,7 @@ rarely used code from RAM to flash).
 | 12 | Sample library on the phone | App | Feasible | As 8 |
 | 13 | Swap samples in and out of the 4 slots | App | Feasible | The commands exist (list, send, erase). Each slot holds 80 KB |
 | 14 | Remember which samples a project uses | App | Feasible | Kept in the app, by a fingerprint of each sample; needs 15 for samples the app did not send |
-| 15 | Read samples back from the FM-1 | Both | Feasible | SLOOP has no command for it, but the samples are readable in flash. A small new command |
+| 15 | Read samples back from the FM-1 | Both | **On the FM-1** (2026-12-30), the app to do | READ (command 5) has a kind 3, a sample slot: the same answer as for a project, with its length and CRC (`app/edproto.h`). SLOOP 3 refuses it, so the app can tell |
 
 ### D. Chords
 
@@ -100,9 +104,9 @@ rarely used code from RAM to flash).
 | 25 | Level meter and clip warning | Both | **On the FM-1**, the app to do | MIX has a meter a track, the output left and right, and CLIP (the mix past full scale: SLOOP's limiter then holds it down by more than 6 dB). No RAM |
 | 26 | A fill every 2, 4 or 8 bars | Both | **On the FM-1** (2026-12-30), the app to do | AUTO on MIX (GLO held, key 13). Counts the song's bars when a song plays. Uses the steps marked FILL / NO FILL; a drum track without any plays its last beat twice as fast. One byte in our part of the project, passed over by SLOOP 3 |
 | 27 | Ghost notes | Both | **On the FM-1** (2026-12-30), the app to do | DRUMS grid: OCT- held + a step. Ghost hits of every sound are drawn small. Stored as SLOOP's soft hits, so SLOOP 3 plays them |
-| 28 | Repaint the remaining screens | FM-1 | Tight | After 22, with what room is left |
+| 28 | Repaint the remaining screens | FM-1 | **Done** (2026-12-30) | Every page now has the main screen's keys, dials and track row: the sound's pages, ENV, LFO, FX, ARP, SLICER, KIT, SOUND, STEPS, SOUNDS, KEY, FX held, REC, the menu. SLOOP's pages, buttons and knobs are where they were. Shared parts took less room than SLOOP's: no factory sound had to go |
 
-If the room runs out: chords (17) and the Playlist (23) win; 26 and 27 move to the app alone.
+Every firmware item is in; what is left on the FM-1 is the test on the real one (35).
 
 ### F. Full editing in the app
 

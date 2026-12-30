@@ -316,6 +316,26 @@ int main(void)
         shoot(&v, "46c-song-64"); v.info = 0;
         memset(&v.list, 0, sizeof v.list); v.list.zoom = 16; v.list.sel = 255; v.list.play = 0xFFFF; snprintf(v.sub, sizeof v.sub, "LOOP · ALL");
     }
+    {   /* (Fruity Sloops) the menu, the slicer, the drums' SOUND, REC's screens, a layer locked and its long line */
+        static const uint16_t PT[2] = { 0x9D5D, 0x5555 };
+        ui_view w = v; w.info = 0; w.toast = 0; w.trk = 1; w.playing = 1; w.octave = -1;
+        knob(&w, 0, "BRIGHTNESS", "80 %", 80, 1); knob(&w, 1, "THEME", "FRUITY", 0, 0); knob(&w, 2, "VISUALS AFTER", "2 MIN", 40, 0); knob(&w, 3, "RESTART IN MIX/FX", "", -1, 0);
+        w.page = UI_MENU; w.dpage = 0; shoot(&w, "50-menu"); w.dpage = 4; w.toast = "SAVED"; shoot(&w, "50b-menu-toast"); w.toast = 0;
+        w.page = UI_SLICER; w.slc_pat = PT[0]; w.slc_mode = 1; w.slc_depth = 70; w.slc_at = 5; snprintf(w.page_name, sizeof w.page_name, "SLICER 3/6");
+        knob(&w, 0, "MODE", "GATE", 50, 0); knob(&w, 1, "PAT", "7", 40, 1); knob(&w, 2, "DEPTH", "70", 70, 0); knob(&w, 3, "RATE", "1/16", 60, 0); shoot(&w, "51-slicer");
+        w.slc_mode = 2; w.slc_pat = PT[1]; w.octave = 2; w.recording = 1; shoot(&w, "51b-slicer-stut"); w.recording = 0;
+        w.trk = 4; w.page = UI_KIT; w.dpage = 2; w.pad_names = PADS; w.pad_hit = -1; w.drum_sel = 6; w.pad_mute = 0x21; snprintf(w.page_name, sizeof w.page_name, "SOUND 2/6"); shoot(&w, "52-son");
+        w.trk = 0; w.page = UI_REC; w.playing = 0; w.armed = 1;
+        for (int i = 0; i < 4; i++) { static const char *const N[4] = { "53-rec-libre", "53b-rec-note", "53c-rec-play", "53d-rec-count" }; w.rec_kind = (uint8_t)i; w.count_n = 3; shoot(&w, N[i]); }
+        w.rec_kind = 4; w.take_secs = 12; w.take_bars = 4; w.take_bpm = 96; shoot(&w, "53e-prise"); w.armed = 0;
+        w.page = UI_LAYER; w.cols = 0; snprintf(w.title, sizeof w.title, "MUTE"); snprintf(w.sub, sizeof w.sub, "KEY: ITS SOUND · BLACK KEY: ERASE");
+        for (int i = 0; i < 16; i++) { tile(&w, i, PADS[i], i & 1 ? T_DIM : T_GAUGE, i & 1 ? TF_LEVEL : 0, C[4]); w.tile[i].lvl = (uint8_t)(i * 6); }
+        w.locked = 1; shoot(&w, "54-couche-longue");
+        for (int i = 0; i < 16; i++) tile(&w, i, i & 1 ? "808 SLIDE" : "PLUGG BASS", i ? T_DIM : T_WHITE, 0, 0);
+        w.locked = 0; snprintf(w.title, sizeof w.title, "BASS"); snprintf(w.sub, sizeof w.sub, "1/2 · 808 BOOM · KEYS PICK"); shoot(&w, "54b-sons");
+        w.page = UI_GENERIC; w.locked = 0; snprintf(w.page_name, sizeof w.page_name, "SYSTEM"); w.info = "RESTART IN MIX/FX · ECHO · 3 MIN · CPU 97% · 24 V · R04"; shoot(&w, "55-info-longue");
+        w.info = 0; w.toast = "NOT ENOUGH ROOM"; w.toast_kind = 1; shoot(&w, "55b-erreur");
+    }
     knob(&v, 3, "LINES", "0", 0, 0); v.knob[0].label = v.knob[1].label = v.knob[2].label = 0; shoot(&v, "47-song-vide");
     gb_tables_init(); vis_shots(); splash_shots();
     printf("ui: %d checks, %d failed\n", checks, fails);

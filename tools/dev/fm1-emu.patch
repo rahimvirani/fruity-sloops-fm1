@@ -46,6 +46,38 @@ index bbccae2..4f23b6b 100644
      #[test]
      fn a_restored_flash_shows_through_xip() {
          // the installed window (xip) holds 0xaa; the saved chip has new bytes at 0x74000 (in the
+diff --git a/crates/fm1-soc/src/periph.rs b/crates/fm1-soc/src/periph.rs
+index 1b8efa9..240ed85 100644
+--- a/crates/fm1-soc/src/periph.rs
++++ b/crates/fm1-soc/src/periph.rs
+@@ -512,11 +512,17 @@ impl Periph {
+         TMR_DIV[((self.tmr[i].con >> 4) & 15) as usize]
+     }
+ 
++    /// (Fruity Sloops) TIMER0..3 `i`'s clock: source 0 (CON bits 2-3) is the LSB clock, 60 MHz as the boot loader leaves
++    /// it, which SLOOP counts its time on; the others as the crystal.
++    fn tmr_hz(&self, i: usize) -> u64 {
++        if self.tmr[i].con & 0xC == 0 { 60_000_000 } else { T4_HZ }
++    }
++
+     /// The CPU cycles until TIMER0..3 `i` has counted `counts` (the crystal through the
+     /// prescaler), rounded up to the cycle the count is reached on. Multiplied out before the one
+     /// division, since at most clocks a count is not a whole number of cycles.
+     fn tmr_cycles(&self, i: usize, counts: u64) -> u64 {
+-        (counts as u128 * self.tmr_div(i) as u128 * self.hz as u128).div_ceil(T4_HZ as u128) as u64
++        (counts as u128 * self.tmr_div(i) as u128 * self.hz as u128).div_ceil(self.tmr_hz(i) as u128) as u64
+     }
+ 
+     /// TIMER0..3 `i`'s count now (CNT).
+@@ -525,7 +531,7 @@ impl Periph {
+         if t.next == u64::MAX {
+             return t.cnt0;
+         }
+-        let counts = (self.cycles - t.start) as u128 * T4_HZ as u128 / (self.tmr_div(i) as u128 * self.hz as u128);
++        let counts = (self.cycles - t.start) as u128 * self.tmr_hz(i) as u128 / (self.tmr_div(i) as u128 * self.hz as u128);
+         t.cnt0.wrapping_add((counts as u64 - t.done) as u32)
+     }
+ 
 diff --git a/crates/fm1-soc/src/spiflash.rs b/crates/fm1-soc/src/spiflash.rs
 index 14f4817..7e97cda 100644
 --- a/crates/fm1-soc/src/spiflash.rs

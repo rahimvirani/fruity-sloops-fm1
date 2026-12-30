@@ -2859,11 +2859,15 @@ COLD static void ed_request(void)
         if (n < 8) { ed_err(ED_ERR_BAD); return; }
         int kind = r[0], slot = r[1]; uint32_t off = ed_r32(r + 2), len = r[6] | r[7] << 8;
         if (saving || sbuf_held() || !flash_ok) { ed_err(ED_ERR_BUSY); return; }
-        if (kind > 2 || (kind == 0 && slot != 0) || len > 384) { ed_err(ED_ERR_BAD); return; }
+        if (kind > 3 || (kind == 0 && slot != 0) || len > 384) { ed_err(ED_ERR_BAD); return; }
         if (!off || !ed_rd.ok || ed_rd.kind != kind || ed_rd.slot != slot) {   /* (the file's length and CRC, at its start) */
             if (kind == 0) {                                 /* the saved project: read from the flash as asked */
                 if (store_proj_find(&ed_rd.at, &ed_rd.len, &ed_rd.crc)) { ed_rd.ok = 0; ed_err(ED_ERR_NONE); return; }
                 ed_rd.wn = 0;
+            } else if (kind == 3) {                          /* (Fruity Sloops) a sample of yours, as its slot holds it; the CRC: its data's */
+                uint32_t h[2];
+                if (slot >= SMP_NUSR || !smp_user_nz(slot) || flash_read(SLOT_AT[slot] + 16u, h, 8)) { ed_rd.ok = 0; ed_err(ED_ERR_NONE); return; }
+                ed_rd.at = SLOT_AT[slot]; ed_rd.len = 512u + h[0]; ed_rd.crc = h[1]; ed_rd.wn = 0;
             } else if (kind == 1) {
                 sbuf_used(); int m = store_sounds_load(sbuf, sizeof sbuf);
                 if (m <= 0) { ed_rd.ok = 0; ed_err(ED_ERR_NONE); return; }
@@ -2874,7 +2878,7 @@ COLD static void ed_request(void)
         if (off > ed_rd.len) { ed_err(ED_ERR_BAD); return; }
         if (len > ed_rd.len - off) len = ed_rd.len - off;
         ed_w32(r + 6, ed_rd.len); ed_w32(r + 10, ed_rd.crc);
-        if (kind == 0) {
+        if (kind == 0 || kind == 3) {
             uint32_t fb[(384 + 8) / 4];
             uint32_t a = ed_rd.at + off, a0 = a & ~3u, pre = a - a0;
             if (len && flash_read(a0, fb, (pre + len + 3u) & ~3u)) { ed_err(ED_ERR_FLASH); return; }

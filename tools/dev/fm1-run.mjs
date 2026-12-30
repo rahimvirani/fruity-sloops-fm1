@@ -8,12 +8,12 @@ import { Worker } from "node:worker_threads";
 const root = fileURLToPath(new URL("../../", import.meta.url)), WEB = path.join(root, ".dev/emu-web");
 export const B = { SEL: 3, HOME: 8, SAVE: 9, PLAY: 12, KEY: 14 };   /* KEY: the keys from there on, F3 = 0 */
 export const E = { SELECT: 0, ALGORITHM: 1, KNOB1: 2, KNOB2: 3, KNOB3: 4, KNOB4: 5, PRESETS: 6 };
-/* the test's file run once a chip; report(check, chip's name, what it sent) */
-export async function onBoth(url, title, report) {
+/* the test's file run once a chip, each part of it by itself; report(check, chip's name, what it sent) */
+export async function onBoth(url, title, report, parts = [""]) {
   let fails = 0; const check = (c, w) => { console.log((c ? "ok   " : "FAIL ") + w); if (!c) fails++; };
   const fw = path.resolve(process.argv[2] || path.join(root, "build/fw/fw.area")), pics = process.argv[3];
-  await Promise.all([[0, "older chip (P25Q80)"], [1, "newer chip (UC25HQ80)"]].map(([chip, name]) => new Promise(done => {
-    let got = 0; const w = new Worker(fileURLToPath(url), { workerData: { chip, fw, pics } });
+  await Promise.all([[0, "older chip (P25Q80)"], [1, "newer chip (UC25HQ80)"]].flatMap(([chip, name]) => parts.map(part => [chip, part ? name + ", " + part : name, part])).map(([chip, name, part]) => new Promise(done => {
+    let got = 0; const w = new Worker(fileURLToPath(url), { workerData: { chip, fw, pics, part } });
     w.on("message", r => { got = 1; report(check, name, r); });
     w.on("error", e => check(false, name + ": " + e)); w.on("exit", () => { if (!got) check(false, name + ": no result"); done(); });
   })));

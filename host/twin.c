@@ -593,6 +593,16 @@ static uint32_t make_slot(void)
     tw_slot[20] = (uint8_t)c; tw_slot[21] = (uint8_t)(c >> 8); tw_slot[22] = (uint8_t)(c >> 16); tw_slot[23] = (uint8_t)(c >> 24);
     return len;
 }
+/* (3.3.5) as the editor does: a request answered BUSY asked again, 250 ms later (a project goes to the flash as it comes) */
+static int tw_ed_busy(int cmd, const uint8_t *raw, uint32_t n, uint8_t *rep, uint32_t *rn, double timeout_ms)
+{
+    for (int i = 0; i < 80; i++) {
+        int r = tw_ed(cmd, raw, n, rep, rn, timeout_ms);
+        if (!(r == ED_NONE && *rn >= 1 && rep[0] == ED_ERR_BUSY)) return r;
+        wait_ms(250);
+    }
+    return -102;
+}
 static int send_sample(int k, uint32_t len, int chunk)
 {
     uint8_t raw[700], rep[700]; uint32_t rn;
@@ -627,6 +637,23 @@ static void sc_sample(void)                   /* an editor sends a sample while 
     const uint8_t *w = (const uint8_t *)(FLASH_WIN + 0xB4000u - 0x4000u);
     for (int i = 0; i < 200 && !flash_xip_on(); i++) wait_ms(1);   /* (3.3.8: idle, the next save's bank may be erasing) */
     EXPECT(!memcmp(w + 512, tw_slot + 512, len), "the slot's data in the flash is not what was sent");
+    {   /* (Fruity Sloops) read back over USB: the same bytes, their CRC; an empty slot says so */
+        uint8_t raw[8] = { 3, 1 }; uint32_t off = 0, tot = 1, bad = 0, crc = 0;
+        while (off < tot) {
+            raw[2] = (uint8_t)off; raw[3] = (uint8_t)(off >> 8); raw[4] = (uint8_t)(off >> 16); raw[6] = 384 & 255; raw[7] = 384 >> 8;
+            int r = tw_ed_busy(ED_READ, raw, 8, rep, &rn, 3000);
+            EXPECT(r == ED_READ && rn > 14, "the sample read back at %u: %d (%d)", off, r, rep[0]); if (r != ED_READ || rn <= 14) break;
+            tot = rep[6] | rep[7] << 8 | rep[8] << 16; uint32_t m = rn - 14;
+            for (uint32_t i = 0; i < m; i++) bad += off + i < 480 || off + i >= 512 ? rep[14 + i] != tw_slot[off + i] : 0;
+            for (uint32_t i = off < 512 ? 512 - off : 0; i < m; i++) crc = crc32_ieee(crc, rep + 14 + i, 1);
+            off += m;
+        }
+        EXPECT(off == len + 512 && !bad, "the sample read back: %u bytes of %u, %u wrong", off, len + 512, bad);
+        EXPECT(crc == (rep[10] | rep[11] << 8 | rep[12] << 16 | (uint32_t)rep[13] << 24), "the sample read back: its CRC");
+        raw[1] = 2; raw[2] = raw[3] = raw[4] = 0;
+        EXPECT(tw_ed_busy(ED_READ, raw, 8, rep, &rn, 3000) == ED_NONE && rep[0] == ED_ERR_NONE, "an empty slot read");
+        printf("[%8.3f]    the sample read back: %u bytes\n", tw_s(), off);
+    }
     /* played: SAMPLE on USR2 */
     trk = 0; gb_patch *p = &S.trk[0].patch; gb_patch_default(p, ENG_SAMPLE); gb_patch_set(p, SP_E0, smp_nsets() + 1); base_from_sound();
     keydown(12); double pk = peak_over(300); keyup(12); wait_ms(500);
@@ -639,16 +666,6 @@ static void sc_sample(void)                   /* an editor sends a sample while 
     keydown(10); pk = peak_over(300); keyup(10);
     EXPECT(pk > 0.001, "SLICE on the sample sent is silent (%.4f)", pk);
     check_project_roundtrip("after the sample");
-}
-/* (3.3.5) as the editor does: a request answered BUSY asked again, 250 ms later (a project goes to the flash as it comes) */
-static int tw_ed_busy(int cmd, const uint8_t *raw, uint32_t n, uint8_t *rep, uint32_t *rn, double timeout_ms)
-{
-    for (int i = 0; i < 80; i++) {
-        int r = tw_ed(cmd, raw, n, rep, rn, timeout_ms);
-        if (!(r == ED_NONE && *rn >= 1 && rep[0] == ED_ERR_BUSY)) return r;
-        wait_ms(250);
-    }
-    return -102;
 }
 static void sc_editor(void)                   /* the editor reads and writes projects, sounds, banks */
 {

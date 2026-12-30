@@ -29,7 +29,7 @@ spare. The page shows its speed. Under 100 %, the sound breaks up: that is the c
 
 | | |
 |---|---|
-| `make emu-test` | The firmware at the real 360 MHz, on both flash chips: starts, USB, saves, restarts with the save, plays with no late sound |
+| `make emu-test` | The firmware at the real 360 MHz, on both flash chips: starts, USB, saves, restarts with the save, plays with no late sound; chords, the Playlist, then every page and layer opened as it plays |
 | `make emu-web-test` | The browser FM-1 with the web editor, on both chips (needs Playwright with Chromium) |
 | `make test`, `make twin` | SLOOP's own PC tests |
 

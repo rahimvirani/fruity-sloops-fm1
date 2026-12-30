@@ -7,7 +7,8 @@
  *   3 SET t k v   -> the same three: the track's own value k (in its units) set
  *   4 DESC e      -> e, its name (12), then each value: min (i16), max (i16), name (8)
  *   5 READ kind slot off(u32) n(u16 <= 384) -> kind slot off total(u32) bytes: kind 0 a project slot, 1 your sounds,
- *                 2 the project as it is now
+ *                 2 the project as it is now, 3 (Fruity Sloops) your sample in slot 0..3 ("FSMP": 512 bytes, then its
+ *                 data; the CRC: the data's); slot, off, total(u32), crc(u32), bytes
  *   6 WBEGIN kind slot total(u32) / 7 WDATA off(u32) bytes / 8 WEND crc32 -> a file written: kind 0 into a project
  *                 slot (the current one: opened again), 1 your sounds
  *   9 LOAD slot   -> slot: that project opened
