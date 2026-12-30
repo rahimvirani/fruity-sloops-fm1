@@ -44,7 +44,7 @@ cv.onpointerup = cv.onpointercancel = e => { const g = held.get(e.pointerId); he
 cv.addEventListener("wheel", e => { const h = hit(e); if (h >= 0 && h < 100) { e.preventDefault(); turn(h, e.deltaY < 0 ? 1 : -1); } }, { passive: false });
 const KEYS = {}; ["KeyZ","KeyS","KeyX","KeyD","KeyC","KeyV","KeyG","KeyB","KeyH","KeyN","KeyJ","KeyM"].forEach((k, i) => KEYS[k] = 21 + i);   /* C4 .. */
 ["KeyQ","Digit2","KeyW","Digit3","KeyE","KeyR","Digit5","KeyT"].forEach((k, i) => KEYS[k] = 33 + i); KEYS.Space = 12;
-addEventListener("keydown", e => { if (KEYS[e.code] === undefined || e.repeat || e.ctrlKey || e.metaKey) return; e.preventDefault(); key(KEYS[e.code], 1); });
+addEventListener("keydown", e => { if (KEYS[e.code] === undefined || e.target.closest?.("#phone") || e.repeat || e.ctrlKey || e.metaKey) return; e.preventDefault(); key(KEYS[e.code], 1); });
 addEventListener("keyup", e => { if (KEYS[e.code] !== undefined) key(KEYS[e.code], 0); });
 $("snd").onclick = async () => {
   if (node) { node.disconnect(); node = null; $("snd").textContent = "Turn sound on"; return; }
@@ -55,4 +55,11 @@ $("chip").onchange = () => { chip = +$("chip").value; start(false); };
 $("wipe").onclick = () => start(true);
 for (const [b, id] of [["play", 12], ["home", 8]]) { $(b).onpointerdown = () => key(id, 1); $(b).onpointerup = $(b).onpointerleave = () => key(id, 0); }
 $("ed").hidden = location.hostname !== "localhost";
+/* the phone app in this same page (phone/www), its Web MIDI the FM-1 above: on a tap, once the FM-1 runs */
+$("app").onclick = async () => {
+  if (!state.usb) { $("app").textContent = "The FM-1 is still starting: try again"; return; }
+  $("app").hidden = true; $("phone").hidden = false; document.head.append(Object.assign(document.createElement("link"), { rel: "stylesheet", href: "./app/app.css" }));
+  await new Promise((ok, no) => document.head.append(Object.assign(document.createElement("script"), { src: "./midi-bridge.js", onload: ok, onerror: no })));
+  const a = await (await import("./app/app.js")).mount($("phone"), { share: false }); a.connect(); state.app = a;
+};
 state.key = key; state.turn = turn;

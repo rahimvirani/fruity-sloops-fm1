@@ -1,0 +1,144 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Fruity Sloops: the phone app. It does what the FM-1 cannot: keeps its projects and sounds safe, and moves them. Music is
+// made on the FM-1. mount(element): the app in that element.
+import { Library, Keeper, unpack, soundNames } from "./library.js";
+import { TRACKS } from "./fm1.js";
+import { openStore } from "./store.js";
+import { canMIDI, allowed, watch } from "./ports.js";
+import "./native.js";
+const COL = ["#5aa9ff", "#4fdc82", "#ffd84a", "#ff87dd", "#ff9d3d"], NS = "http://www.w3.org/2000/svg", GAP = 60000, LOOK = 10000;
+const ICON = { projects: "M3 6h8v4H3zM13 6h8v4h-8zM7 14h10v4H7z", sounds: "M6 4v16M12 4v16M18 4v16M4 9h4M10 14h4M16 7h4", go: "M9 5l7 7-7 7", back: "M15 5l-7 7 7 7" };
+
+const el = (tag, at = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(at)) if (k.startsWith("on")) e[k] = v; else if (v === true) e.setAttribute(k, ""); else if (v !== false && v != null) e.setAttribute(k, v); e.append(...kids.flat().filter(k => k != null && k !== false).map(k => tag === "p" && typeof k === "string" ? k.replace(/FM-1/g, "FM\u20111") : k)); return e; };   /* (a line never breaks inside FM-1) */
+const svg = (tag, at, ...kids) => { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); e.append(...kids); return e; };
+const icon = (n, s = 24) => svg("svg", { width: s, height: s, viewBox: "0 0 24 24", "aria-hidden": "true" }, svg("path", { d: ICON[n], fill: "none", stroke: "currentColor", "stroke-width": 2.2, "stroke-linecap": "round", "stroke-linejoin": "round" }));
+const many = (n, one, more = one + "s") => n + " " + (n === 1 ? one : more);
+function when(t, now = new Date()) {
+  if (!t) return "No date"; const day = d => new Date(d.getFullYear(), d.getMonth(), d.getDate()), ago = Math.round((day(now) - day(t)) / 864e5), h = t.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  return (ago === 0 ? "Today" : ago === 1 ? "Yesterday" : t.toLocaleDateString([], { day: "numeric", month: "short", ...(t.getFullYear() !== now.getFullYear() && { year: "numeric" }) })) + " " + h;
+}
+/* a project as the FM-1's Playlist draws it: a lane a track, a clip for each pattern (1 to 8) that has notes, its notes in it */
+function clips(p, label) {
+  const W = 80, H = 24, g = svg("svg", { class: "clips", viewBox: `0 0 ${W * 8} ${H * 5}`, preserveAspectRatio: "none", role: "img", "aria-label": label || "The patterns of the project" });
+  g.append(svg("rect", { width: W * 8, height: H * 5, fill: "#181d21" }));
+  TRACKS.forEach((t, r) => { for (let i = 0; i < 8; i++) {
+    const x = i * W, y = r * H, c = p?.pats[t][i]; g.append(svg("rect", { x: x + 1, y: y + 1, width: W - 2, height: H - 2, fill: i & 1 ? "#232a2f" : "#283036" })); if (!c) continue;
+    g.append(svg("rect", { x: x + 1, y: y + 1, width: W - 2, height: H - 2, rx: 2, fill: COL[r], opacity: .3 }), svg("rect", { x: x + 1, y: y + 1, width: W - 2, height: 4, rx: 1, fill: COL[r] }));
+    const lo = Math.min(...c.ev.map(e => e.note)), hi = Math.max(...c.ev.map(e => e.note)), k = (W - 6) / (c.steps * 96);
+    for (const e of c.ev) g.append(svg("rect", { x: (x + 3 + e.tick * k).toFixed(1), y: (y + (hi === lo ? 12 : 18 - 11 * (e.note - lo) / (hi - lo))).toFixed(1), width: Math.max(2.5, Math.min(e.len, c.steps * 96 - e.tick) * k).toFixed(1), height: 2.6, fill: COL[r] }));
+  } }); return g;
+}
+
+export async function mount(root, { share = true, look = LOOK, gap = GAP } = {}) {
+  const S = { tab: "projects", all: false, song: null, ver: null, set: null, fm: null, keeper: null, st: null, wrong: null, busy: null, asked: false };
+  const led = el("div", { class: "led", role: "status" }), hint = el("div", { class: "hint", role: "status" }), view = el("div", { class: "view" }), nav = el("nav", { "aria-label": "Screens" }), file = el("input", { type: "file", hidden: true, multiple: true, "aria-label": "Files to add" });
+  root.classList.add("fs"); root.replaceChildren(el("header", {}, el("div", { class: "bar" }, el("h1", {}, "Fruity Sloops"), led), hint), view, nav, file);
+  const store = window.fsNative?.store || await openStore(), lib = await new Library(store).load(); let said = 0;
+  const say = (text, how = "") => { clearTimeout(said); hint.className = "hint " + how; hint.textContent = text; if (how) said = setTimeout(rest, 6000); };
+  const bar = x => { hint.querySelector("b")?.remove(); if (x != null) hint.append(el("b", { style: "width:" + Math.round(x * 100) + "%" })); };
+  /* the hint line when nothing else is to be said */
+  function rest() {
+    const t = S.st?.state; say(S.busy ? S.busy : S.wrong ? S.wrong : !S.fm ? (store.kind === "memory" ? "This browser keeps nothing: what is backed up here is lost when the page closes" : "Plug in your FM-1 to back it up")
+      : t === "playing" ? "Playing. It is backed up when you stop." : t === "edited" ? "Changed since the last backup. The next one is in a moment." : t === "empty" ? "The project on the FM-1 is empty" : t === "safe" ? "Its project and sounds are backed up" : "Reading the FM-1");
+  }
+  /* something that takes time, or can fail: one at a time */
+  async function work(text, f, done) {
+    if (S.busy) return; S.busy = text; clearTimeout(said); draw(); say(text); let end = null;
+    try { const r = await f(x => bar(x)); end = [typeof done === "function" ? done(r) : done, "good"]; } catch (e) { console.warn(e); end = [e.message || String(e), "bad"]; }
+    S.busy = null; draw(); if (end[0]) say(...end); else rest();
+  }
+  function ask(title, text, yes, { red = false, value = null } = {}) {                  /* a question of the app's own: true, or the text typed; else null */
+    return new Promise(ok => {
+      const i = value !== null && el("input", { type: "text", value, maxlength: 48, autocomplete: "off", "aria-label": title }), d = el("dialog", { "aria-label": title });
+      d.append(el("form", { method: "dialog", onsubmit: e => { e.preventDefault(); d.close("yes"); } }, el("h2", {}, title), text && el("p", { class: "dim" }, text), i,
+        el("div", { class: "keys" }, el("button", { type: "button", onclick: () => d.close("") }, "Cancel"), el("button", { class: red ? "red" : "pri", style: "flex:1 1 90px;min-height:46px;font-size:16px" }, yes))));
+      d.onclose = () => { const y = d.returnValue === "yes"; d.remove(); ok(y ? (i ? i.value : true) : null); }; root.append(d); d.showModal(); if (i) i.select();
+    });
+  }
+  async function give(v, name) {                            /* a file out of the app */
+    if (window.fsNative) { await window.fsNative.share(v.path, name); return; }
+    const f = new File([await store.read(v.path)], name, { type: "application/octet-stream" });
+    if (navigator.canShare?.({ files: [f] })) { try { await navigator.share({ files: [f] }); } catch (e) { if (e.name !== "AbortError") throw e; } return; }
+    const a = el("a", { href: URL.createObjectURL(f), download: name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  }
+  file.onchange = () => { const l = [...file.files]; file.value = ""; if (l.length) work("Adding", async () => { const t = []; for (const f of l) t.push(await lib.bring(new Uint8Array(await f.arrayBuffer()), f.name)); return t.join(". "); }, r => r); };
+
+  const rack = (p, names) => el("div", { class: "rack" }, el("ul", { "aria-label": "Tracks" }, TRACKS.map((t, r) => el("li", { style: "color:" + COL[r] }, r + 1 + " " + (names?.[t] || (r === 4 ? "DRUMS" : "SYNTH"))))), clips(p));
+  const bpm = p => el("div", { class: "lcd" }, p ? p.bpm.toFixed(1) : "--", el("small", {}, "BPM"));
+  const onIt = v => S.keeper?.on && v.digest === S.keeper.on.digest;
+
+  async function projects() {
+    const out = [], K = S.keeper, on = K?.on && await lib.find(K.on.digest);
+    if (S.fm) {
+      const L = on && await lib.look(on.v), t = S.st?.state;
+      out.push(el("section", { class: "card now", "aria-label": "On the FM-1 now" },
+        el("div", { class: "bar" }, el("div", {}, el("p", { class: "dim" }, "On the FM-1 now"), el("h2", {}, on ? on.song.name : t === "empty" ? "Empty project" : "Reading")), on && bpm(L.p)), on && rack(L.p, lib.names(on.v)),
+        on && el("div", { class: "bar" }, el("p", { class: "dim" }, t === "edited" || t === "playing" ? "Last backed up " + when(on.v.at).replace(/^[TY]/, c => c.toLowerCase()) : el("span", { class: "good" }, "Backed up")),
+          el("button", { disabled: !!S.busy, onclick: () => work("Backing up", () => K.check(true), "Its project and sounds are backed up") }, "Back up now"))));
+    } else out.push(el("section", { class: "card" }, el("h2", {}, S.wrong ? "FM-1 not ready" : "No FM-1 connected"),
+      el("p", { class: "dim" }, S.wrong || (canMIDI() ? "Connect it to this phone with a USB-C cable. Its project and sounds are then backed up by themselves." : "This browser cannot use USB music devices. Use Chrome on Android or a computer, or the iPhone app.")),
+      canMIDI() && !S.asked && el("div", { class: "keys" }, el("button", { class: "pri", onclick: connect }, "Connect"))));
+    out.push(el("div", { class: "head" }, el("h2", {}, "Projects"), el("button", { onclick: () => file.click() }, "Add file")));
+    const l = el("div", { class: "list" });
+    for (const s of lib.songs) { const v = s.versions[0], L = await lib.look(v);
+      l.append(el("button", { class: "item", onclick: () => { S.song = s.name; S.ver = null; S.all = false; draw(true); } }, clips(L.p), el("div", {}, el("strong", {}, s.name), el("span", { class: "dim" }, (L.p ? L.p.bpm + " BPM, " : "") + when(v.at))), icon("go", 20))); }
+    if (!lib.songs.length) l.append(el("p", { class: "dim", style: "padding:4px" }, "Nothing here yet. Projects appear when you plug in your FM-1, or when you add a project file."));
+    out.push(l); return out;
+  }
+  async function song(s) {
+    const v = s.versions.find(x => x.path === S.ver) || s.versions[0], L = await lib.look(v), P = L.p, here = onIt(v);
+    const shown = S.all ? s.versions : s.versions.slice(0, 20), P2 = []; for (const x of shown) P2.push((await lib.look(x)).p);
+    const pickV = x => { S.ver = x.path; draw(); };
+    return [ el("div", { class: "head" }, el("button", { onclick: () => { S.song = null; draw(true); }, style: "display:flex;align-items:center;gap:6px;padding-left:8px" }, icon("back", 20), "Projects")),
+      el("section", { class: "card" }, el("div", { class: "bar" }, el("div", {}, el("h2", {}, s.name), el("p", { class: "dim" }, P ? many(P.notes, "note") + (P.bars ? ", song of " + many(P.bars, "bar") : "") : L.bad)), bpm(P)), P && rack(P, lib.names(v)),
+        el("div", { class: "keys" },
+          el("button", { class: "pri", disabled: !S.fm || !P || here || !!S.busy, onclick: async () => {
+            if (await ask("Open " + s.name + " on the FM-1?", "It replaces the project on the FM-1, which is backed up here first.", "Open")) work("Opening " + s.name + " on the FM-1", b => S.keeper.open(v, b), s.name + " is on the FM-1"); } }, here ? "This is on the FM-1" : S.fm ? "Open on the FM-1" : "Connect the FM-1 to open it"),
+          share && el("button", { disabled: !!S.busy, onclick: () => work("Sharing", () => give(v, s.name + ".s3p")) }, "Share"),
+          el("button", { disabled: !!S.busy, onclick: async () => { const n = await ask("Rename the project", null, "Rename", { value: s.name }); if (n !== null) work("Renaming", async () => { const to = await lib.rename(s, n); if (S.keeper?.on?.name === s.name) S.keeper.on.name = to; S.song = to; S.ver = null; }); } }, "Rename"),
+          el("button", { class: "red", disabled: !!S.busy, onclick: async () => { if (await ask("Delete " + s.name + "?", "Deletes its " + many(s.versions.length, "backup") + " from this phone. The FM-1 is not changed.", "Delete", { red: true })) work("Deleting", async () => { await lib.remove(s.versions); S.song = null; }, s.name + " deleted"); } }, "Delete"))),
+      el("div", { class: "head" }, el("h2", {}, "Backups"), s.versions.length > 1 && el("button", { disabled: !!S.busy, onclick: async () => {
+        const n = await ask("Make this backup its own project", "It leaves " + s.name + " and gets a name of its own.", "Make it", { value: lib.free(s.name) }); if (n !== null) work("Moving", async () => { S.song = await lib.split(v, n); S.ver = null; if (here) { S.keeper.on.name = lib.memo.on = S.song; await lib.keep(); } }); } }, "Split off")),
+      el("div", { class: "list", role: "radiogroup", "aria-label": "Backups" }, shown.map((x, i) => el("button", { class: "item ver", role: "radio", "aria-checked": String(x === v), onclick: () => pickV(x) }, el("i"), el("div", {}, el("span", {}, when(x.at)), P2[i] && el("span", { class: "dim", style: "display:block" }, P2[i].bpm + " BPM, " + many(P2[i].notes, "note"))), onIt(x) ? el("span", { class: "tag" }, "On the FM-1") : el("span")))), shown.length < s.versions.length && el("button", { onclick: () => { S.all = true; draw(); } }, "Show all " + s.versions.length) ];
+  }
+  const inSet = n => [[n.sounds, "sound"], [n.fm, "FM patch", "FM patches"]].filter(([l]) => l.length).map(([l, a, b]) => many(l.length, a, b)).concat(n.kits ? ["your drum kits"] : []).join(", ") || "Empty";
+  async function sounds() {
+    const K = S.keeper, n = K?.soundsOn, out = [];
+    out.push(el("section", { class: "card" + (S.fm ? " now" : "") }, el("div", {}, el("p", { class: "dim" }, S.fm ? "On the FM-1 now" : "No FM-1 connected"), el("h2", {}, !S.fm ? "Your own sounds" : !n ? "Reading" : n.v ? inSet(n) : "None of your own yet")),
+      n?.v ? [n.sounds.length + n.fm.length > 0 && el("p", { class: "names" }, [...n.sounds, ...n.fm].join(", ")), el("p", { class: "good dim", style: "color:var(--gr)" }, "Backed up")] : el("p", { class: "dim" }, "Sounds you save on the FM-1, FM patches and drum kits are backed up here. Your samples are not yet.")));
+    out.push(el("div", { class: "head" }, el("h2", {}, "Backups"))); const l = el("div", { class: "list" });
+    for (const v of lib.sets) {
+      let c = null; try { c = soundNames(unpack(await store.read(v.path))); } catch (e) { c = null; }
+      const open = S.set === v.path, here = n?.v?.path === v.path;
+      l.append(el("button", { class: "item ver", "aria-expanded": String(open), onclick: () => { S.set = open ? null : v.path; draw(); } }, el("i", { style: open ? "background:var(--or)" : "" }), el("div", {}, el("strong", {}, when(v.at)), el("span", { class: "dim" }, c ? inSet(c) : "This file cannot be read")), here ? el("span", { class: "tag" }, "On the FM-1") : el("span")));
+      if (open) l.append(el("section", { class: "card" }, c && el("p", { class: "names" }, [...c.sounds, ...c.fm].join(", ") || inSet(c)), el("div", { class: "keys" },
+        el("button", { class: "pri", disabled: !S.fm || !c || here || !!S.busy, onclick: async () => { if (await ask("Put these on the FM-1?", "They replace your own sounds on the FM-1, which are backed up here first.", "Put them on")) work("Sending your sounds", b => K.putSounds(v, b), "Your sounds are on the FM-1"); } }, here ? "These are on the FM-1" : S.fm ? "Put on the FM-1" : "Connect the FM-1 to use them"),
+        share && el("button", { disabled: !!S.busy, onclick: () => work("Sharing", () => give(v, "Sounds " + v.file.slice(0, 10) + ".s3b")) }, "Share"),
+        el("button", { class: "red", disabled: !!S.busy, onclick: async () => { if (await ask("Delete this backup?", "The FM-1 is not changed.", "Delete", { red: true })) work("Deleting", () => lib.remove([v]), "Backup deleted"); } }, "Delete"))));
+    }
+    if (!lib.sets.length) l.append(el("p", { class: "dim", style: "padding:4px" }, "Nothing here yet.")); out.push(l); return out;
+  }
+  let drawing = false, more = false, top = false;
+  async function draw(up) {
+    top ||= !!up; if (drawing) { more = true; return; } drawing = true;
+    do { more = false;
+      led.className = "led" + (S.fm ? " on" : ""); led.replaceChildren(el("i"), S.fm ? "FM-1 connected" : "No FM-1");
+      nav.replaceChildren(...[["projects", "Projects"], ["sounds", "Sounds"]].map(([k, t]) => el("button", { "aria-current": S.tab === k ? "page" : null, onclick: () => { S.tab = k; S.song = null; draw(true); } }, icon(k), t)));
+      try { const s = S.song && lib.song(S.song), kids = await (S.tab === "sounds" ? sounds() : s ? song(s) : projects()), y = top ? 0 : view.scrollTop, i = [...view.querySelectorAll("button")].indexOf(document.activeElement);
+        view.replaceChildren(...kids.filter(Boolean)); view.scrollTop = y; top = false; if (i >= 0 && !up) view.querySelectorAll("button")[i]?.focus({ preventScroll: true }); } catch (e) { console.error(e); say(e.message, "bad"); }
+    } while (more); drawing = false;
+  }
+
+  let rescan = null, timer = 0;
+  const tick = async () => { clearTimeout(timer); const K = S.keeper; if (!K) return; if (!S.busy && !document.hidden) try { await K.check(); } catch (e) { if (S.keeper === K && !e.moved && !e.lost) say(e.message, "bad"); } if (S.keeper === K) timer = setTimeout(tick, look); };
+  async function connect() {
+    if (S.asked) return; S.asked = true; draw();
+    try { rescan = await watch({
+      up: ({ fm, info }) => { S.wrong = null; S.fm = fm; window.fsNative?.awake(true); let was = ""; S.keeper = new Keeper(fm, lib, st => { S.st = st; if (st.state === "reading") { if (!S.busy) { if (was !== "reading") rest(); bar(st.part); } } else if (!S.busy && st.state !== was) rest(); if (st.state !== was) { was = st.state; draw(); } }, gap); say("FM-1 connected, SLOOP " + info.ver, "good"); draw(); tick(); },
+      down: () => { clearTimeout(timer); window.fsNative?.awake(false); S.fm = S.keeper = S.st = null; draw(); if (!S.busy) rest(); },
+      other: w => { S.wrong = w; draw(); rest(); } }); } catch (e) { S.asked = false; S.wrong = e.name === "SecurityError" || e.name === "NotAllowedError" ? "USB music devices are not allowed for this page. Allow them in the browser's site settings." : String(e.message || e); draw(); rest(); }
+  }
+  document.addEventListener("visibilitychange", async () => { if (document.hidden || S.busy) return; await lib.load(); draw(); rescan?.(); tick(); });   /* (files may have come by the Files app) */
+  await draw(); rest(); if (canMIDI() && await allowed()) connect();
+  return { S, lib, connect };
+}

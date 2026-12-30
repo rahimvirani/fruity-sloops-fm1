@@ -1,0 +1,53 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * Fruity Sloops: the phone app's look, the FM-1's own (app/ui.c, COLOR: FRUITY). All under .fs: it may live in another page. */
+.fs{--bg:#20262b;--panel:#2d353b;--row:#343e45;--key:#46525a;--well:#181d21;--line:#151a1e;--ink:#e6ecef;--dim:#a9b5bd;--or:#ff9d3d;--gr:#a5e65a;--red:#ff7b6e;
+ color-scheme:dark;height:100%;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:500 16px/1.35 Inter,-apple-system,system-ui,sans-serif;-webkit-text-size-adjust:100%;overflow:hidden;position:relative}
+.fs *{box-sizing:border-box;min-width:0}
+.fs h1,.fs h2,.fs p,.fs ul{margin:0;padding:0}
+.fs header{background:var(--panel);border-bottom:2px solid var(--line);padding:calc(env(safe-area-inset-top) + 10px) 14px 10px;display:grid;gap:8px}
+.fs .bar{display:flex;flex-wrap:nowrap;align-items:center;justify-content:space-between;gap:10px}
+.fs h1{max-width:none;font-size:21px;font-weight:800;color:var(--or);line-height:1.1;letter-spacing:-.01em}
+.fs h2{font-size:19px;font-weight:700;line-height:1.2;overflow-wrap:anywhere}
+.fs .led{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;color:var(--dim);white-space:nowrap}
+.fs .led i{width:11px;height:11px;border-radius:50%;background:#56626a}
+.fs .led.on{color:var(--ink)}.fs .led.on i{background:var(--gr);box-shadow:0 0 7px #a5e65a99}
+.fs .hint{background:var(--well);border-radius:6px;min-height:34px;padding:7px 11px;font-size:14px;color:var(--dim);position:relative;overflow:hidden}
+.fs .hint.good{color:var(--gr)}.fs .hint.bad{color:var(--red)}
+.fs .hint b{position:absolute;left:0;bottom:0;height:3px;background:var(--or)}
+.fs .view{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:14px 12px 24px;display:flex;flex-direction:column;gap:12px}
+.fs .view>*{flex:none}
+.fs .card{background:var(--panel);border-radius:9px;padding:14px;display:grid;gap:12px}
+.fs .card.now{outline:2px solid var(--or);outline-offset:-2px}
+.fs .dim{color:var(--dim);font-size:14px}.fs .good{color:var(--gr)}.fs .warn{color:var(--or)}
+.fs .lcd{background:var(--well);border-radius:6px;padding:5px 11px 4px;color:var(--gr);font-weight:700;font-size:20px;line-height:1.05;text-align:center;font-variant-numeric:tabular-nums;flex:none}
+.fs .lcd small{display:block;font-size:12px;font-weight:600;color:var(--dim)}
+.fs button{font:inherit;font-weight:700;line-height:1.15;color:var(--ink);background:var(--key);border:0;border-radius:7px;min-height:46px;padding:8px 14px;cursor:pointer;touch-action:manipulation;
+ box-shadow:inset 0 2px 0 rgba(255,255,255,.14),inset 0 -2px 0 rgba(0,0,0,.35)}
+.fs button:active{filter:brightness(.86)}
+.fs button:disabled{color:#84919a;background:#38424a;box-shadow:none;cursor:default}
+.fs button.pri{background:var(--or);color:#20160a}.fs button.pri:disabled{background:#5a4a38;color:#b09a80}
+.fs button.red{color:var(--red)}
+.fs button:focus-visible,.fs input:focus-visible{outline:3px solid var(--gr);outline-offset:2px}
+.fs .keys{display:flex;flex-wrap:wrap;gap:8px}.fs .keys button{flex:1 1 90px}.fs .keys .pri{flex:1 1 100%;min-height:54px;font-size:18px}
+.fs .head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 4px 0}
+.fs .list{display:grid;gap:8px}
+.fs .item{display:grid;grid-template-columns:92px minmax(0,1fr) 20px;gap:12px;align-items:center;text-align:left;background:var(--panel);box-shadow:none;border-radius:9px;padding:10px;min-height:72px;width:100%}
+.fs .item strong{display:block;font-size:17px;overflow-wrap:anywhere}
+.fs .item span{font-weight:500}
+.fs .ver{grid-template-columns:22px minmax(0,1fr) auto;min-height:52px;padding:9px 12px}
+.fs .ver i{width:18px;height:18px;border-radius:50%;background:var(--well)}
+.fs .ver[aria-checked=true]{background:var(--row)}.fs .ver[aria-checked=true] i{background:var(--or)}
+.fs .tag{font-size:13px;font-weight:700;color:var(--gr);white-space:nowrap}
+.fs svg{display:block}.fs .clips{width:100%;height:46px;border-radius:5px}
+.fs .rack{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 10px}.fs .rack>*{height:120px}
+.fs .rack ul{list-style:none;display:grid;grid-template-rows:repeat(5,1fr);font-size:13px;font-weight:700;align-items:center;max-width:118px}
+.fs .rack li{margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fs .names{font-size:15px;line-height:1.5;overflow-wrap:anywhere}
+.fs nav{background:var(--panel);border-top:2px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom)}
+.fs nav button{flex:1;background:none;box-shadow:none;border-radius:0;min-height:60px;font-size:13px;display:grid;justify-items:center;align-content:center;gap:4px;color:var(--ink)}
+.fs nav button[aria-current]{color:var(--or)}
+.fs dialog{border:0;border-radius:12px;background:var(--panel);color:var(--ink);padding:18px;width:min(360px,calc(100vw - 32px));box-shadow:0 12px 50px #000a}
+.fs dialog::backdrop{background:#0b0e10aa}
+.fs dialog form{display:grid;gap:14px}
+.fs input[type=text]{font:600 17px Inter,-apple-system,system-ui,sans-serif;color:var(--ink);background:var(--well);border:0;border-radius:7px;padding:12px;width:100%}
+@media(min-width:700px){.fs .view{padding-inline:max(12px,calc(50% - 320px))}}

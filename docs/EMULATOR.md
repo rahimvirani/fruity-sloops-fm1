@@ -18,7 +18,7 @@ flash and RAM left.
 
     make emu
 
-Open <http://localhost:8642/>, press **Sound on**, then PLAY. Keep that tab open and visible, and open `/editor` in a
+Open <http://localhost:8642/>, press **Sound on**, then PLAY. Keep that tab open and visible, and open `/app/` (the phone app) or `/editor` in a
 second window: SLOOP's web editor, press Connect. It finds the emulated FM-1 as it would a real one. Saves are kept in
 the browser, one set for each flash chip. **Flash chip** restarts it as an older or a newer FM-1.
 
@@ -31,6 +31,7 @@ spare. The page shows its speed. Under 100 %, the sound breaks up: that is the c
 |---|---|
 | `make emu-test` | The firmware at the real 360 MHz, on both flash chips: starts, USB, saves, restarts with the save, plays with no late sound; chords, the Playlist, then every page and layer opened as it plays |
 | `make emu-web-test` | The browser FM-1 with the web editor, on both chips (needs Playwright with Chromium) |
+| `make app-test` | The phone app (`phone/www`): its code against the emulated FM-1, then the app itself in a phone-sized browser, on both chips |
 | `make test`, `make twin` | SLOOP's own PC tests |
 
 After a change to the firmware: `PI32V2_LLVM=$PWD/.dev/toolchain/bin sh fw/build.sh`, then `make emu-test`.

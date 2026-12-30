@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<!-- SPDX-License-Identifier: GPL-3.0-only. Fruity Sloops: the app's icon, the start picture's orange under sail. Its PNG: node phone/ios/icon.cjs -->
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#46535b"/><stop offset="1" stop-color="#232a2f"/></linearGradient>
+<linearGradient id="o" x1=".05" y1=".3" x2=".95" y2=".75"><stop offset="0" stop-color="#ffd34d"/><stop offset=".45" stop-color="#ff7420"/><stop offset=".85" stop-color="#6d4191"/><stop offset="1" stop-color="#8f52b5"/></linearGradient>
+<radialGradient id="rim" cx=".45" cy=".42" r=".56"><stop offset=".75" stop-color="#200a20" stop-opacity="0"/><stop offset="1" stop-color="#200a20" stop-opacity=".5"/></radialGradient>
+<radialGradient id="shine"><stop offset="0" stop-color="#fffde0"/><stop offset=".45" stop-color="#fff58a" stop-opacity=".85"/><stop offset="1" stop-color="#ffd34d" stop-opacity="0"/></radialGradient>
+<linearGradient id="l" x1=".2" y1="0" x2="1" y2=".9"><stop offset="0" stop-color="#a9f23c"/><stop offset="1" stop-color="#4c7f1c"/></linearGradient>
+<linearGradient id="m" x1=".9" y1="0" x2="0" y2=".9"><stop offset="0" stop-color="#9be637"/><stop offset="1" stop-color="#467619"/></linearGradient>
+</defs>
+<rect width="1024" height="1024" fill="url(#bg)"/>
+<ellipse cx="530" cy="880" rx="260" ry="46" fill="#12171a" opacity=".55"/>
+<circle cx="505" cy="622" r="270" fill="url(#o)"/><circle cx="505" cy="622" r="270" fill="url(#rim)"/>
+<ellipse cx="392" cy="520" rx="105" ry="72" fill="url(#shine)"/>
+<path d="M500 420 505 250 545 90" fill="none" stroke="#5d8a24" stroke-width="26" stroke-linecap="round"/>
+<path d="M489 196C370 240 270 320 250 408c70 22 160 24 232 6z" fill="url(#m)"/><path d="M489 196 330 416" stroke="#c4ff66" stroke-width="7" opacity=".8"/>
+<path d="M548 128C690 200 830 300 838 424c-110 30-220 30-322 2z" fill="url(#l)"/><path d="M548 128 712 444" stroke="#c4ff66" stroke-width="8" opacity=".8"/>
+</svg>

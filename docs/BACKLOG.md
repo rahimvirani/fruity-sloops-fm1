@@ -66,10 +66,10 @@ rarely used code from RAM to flash).
 
 | # | Item | Where | Verdict | What was checked, what it needs |
 |---|---|---|---|---|
-| 5 | Phone app, FL-style layout | App | Feasible | A web app. On iPhone it needs a native shell for USB (34) |
+| 5 | Phone app: Projects, Export, Sounds | App | **Begun** (2026-12-30) | `phone/www`: a web page, no build step, no library, the same files on every phone, in the FM-1's look. Projects and Sounds are in; Export comes with 6. On iPhone it needs a native shell for USB (34) |
 | 6 | Song to WAV, echo and reverb endings kept | App | Proven on a PC | A 7-bar song was saved, reloaded and exported with SLOOP's own code: 22 s of sound in 1.5 s, two exports identical, the ending faded to silence. The sound engine also ran in WebAssembly, sample for sample the same as on a PC. Left: the whole firmware in WebAssembly, and speed on a phone |
 | 7 | Stems to WAV | App | Proven on a PC | Five stems summed to the mix within 9 steps of 32,768. They must be made by turning the other tracks' levels to 0: SLOOP's solo did not sum (-25 dB error). The master limiter must be idle, so stems come out without it |
-| 8 | Project library with automatic backup | App | Feasible | The project now is read over USB (tested on the emulated FM-1). Also offer export to Files: a phone browser may clear a site's storage |
+| 8 | Project library with automatic backup; your sounds, FM patches and drum kits too | App | **Done** (2026-12-30), on the emulated FM-1 | Plugged in, the FM-1 is backed up by itself, and again as it changes (at most once a minute, not while it plays). Each backup is kept; nothing is deleted by itself. A project is told from another by its notes. Opening one on the FM-1 backs up what is there first, and sends nothing if that fails; a cable pulled halfway leaves the FM-1 its own project. On an iPhone the library is real files, shown by the Files app. `tools/dev/app-test.mjs` checks all of it on both chips. Your samples: with 15. In a browser (37): a copy of everything to a file, since a browser may clear a site's storage |
 | 9 | Whole-song MIDI file | App | Feasible | SLOOP's editor already makes one of a pattern; the song list is readable. Needs the patterns laid out along the song |
 | 10 | "Send to FL Studio" zip: stems, MIDI, tempo | App | Feasible | 7 and 9 in one file. A real FL Studio project file is not planned |
 
@@ -101,28 +101,26 @@ rarely used code from RAM to flash).
 | 22 | Repaint the main screen, drum grid, piano roll, mixer | FM-1 | **Done** | The drum grid, the piano roll and the mixer share the main screen's keys and dials, and took 280 bytes less than SLOOP's. COLOR has FRUITY first (the default), SLOOP's six palettes kept. The main screen, the colours and the knobs everywhere: 4.1 KB of flash (1.9 of it a smaller size of the font), 40 bytes of RAM. Drawing code runs from flash, so it costs flash more than RAM. The screen takes about 77 ms to redraw whole, so animation must stay small |
 | 23 | Editable Playlist in place of the song list | FM-1 | **Done** (2026-12-30) | A lane a track, a clip a section, on the same song data: saving, SLOOP 3 and the web editor are unaffected. Undo and redo with EDIT + OCT-/OCT+, among the same 3 levels as notes. SLOOP's four knobs stay (LINE PAT BARS LINES). 2.3 KB of flash, 96 bytes of RAM |
 | 24 | Insert, split, duplicate song sections | FM-1 | **Done** (2026-12-30) | Keys 9 to 12: INSERT, SPLIT, DUPLICATE, DELETE. Black keys switch each track's clip off and on. An edit to what plays is heard from the next bar |
-| 25 | Level meter and clip warning | Both | **On the FM-1**, the app to do | MIX has a meter a track, the output left and right, and CLIP (the mix past full scale: SLOOP's limiter then holds it down by more than 6 dB). No RAM |
-| 26 | A fill every 2, 4 or 8 bars | Both | **On the FM-1** (2026-12-30), the app to do | AUTO on MIX (GLO held, key 13). Counts the song's bars when a song plays. Uses the steps marked FILL / NO FILL; a drum track without any plays its last beat twice as fast. One byte in our part of the project, passed over by SLOOP 3 |
-| 27 | Ghost notes | Both | **On the FM-1** (2026-12-30), the app to do | DRUMS grid: OCT- held + a step. Ghost hits of every sound are drawn small. Stored as SLOOP's soft hits, so SLOOP 3 plays them |
+| 25 | Level meter and clip warning | FM-1 | **Done** (2026-12-29) | MIX has a meter a track, the output left and right, and CLIP (the mix past full scale: SLOOP's limiter then holds it down by more than 6 dB). No RAM |
+| 26 | A fill every 2, 4 or 8 bars | FM-1 | **Done** (2026-12-30) | AUTO on MIX (GLO held, key 13). Counts the song's bars when a song plays. Uses the steps marked FILL / NO FILL; a drum track without any plays its last beat twice as fast. One byte in our part of the project, passed over by SLOOP 3 |
+| 27 | Ghost notes | FM-1 | **Done** (2026-12-30) | DRUMS grid: OCT- held + a step. Ghost hits of every sound are drawn small. Stored as SLOOP's soft hits, so SLOOP 3 plays them |
 | 28 | Repaint the remaining screens | FM-1 | **Done** (2026-12-30) | Every page now has the main screen's keys, dials and track row: the sound's pages, ENV, LFO, FX, ARP, SLICER, KIT, SOUND, STEPS, SOUNDS, KEY, FX held, REC, the menu. SLOOP's pages, buttons and knobs are where they were. Shared parts took less room than SLOOP's: no factory sound had to go |
 
 Every firmware item is in; what is left on the FM-1 is the test on the real one (35).
 
-### F. Full editing in the app
+### F. Editing in the app: dropped (2026-12-30)
 
-| # | Item | Where | Verdict | What was checked, what it needs |
-|---|---|---|---|---|
-| 29 | Touch piano roll and drum grid | App | Feasible | Notes, conditions and locks are readable and writable over USB |
-| 30 | Drag-and-drop Playlist | App | Feasible | The whole song is readable and writable over USB |
-| 31 | Chord stamp | App | Feasible | CoralFlower's chord code is plain C, compiled for the app |
-| 32 | Deeper undo | App | Feasible | Kept in the app; the FM-1 keeps its 3 levels |
-| 33 | Mixer, sound editing, the rest of SLOOP's editor | App | Feasible | SLOOP's editor does all of it today; GPL-3.0, so it can be reused |
+The FM-1 does this well by itself, so the app does not repeat it. The app does what the FM-1 cannot: move files, make
+WAVs, keep things safe. Out: 29 (touch piano roll and drum grid), 30 (drag-and-drop Playlist), 31 (chord stamp), 32
+(deeper undo), 33 (mixer and sound editing), and the app's side of 25 (meters), 26 (fills) and 27 (ghost notes). From 33,
+one thing stays, in 8: your sounds, FM patches and drum kits backed up and put back. SLOOP's web editor still works with
+this firmware, in Chrome on a computer.
 
 ### G. Devices and launch
 
 | # | Item | Where | Verdict | What was checked, what it needs |
 |---|---|---|---|---|
-| 34 | iPhone app with USB | App | Needs hardware | Safari has no Web MIDI, so: the web app in a thin native shell with CoreMIDI. Needs a Mac with Xcode, an iPhone and the FM-1. The App Store with GPL-3.0 code needs the SLOOP author's agreement |
+| 34 | iPhone app with USB | App | **Written** (2026-12-30), needs hardware | Safari has no Web MIDI, so: the web app in a thin native shell with CoreMIDI (`phone/ios`, 3 Swift files). The page's half is tested with USB messages in pieces, as CoreMIDI gives them. The Swift has not been built with Xcode yet. Needs a Mac with Xcode, an iPhone and the FM-1. The App Store with GPL-3.0 code needs the SLOOP author's agreement |
 | 35 | Full test on the real FM-1 | FM-1 | Needs hardware | Speed, sound, saving, recovery, on both chips |
 | 36 | Installer with backup and restore | Both | Needs hardware | See below |
 | 37 | Android parity | App | Needs hardware | Chrome has Web MIDI |
