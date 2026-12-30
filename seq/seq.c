@@ -633,9 +633,18 @@ static int cond_ok(seq_t *s, uint8_t c, uint32_t t, uint32_t loop)
     if (c & SEQ_CYCLE) { uint32_t b = (c >> 3) & 7u, a = (c & 7u) + 1u; return b >= 2 && loop % b == a - 1u; }
     return 1;
 }
+/* (Fruity Sloops) the very tick of the note about to start or end, on its track's own clock: for the phone app's MIDI
+ * files (phone/render/render.c). On the FM-1: nothing */
+#ifdef SEQ_TICKS
+uint32_t seq_note_tick;
+#define NOTE_TICK(t) (seq_note_tick = (t))
+#else
+#define NOTE_TICK(t) ((void)0)
+#endif
 static void start_note(seq_t *s, int trk, int note, int vel, uint32_t t, uint32_t len)
 {
     seq_track *k = &s->t[trk];
+    NOTE_TICK(t);
     for (int j = 0; j < 16; j++)                                 /* the same note still sounding ends first */
         if (k->sounding[j].on && k->sounding[j].note == note) { k->sounding[j].on = 0; if (s->note_off) s->note_off(s, trk, note); }
     int slot = 0;
@@ -677,6 +686,7 @@ static void play_range(seq_t *s, int trk, uint32_t a, uint32_t b)
     /* the ends first: a note played again on the tick where its last one ends is ended, then started */
     for (int i = 0; i < 16; i++)
         if (k->sounding[i].on && (int32_t)(k->sounding[i].end - b) < 0) {
+            NOTE_TICK(k->sounding[i].end);
             k->sounding[i].on = 0; if (s->note_off) s->note_off(s, trk, k->sounding[i].note);
         }
     /* the locks of the step playing now: applied when it starts, the sound's own values back after it */

@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Fruity Sloops: a project of the library as WAV files: the whole song, or a file for each track.
+// Fruity Sloops: a project of the library as files: the whole song or each track as WAV, its notes as MIDI, or all for FL Studio.
 import { TRACKS } from "./fm1.js";
 import { unpack, FMS, KITS } from "./library.js";
-import { facts, render, level, even, wavHead, ALL, TEXTURE, RATE } from "./render.js";
+import { midiFile, flSteps } from "./midifile.js";
+import { facts, notes, render, level, even, wavHead, ALL, TEXTURE, RATE } from "./render.js";
 import { crc32, w16, w32 } from "./midi.js";
 const MOST = 700e6;                                       /* bytes at once: more, and a phone stops the app */
 const breathe = () => new Promise(r => setTimeout(r, 0));
@@ -41,12 +42,28 @@ export async function make(lib, v, a, { name, stems = null, loops = 4, plays = [
   const down = stems ? await level(out, breathe) : 0; if (stems) await even(out, breathe); part(1);
   return { down, seconds: out[0].frames / RATE, files: out.map((r, i) => ({ name: name + (stems ? " - " + stemName(jobs[i], names) : "") + ".wav", blob: new Blob([wavHead(r.data.length), r.data], { type: "audio/wav" }) })) };
 }
-/* several files in one, for a browser that saves one at a time: a zip, nothing in it squeezed */
-export async function zip(l) {
-  const out = [], dir = [], enc = new TextEncoder(); let at = 0, len = 0;
+/* the song's notes: a MIDI file, or null: none. tracks: those wanted (null: all) */
+async function midi(lib, v, { name, tracks, loops, names }) {
+  const n = await notes(await engine(), await files(lib, v), { loops }), t = tracks || TRACKS; if (!n.on.some(e => t.includes(e.t))) return null;
+  return { name: name + " " + n.bpm + " BPM.mid", blob: new Blob([midiFile(n, { title: name, tracks: t, names: [0, 1, 2, 3, 4].map(k => stemName(k, names)) })], { type: "audio/midi" }) };
+}
+export async function makeMidi(lib, v, a, { name, loops = 4, names = null }) {
+  const m = await midi(lib, v, { name, loops, names }); if (!m) throw new Error("There are no notes in this project"); return { down: 0, seconds: a.seconds * (a.bars ? 1 : loops), files: [m] };
+}
+/* one zip: the stems, their notes, and what to do with them */
+export async function makeFL(lib, v, a, { part = () => {}, loops = 4, ...o }) {
+  const r = await make(lib, v, a, { ...o, loops, part: x => part(x * .9) }), m = await midi(lib, v, { ...o, loops, tracks: o.stems }), bars = a.bars || a.ticks * loops / 1536;
+  const read = { name: "READ ME.txt", blob: new Blob([flSteps({ name: o.name, bpm: a.bpm, bars: bars % 1 ? 0 : bars, midi: m?.name, down: r.down })], { type: "text/plain" }) };
+  return { ...r, files: [{ name: o.name + " " + a.bpm + " BPM.zip", blob: await zip([...r.files, ...(m ? [m] : []), read], x => part(.9 + x * .1)) }] };
+}
+/* a file's CRC, a piece at a time: the page goes on meanwhile */
+async function crcOf(b, part) { let c = 0; for (let o = 0; o < b.size; o += 1 << 20) { c = crc32(new Uint8Array(await b.slice(o, o + (1 << 20)).arrayBuffer()), c); part(Math.min(1, (o + (1 << 20)) / b.size)); } return c; }
+/* several files in one: a zip, nothing in it squeezed */
+export async function zip(l, part = () => {}) {
+  const out = [], dir = [], enc = new TextEncoder(), all = l.reduce((s, f) => s + f.blob.size, 0) || 1; let at = 0, len = 0, did = 0;
   for (const f of l) {
-    const n = enc.encode(f.name), d = new Uint8Array(await f.blob.arrayBuffer()), h = [20, 0, 0, 8, 0, 0, 0, 0, 33, 90, ...w32(crc32(d)), ...w32(d.length), ...w32(d.length), ...w16(n.length), 0, 0];
-    out.push(Uint8Array.from([80, 75, 3, 4, ...h]), n, f.blob); const c = Uint8Array.from([80, 75, 1, 2, 20, 0, ...h, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, ...w32(at)]); dir.push(c, n); at += 30 + n.length + d.length; len += c.length + n.length;
+    const n = enc.encode(f.name), z = f.blob.size, h = [20, 0, 0, 8, 0, 0, 0, 0, 33, 90, ...w32(await crcOf(f.blob, x => part((did + x * z) / all))), ...w32(z), ...w32(z), ...w16(n.length), 0, 0];
+    out.push(Uint8Array.from([80, 75, 3, 4, ...h]), n, f.blob); const c = Uint8Array.from([80, 75, 1, 2, 20, 0, ...h, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, ...w32(at)]); dir.push(c, n); at += 30 + n.length + z; did += z; len += c.length + n.length;
   }
   return new Blob([...out, ...dir, Uint8Array.from([80, 75, 5, 6, 0, 0, 0, 0, ...w16(l.length), ...w16(l.length), ...w32(len), ...w32(at), 0, 0])], { type: "application/zip" });
 }

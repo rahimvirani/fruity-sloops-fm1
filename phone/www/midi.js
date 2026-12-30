@@ -7,7 +7,7 @@ export const w16 = v => [v & 255, v >> 8 & 255], w32 = v => [v & 255, v >> 8 & 2
 export const str = (a, i, n) => { let s = ""; for (let k = 0; k < n && a[i + k]; k++) s += String.fromCharCode(a[i + k]); return s; };
 export const sleep = ms => new Promise(r => setTimeout(r, ms));
 const CRC = Uint32Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? n >>> 1 ^ 0xEDB88320 : n >>> 1; return n; });
-export function crc32(d) { let c = ~0; for (const b of d) c = CRC[(c ^ b) & 255] ^ c >>> 8; return ~c >>> 0; }
+export function crc32(d, was = 0) { let c = ~was; for (const b of d) c = CRC[(c ^ b) & 255] ^ c >>> 8; return ~c >>> 0; }
 
 export function frame(cmd, raw) {                         /* the bytes packed 8 to 7 */
   const o = [0xF0, 0x7D, 0x53, 0x33, cmd]; let acc = 0, bits = 0;

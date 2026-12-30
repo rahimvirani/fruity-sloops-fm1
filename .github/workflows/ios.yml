@@ -5,13 +5,13 @@ on:
   workflow_dispatch:
 jobs:
   simulator:
-    runs-on: macos-latest
-    timeout-minutes: 30
+    runs-on: macos-15-intel        # (the Apple silicon ones: often none free)
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - name: Build for the simulator
         run: xcodebuild -project phone/ios/FruitySloops.xcodeproj -scheme FruitySloops -destination 'generic/platform=iOS Simulator' -derivedDataPath build/ios CODE_SIGNING_ALLOWED=NO build
-      - name: Start it with a project in its files, export its song and stems, compare with the tests' own
+      - name: Start it with a project in its files, export its song, stems, MIDI and zip, compare with the tests' own
         run: |
           id=$(xcrun simctl list devices available -j | python3 -c "import json,sys; print([d['udid'] for v in json.load(sys.stdin)['devices'].values() for d in v if 'iPhone' in d['name']][-1])")
           xcrun simctl bootstatus "$id" -b
@@ -22,6 +22,7 @@ jobs:
           for i in $(seq 150); do [ -f "$docs/Export/took.txt" ] && break; sleep 2; done
           xcrun simctl io "$id" screenshot app.png; find "$docs" -type f; cat "$docs/Export/took.txt"
           node tools/dev/wav.mjs tools/dev/song.s3p song.wav; cmp song.wav "$docs/Export/Acid night/Acid night.wav"
+          unzip -t "$docs/Export/Acid night for FL Studio/"*.zip; ls -l "$docs/Export/Acid night MIDI/"*.mid
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: app, path: app.png }

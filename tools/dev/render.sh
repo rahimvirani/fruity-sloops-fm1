@@ -17,7 +17,7 @@ open('build/render/bank.h', 'w').write('static const uint8_t BANK[%d] __attribut
 SRC="$(sed -n 's/^ENGINE = //p' Makefile) seq/seq.c $(echo app/*.c) phone/render/render.c core/libc.c"
 OBJ=$(for f in $SRC; do echo "build/render/$(echo "$f" | tr / _).o"; done)
 printf '%s\n' $SRC | xargs -P 4 -I{} sh -c 'clang --target=wasm32 -O3 -std=gnu11 -ffp-contract=off -ffreestanding -fno-builtin -mbulk-memory \
-  "-Dsection(x)=unused" -w -Iphone/render -ffunction-sections -fdata-sections -c {} -o build/render/$(echo {} | tr / _).o'
+  "-Dsection(x)=unused" -DSEQ_TICKS -w -Iphone/render -ffunction-sections -fdata-sections -c {} -o build/render/$(echo {} | tr / _).o'
 wasm-ld --no-entry --gc-sections --strip-all --stack-first -z stack-size=262144 -o "$OUT" $OBJ
 [ "$OUT" != phone/www/sloop.wasm ] || echo "$NOW" > phone/render/made-from.txt
 echo "$OUT: $(wc -c < "$OUT") bytes"

@@ -6,11 +6,13 @@
  *   the song:   the output as the FM-1 gives it over USB, MASTER all the way up
  *   a stem:     the same, the other tracks' levels at 0 (they still play: the ducking, the random numbers are the song's),
  *               before the limiter and without DUST (both work on the whole mix): the stems add up to the song before them
+ *   its notes:  every note the sequencer starts and ends, on its exact tick, for a MIDI file: made with no sound
  * The FM-1's sound clock is 44117.6 Hz, and its tempo is a hair under the one shown (rounded to 1/65536 of a tick a
  * frame): here 44100 Hz and the tempo to the last digit, so that a song stays on the grid of a DAW. */
 #include "../../hal/fm1/fm1.h"
 #include "../../hal/fm1/flash.h"
 #include "../../seq/seq.h"
+#include "../../engine/engine.h"
 static uint32_t rd_num = 44100000u, rd_den = 1000u;     /* (as_fm1: 24000000 / 544) */
 static uint8_t rd_flash[0x100000];
 #undef AUDIO_RATE_NUM
@@ -23,8 +25,13 @@ static uint8_t rd_flash[0x100000];
 #define FLASH_WIN ((uintptr_t)rd_flash + 0x4000u)
 static void rd_advance(seq_t *q, uint32_t frames);
 #define seq_advance(q, n) rd_advance(q, n)
+static void rd_note(gb_sound *s, gb_owner o, int t, int n, float vel, int on);
+#define snd_note_on(s, o, t, n, v) rd_note(s, o, t, n, v, 1)
+#define snd_note_off(s, o, t, n) rd_note(s, o, t, n, 0.0f, 0)
 #include "../../fw/main.c"
 #undef seq_advance
+#undef snd_note_on
+#undef snd_note_off
 #include "../../build/render/bank.h"                    /* assets/samples.bin as BANK[] */
 #define OUT(name) __attribute__((export_name(#name)))
 
@@ -126,15 +133,28 @@ static int only = STEM_ALL, as_fm1, stopped = 1;
 static uint64_t end_at; static double frac;              /* where it stops, in ticks << 16; what the tempo leaves over */
 static float pcm[HALF_FRAMES * 2]; static uint32_t pcm_n;
 static float lvl_was[NTRK];
+/* the notes of the last half (or bar, notes()): on: its velocity, 0 it ends. tick: 384 a beat, from the start */
+extern uint32_t seq_note_tick;                           /* (seq.c, built with SEQ_TICKS) */
+static struct { uint32_t tick; uint8_t trk, note, on, pad; } note_log[4096]; static uint32_t note_n, tick_from; static int mute_all, at_end;
+static void rd_note(gb_sound *s, gb_owner o, int t, int n, float vel, int on)
+{
+    if (!mute_all) { if (on) snd_note_on(s, o, t, n, vel); else snd_note_off(s, o, t, n); }
+    if (o >> 8 != OWN_SEQ || note_n >= sizeof note_log / sizeof note_log[0]) return;
+    uint32_t end = (uint32_t)(end_at >> 16), g = tick_from, b = (uint32_t)(Q.pos >> 16);
+    if (at_end) g = end; else while (g < b && (int32_t)(seq_local(&Q, t, g) - seq_note_tick) < 0) g++;   /* (the track's own clock: its DIV) */
+    int v = (int)(vel * 127.0f + 0.5f); if (is_drum(t)) n = midi_drum_out(n, MIDI_DMAP_GM);
+    note_log[note_n].tick = g; note_log[note_n].trk = (uint8_t)t; note_log[note_n].note = (uint8_t)n; note_log[note_n++].on = (uint8_t)(!on ? 0 : v < 1 ? 1 : v > 127 ? 127 : v);
+}
 static void rd_advance(seq_t *q, uint32_t frames)
 {
+    tick_from = q->tick;
     if (!q->playing) return;
     uint64_t by;
     if (as_fm1) by = (uint64_t)(uint32_t)(q->bpm * 4.0f * (float)SEQ_TPS / 60.0f / q->rate * 65536.0f + 0.5f) * frames;   /* (seq.c's) */
     else { double x = (double)(int32_t)(q->bpm * 10.0f + 0.5f) * (0.1 * 4.0 * SEQ_TPS * 65536.0 / 60.0) * frames * rd_den / rd_num + frac; by = (uint64_t)x; frac = x - (double)by; }
     if (q->pos + by < end_at) { seq_advance_by(q, by); return; }
     if (end_at - 1u > q->pos) seq_advance_by(q, end_at - 1u - q->pos);        /* (to the end, not the note that starts there) */
-    transport(0); stopped = 1; S.tx[5] = 0;                                    /* (a TEXTURE that stays on would never end) */
+    at_end = 1; transport(0); at_end = 0; stopped = 1; S.tx[5] = 0;                                    /* (a TEXTURE that stays on would never end) */
 }
 /* called by the firmware between the sequencer and the mix: the place to hold the other tracks down */
 static cpu1_fn c1_fn; static uint32_t c1_arg;
@@ -216,7 +236,7 @@ OUT(needs) uint32_t rd_needs(int song)
     return m;
 }
 OUT(pcm) float *rd_pcm(void) { return pcm; }
-static uint32_t half_now(void) { pcm_n = 0; audio_half(); return pcm_n; }
+static uint32_t half_now(void) { pcm_n = note_n = 0; audio_half(); return pcm_n; }
 /* song: its song; else the patterns now on, loops times. stem: -1 everything, 0..4 a track, 5 the TEXTURE */
 OUT(play) uint32_t rd_play(int song, uint32_t loops, int stem)
 {
@@ -239,5 +259,16 @@ OUT(half) uint32_t rd_half_make(void)
     if (quiet >= 52u || ++after >= 5168u) done = 1;
     return n;
 }
+/* the notes: after play() too, but no sound is made: the same blocks, so the same notes. How many in note_log(), again and
+ * again until done(): 1 */
+OUT(note_log) void *rd_log(void) { return note_log; }
+OUT(logged) uint32_t rd_logged(void) { return note_n; }
+OUT(notes) uint32_t rd_notes(void)
+{
+    note_n = 0; mute_all = 1;
+    for (int i = 0; i < 1024 && !stopped && note_n < 3072u; i++) { ps_follow(); rd_advance(&Q, GB_BLOCK); }
+    return note_n;
+}
+OUT(done) int rd_done(void) { return stopped; }
 OUT(part) float rd_part(void) { return stopped ? 1.0f : (float)((double)Q.pos / (double)end_at); }
 OUT(trouble) uint32_t rd_trouble(void) { return S.panics | (only != STEM_ALL && S.lim_gain < 1.0f ? 0x10000u : 0u); }

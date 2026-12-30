@@ -7,7 +7,7 @@ const h = globalThis.webkit?.messageHandlers?.fs, BIT = 3 << 18;   /* (a long fi
 export const b64 = d => { let s = ""; for (let i = 0; i < d.length; i += 8192) s += String.fromCharCode(...d.subarray(i, i + 8192)); return btoa(s); };
 export const un64 = t => { const s = atob(t), d = new Uint8Array(s.length); for (let i = 0; i < d.length; i++) d[i] = s.charCodeAt(i); return d; };
 /* a piece of a file: made beside the page, which goes on meanwhile */
-const piece = d => d.length < 65536 ? b64(d) : new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result.slice(r.result.indexOf(",") + 1)); r.onerror = () => no(r.error); r.readAsDataURL(new Blob([d])); });
+const piece = d => d.length < 65536 ? b64(d) : new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result.slice(r.result.indexOf(",") + 1)); r.onerror = () => no(r.error); r.readAsDataURL(d instanceof Blob ? d : new Blob([d])); });
 /* CoreMIDI gives a long message in pieces: put together again, and other messages let through whole */
 export function joiner(whole) {
   let sx = null;
@@ -33,7 +33,7 @@ if (h && !globalThis.fsNative) {
   globalThis.fsNative = {
     ports: set, midi: (id, t) => inputs.get(id)?.(un64(t)), share: l => call("share", { files: l }),          /* [{ path, name }]: the share sheet, with all of them */
      awake: on => { call("awake", { on }).catch(() => {}); },
-    store: { kind: "files", list: () => call("list"), read: async path => un64(await call("read", { path })), write: async (path, d) => { for (let o = 0; !o || o < d.length; o += BIT) await call("write", { path, data: await piece(d.subarray(o, o + BIT)), more: o > 0 }); }, remove: path => call("remove", { path }), move: (from, to) => call("move", { from, to }) },
+    store: { kind: "files", list: () => call("list"), read: async path => un64(await call("read", { path })), write: async (path, d) => { const b = d instanceof Blob, n = b ? d.size : d.length; for (let o = 0; !o || o < n; o += BIT) await call("write", { path, data: await piece(b ? d.slice(o, o + BIT) : d.subarray(o, o + BIT)), more: o > 0 }); }, remove: path => call("remove", { path }), move: (from, to) => call("move", { from, to }) },
   };
   navigator.requestMIDIAccess = async () => { set(await call("midi")); return access; };
 }

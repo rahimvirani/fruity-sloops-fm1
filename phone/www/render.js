@@ -34,6 +34,16 @@ export async function render(mod, files, { stem = ALL, loops = 4, part = () => {
   if (x.trouble()) console.warn("render", x.trouble());
   return { data: d.subarray(0, o), frames: o / 6, peak, trouble: x.trouble() };
 }
+const PER = 384;                                          /* ticks a beat, the sequencer's own */
+export function readLog(x, n, l) { const v = new DataView(x.memory.buffer, x.note_log(), 8 * n); for (let i = 0; i < 8 * n; i += 8) l.push({ tick: v.getUint32(i, true), t: v.getUint8(i + 4), note: v.getUint8(i + 5), vel: v.getUint8(i + 6) }); }
+/* every note as the FM-1 plays it: { bpm, end, per, on: [{ tick, len, t (the track, as in a project), note, vel }] }, the times in ticks, per a beat.
+ * Its fills, chances, repeats, swing and mutes are in it, the same as in the WAV. The drums by their General MIDI notes */
+export async function notes(mod, files, { loops = 4 } = {}) {
+  const x = await open(mod, files), log = [], on = [], held = new Map(), end = x.play(x.bars() > 0 ? 1 : 0, loops, ALL);
+  do readLog(x, x.notes(), log); while (!x.done());
+  for (const e of log) { const k = e.t << 7 | e.note, h = held.get(k); if (h) { h.len = Math.max(1, e.tick - h.tick); held.delete(k); } if (e.vel) { const n = { ...e, len: Math.max(1, end - e.tick) }; on.push(n); held.set(k, n); } }
+  return { bpm: Math.round(x.bpm() * 10) / 10, end, per: PER, on };
+}
 /* stems, all by the same amount: as loud as in the song, or lower if one would clip. The dB they went down (0: none) */
 export async function level(l, breathe = null) {
   const top = Math.max(...l.map(s => s.peak)), g = top > 1 ? 0.98 / top : 1;

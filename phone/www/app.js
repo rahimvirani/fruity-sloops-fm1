@@ -8,7 +8,7 @@ import { isSound } from "./record.js";
 import { TRACKS } from "./fm1.js";
 import { openStore } from "./store.js";
 import { canMIDI, allowed, watch } from "./ports.js";
-import { about, make, zip, size, stemName, inOrder } from "./export.js";
+import { about, make, makeMidi, makeFL, zip, size, stemName, inOrder } from "./export.js";
 import "./native.js";
 const COL = ["#5aa9ff", "#4fdc82", "#ffd84a", "#ff87dd", "#ff9d3d"], NS = "http://www.w3.org/2000/svg", GAP = 60000, LOOK = 10000;
 const ICON = { projects: "M3 6h8v4H3zM13 6h8v4h-8zM7 14h10v4H7z", sounds: "M6 4v16M12 4v16M18 4v16M4 9h4M10 14h4M16 7h4", export: "M12 3v11M7 10l5 5 5-5M4 20h16", play: "M8 5v14l11-7z", stop: "M7 6h10v12H7z", go: "M9 5l7 7-7 7", back: "M15 5l-7 7 7 7" };
@@ -35,7 +35,7 @@ function clips(p, label) {
 }
 
 export async function mount(root, { share = true, look = LOOK, gap = GAP } = {}) {
-  const S = { tab: "projects", all: false, song: null, ver: null, set: null, fm: null, keeper: null, st: null, wrong: null, busy: null, asked: false, exp: null, stems: false, off: new Set(), loops: 4, made: null, playing: null, kind: "samples", smp: null, rec: null, edit: null };
+  const S = { tab: "projects", all: false, song: null, ver: null, set: null, fm: null, keeper: null, st: null, wrong: null, busy: null, asked: false, exp: null, what: "song", off: new Set(), loops: 4, made: null, playing: null, kind: "samples", smp: null, rec: null, edit: null };
   const led = el("div", { class: "led", role: "status" }), hint = el("div", { class: "hint", role: "status" }), view = el("div", { class: "view" }), nav = el("nav", { "aria-label": "Screens" }), file = el("input", { type: "file", hidden: true, multiple: true, "aria-label": "Files to add" }); S.file = file;
   root.classList.add("fs"); root.replaceChildren(el("header", {}, el("div", { class: "bar" }, el("h1", {}, "Fruity Sloops"), led), hint), view, nav, file);
   const store = window.fsNative?.store || await openStore(), lib = await new Library(store).load(); let said = 0;
@@ -115,7 +115,7 @@ export async function mount(root, { share = true, look = LOOK, gap = GAP } = {})
         el("div", { class: "keys" },
           el("button", { class: "pri", disabled: !S.fm || !P || here || !!S.busy, onclick: async () => {
             if (await ask("Open " + s.name + " on the FM-1?", "It replaces the project on the FM-1, which is backed up here first." + (S.keeper.apart(v.digest, uses).length ? " Its samples go in " + S.keeper.apart(v.digest, uses).map(slotName).join(" and ") + " too." : ""), "Open")) work("Opening " + s.name + " on the FM-1", b => S.keeper.open(v, b, uses), s.name + " is on the FM-1"); } }, here ? "This is on the FM-1" : S.fm ? "Open on the FM-1" : "Connect the FM-1 to open it"),
-          el("button", { disabled: !P, onclick: () => { S.exp = { name: s.name, path: v.path }; S.tab = "export"; draw(true); } }, "Export WAV"),
+          el("button", { disabled: !P, onclick: () => { S.exp = { name: s.name, path: v.path }; S.tab = "export"; draw(true); } }, "Export song"),
           share && el("button", { disabled: !!S.busy, onclick: () => work("Sharing", () => giveProject(v, s.name, lib.plays(v.digest, uses, here ? S.keeper.slots : null))) }, "Share"),
           el("button", { disabled: !!S.busy, onclick: async () => { const n = await ask("Rename the project", null, "Rename", { value: s.name }); if (n !== null) work("Renaming", async () => { const to = await lib.rename(s, n); if (S.keeper?.on?.name === s.name) S.keeper.on.name = to; S.song = to; S.ver = null; }); } }, "Rename"),
           el("button", { class: "red", disabled: !!S.busy, onclick: async () => { if (await ask("Delete " + s.name + "?", "Deletes its " + many(s.versions.length, "backup") + " from this phone. The FM-1 is not changed.", "Delete", { red: true })) work("Deleting", async () => { await lib.remove(s.versions); S.song = null; }, s.name + " deleted"); } }, "Delete"))),
@@ -147,36 +147,37 @@ export async function mount(root, { share = true, look = LOOK, gap = GAP } = {})
     const s = lib.song(S.exp?.name) || lib.song(S.keeper?.on?.name) || lib.songs[0], out = [el("div", { class: "head" }, el("h2", {}, "Export"))];
     if (!s) return [...out, el("p", { class: "dim", style: "padding:4px" }, "Nothing to export yet. Projects appear when you plug in your FM-1, or when you add a project file.")];
     const v = s.versions.find(x => x.path === S.exp?.path) || s.versions[0], L = await lib.look(v), A = L.p ? await known(v) : { bad: L.bad }, names = lib.names(v), mine = A.bad ? [] : lib.plays(v.digest, A.slots, S.keeper?.slots), lost = mine.filter(p => p.lost);
-    const l = A.bad ? [] : inOrder(A.stems), on = l.filter(t => !S.off.has(t)), n = S.stems ? on.length : 1, far = A.bars ? 1 : S.loops;
+    const l = A.bad ? [] : inOrder(A.stems), on = l.filter(t => !S.off.has(t)), fl = S.what === "fl", stems = fl || S.what === "stems", mid = S.what === "midi", n = stems ? on.length : 1, far = A.bars ? 1 : S.loops;
     out.push(el("section", { class: "card" }, el("div", { class: "bar" },
       el("select", { "aria-label": "Project", disabled: !!S.busy, onchange: e => { S.exp = { name: e.target.value }; S.off.clear(); draw(); } }, lib.songs.map(x => el("option", { value: x.name, selected: x === s }, x.name))), bpm(L.p)),
       el("p", { class: "dim" }, (v === s.versions[0] ? "Latest backup, " : "Backup of ") + when(v.at).replace(/^[TY]/, c => c.toLowerCase())), L.p && rack(L.p, names),
       A.bad ? el("p", { class: "warn" }, A.bad) : !l.length ? el("p", { class: "warn" }, "There are no notes to play in this project.") : [
-        pick("What to export", [[false, "Whole song"], [true, "Stems"]], S.stems, k => { S.stems = k; }),
+        pick("What to export", [["song", "Song"], ["stems", "Stems"], ["midi", "MIDI"], ["fl", "FL Studio"]], S.what, k => { S.what = k; }),
+        mid && el("p", { class: "dim" }, "Every note of the song, a MIDI track for each of the FM-1's, to play with other instruments."), fl && el("p", { class: "dim" }, "One zip: the stems, their notes as MIDI, and the tempo with what to do in FL Studio."),
         !A.bars && el("div", {}, el("p", { class: "dim", style: "margin-bottom:8px" }, "It has no song on the Playlist, so its patterns are looped. How many times?"), pick("Times", [1, 2, 4, 8].map(k => [k, String(k)]), S.loops, k => { S.loops = k; })),
-        S.stems && el("div", { class: "stems", role: "group", "aria-label": "Tracks to export" }, l.map(t => el("button", { role: "checkbox", "aria-checked": String(!S.off.has(t)), disabled: !!S.busy, style: "--c:" + (COL[TRACKS.indexOf(t)] || "#c9d2d8"), onclick: () => { S.off.has(t) ? S.off.delete(t) : S.off.add(t); draw(); } }, el("i"), stemName(t, names)))),
-        S.stems && A.dust && el("p", { class: "dim" }, "DUST works on the whole mix, so it is not in the stems."),
-        lost.map(p => el("p", { class: "warn" }, p.lost)),
-        A.lost && el("p", { class: "warn" }, "It plays an FM patch of yours that is not backed up here. Connect the FM-1 first, or it will sound different."),
-        el("button", { class: "pri big", disabled: !!S.busy || !n || lost.length > 0, onclick: () => work(S.stems ? "Making the stems" : "Making the song", async b => {
-          const r = await make(lib, v, A, { name: s.name, stems: S.stems ? on : null, loops: S.loops, plays: mine, names, part: b }); hush(); S.made = await keep(s.name + (S.stems ? " stems" : ""), r); return r;
-        }, r => (r.files.length > 1 ? r.files.length + " stems are ready" : "The " + (S.stems ? "stem" : "song") + " is ready") + (r.down > .1 ? ", all " + r.down.toFixed(1) + " dB lower so none clips" : "")) }, S.stems ? "Make " + many(n, "stem") : "Make the WAV"),
-        el("p", { class: "dim" }, clock(A.seconds * far) + " and the echo's end, 44.1 kHz, 24-bit, about " + mega(size(A, n, S.loops)))]));
-    for (const m of [S.made, ...await onDisk()].filter(Boolean)) out.push(el("section", { class: "card", "aria-label": m.name }, el("div", { class: "bar" }, el("div", {}, el("h2", {}, m.name), !m.path && el("p", { class: "dim" }, "Kept until this page closes")), m.path && el("button", { class: "red", disabled: !!S.busy, onclick: async () => { if (await ask("Delete " + m.name + "?", "The WAV files go from this phone. The project stays.", "Delete", { red: true })) work("Deleting", async () => { hush(); for (const f of m.files) await store.remove(f.path); }, "Deleted"); } }, "Delete")),
-      el("ul", { class: "wavs" }, m.files.map(f => { const id = m.name + "/" + f.name, going = S.playing?.id === id; return el("li", {}, el("button", { "aria-label": (going ? "Stop " : "Play ") + f.name, onclick: () => going ? (hush(), draw()) : listen(id, f) }, icon(going ? "stop" : "play", 20)), el("span", {}, f.name)); })),
-      share && el("button", { class: "pri", disabled: !!S.busy, onclick: () => work("Sharing", () => window.fsNative ? window.fsNative.share(m.files) : hand(m.files.map(f => new File([f.blob], f.name, { type: "audio/wav" })), m.name + (m.files.length > 1 ? "" : ".wav"))) }, window.fsNative || navigator.canShare ? "Save or share" : "Save")));
+        stems && el("div", { class: "stems", role: "group", "aria-label": "Tracks to export" }, l.map(t => el("button", { role: "checkbox", "aria-checked": String(!S.off.has(t)), disabled: !!S.busy, style: "--c:" + (COL[TRACKS.indexOf(t)] || "#c9d2d8"), onclick: () => { S.off.has(t) ? S.off.delete(t) : S.off.add(t); draw(); } }, el("i"), stemName(t, names)))),
+        stems && A.dust && el("p", { class: "dim" }, "DUST works on the whole mix, so it is not in the stems."),
+        !mid && lost.map(p => el("p", { class: "warn" }, p.lost)),
+        !mid && A.lost && el("p", { class: "warn" }, "It plays an FM patch of yours that is not backed up here. Connect the FM-1 first, or it will sound different."),
+        el("button", { class: "pri big", disabled: !!S.busy || !n || (!mid && lost.length > 0), onclick: () => work("Making the " + (fl ? "zip" : mid ? "MIDI file" : stems ? "stems" : "song"), async b => {
+          const r = await (fl ? makeFL : mid ? makeMidi : make)(lib, v, A, { name: s.name, stems: stems ? on : null, loops: S.loops, plays: mine, names, part: b }); hush(); S.made = await keep(s.name + (fl ? " for FL Studio" : mid ? " MIDI" : stems ? " stems" : ""), r); return r;
+        }, r => (r.files.length > 1 ? r.files.length + " stems are ready" : "The " + (fl ? "zip" : mid ? "MIDI file" : stems ? "stem" : "song") + " is ready") + (r.down > .1 ? ", all " + r.down.toFixed(1) + " dB lower so none clips" : "")) }, fl ? "Make the zip" : mid ? "Make the MIDI file" : stems ? "Make " + many(n, "stem") : "Make the WAV"),
+        el("p", { class: "dim" }, mid ? clock(A.seconds * far) + " at " + A.bpm + " BPM" : clock(A.seconds * far) + " and the echo's end, 44.1 kHz, 24-bit, about " + mega(size(A, n, S.loops)))]));
+    for (const m of [S.made, ...await onDisk()].filter(Boolean)) out.push(el("section", { class: "card", "aria-label": m.name }, el("div", { class: "bar" }, el("div", {}, el("h2", {}, m.name), !m.path && el("p", { class: "dim" }, "Kept until this page closes")), m.path && el("button", { class: "red", disabled: !!S.busy, onclick: async () => { if (await ask("Delete " + m.name + "?", "It goes from this phone. The project stays.", "Delete", { red: true })) work("Deleting", async () => { hush(); for (const f of m.files) await store.remove(f.path); }, "Deleted"); } }, "Delete")),
+      el("ul", { class: "wavs" }, m.files.map(f => { const id = m.name + "/" + f.name, going = S.playing?.id === id; return el("li", {}, /\.wav$/i.test(f.name) && el("button", { "aria-label": (going ? "Stop " : "Play ") + f.name, onclick: () => going ? (hush(), draw()) : listen(id, f) }, icon(going ? "stop" : "play", 20)), el("span", {}, f.name)); })),
+      share && el("button", { class: "pri", disabled: !!S.busy, onclick: () => work("Sharing", () => window.fsNative ? window.fsNative.share(m.files) : hand(m.files.map(f => new File([f.blob], f.name, { type: f.blob.type })), m.files.length > 1 ? m.name : m.files[0].name)) }, window.fsNative || navigator.canShare ? "Save or share" : "Save")));
     return out;
   }
   /* on an iPhone the files are the app's own, in Export; in a browser they are in memory */
   async function keep(name, r) {
     if (!window.fsNative) return { name, files: r.files };
     for (const f of (await onDisk()).find(m => m.name === name)?.files || []) await store.remove(f.path);
-    for (const f of r.files) await store.write("Export/" + name + "/" + f.name, new Uint8Array(await f.blob.arrayBuffer())); return null;
+    for (const f of r.files) await store.write("Export/" + name + "/" + f.name, f.blob); S.fresh = name; return null;
   }
   async function onDisk() {
     if (!window.fsNative) return []; const by = new Map();
-    for (const { path } of await store.list()) { const p = path.split("/"); if (p[0] === "Export" && p.length === 3 && /\.wav$/i.test(path)) { if (!by.has(p[1])) by.set(p[1], []); by.get(p[1]).push({ path, name: p[2] }); } }
-    return [...by].map(([name, files]) => ({ name, path: "Export/" + name, files: files.sort((a, b) => (a.name < b.name ? -1 : 1)) })).sort((a, b) => (a.name < b.name ? -1 : 1));
+    for (const { path } of await store.list()) { const p = path.split("/"); if (p[0] === "Export" && p.length === 3 && /\.(wav|mid|zip)$/i.test(path)) { if (!by.has(p[1])) by.set(p[1], []); by.get(p[1]).push({ path, name: p[2] }); } }
+    return [...by].map(([name, files]) => ({ name, path: "Export/" + name, files: files.sort((a, b) => (a.name < b.name ? -1 : 1)) })).sort((a, b) => (b.name === S.fresh) - (a.name === S.fresh) || (a.name < b.name ? -1 : 1));   /* (the one just made first) */
   }
   function hush() { const p = S.playing; S.playing = null; if (p) { p.a.pause(); URL.revokeObjectURL(p.a.src); } }
   async function listen(id, f) {

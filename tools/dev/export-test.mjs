@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Fruity Sloops (2026-12-30): a project made into WAV files (phone/www/render.js: the firmware as WebAssembly). Is it what the
 // FM-1 plays? The same song played by the emulated FM-1, on both chips, against the WAV. And by itself: the tempo's grid, the
-// ending, the stems.   node tools/dev/export-test.mjs [firmware.area]
+// ending, the stems; its MIDI file against the notes the FM-1 sends by its own MIDI OUT.   node tools/dev/export-test.mjs [firmware.area]
 import { isMainThread, parentPort, workerData } from "node:worker_threads";
 import { readFileSync } from "node:fs";
 import pace from "./pace.cjs";
@@ -12,7 +12,8 @@ import { Link, crc32, w16, w32 } from "../../phone/www/midi.js";
 import { FM1, NOW, SAMPLE } from "../../phone/www/fm1.js";
 import { build } from "../../phone/www/samples.js";
 import { readProject } from "../../phone/www/project.js";
-import { facts, render, level, even, SUM, RATE, TEXTURE } from "../../phone/www/render.js";
+import { facts, notes as played, open, readLog, render, level, even, SUM, RATE, TEXTURE } from "../../phone/www/render.js";
+import { midiFile, channel } from "../../phone/www/midifile.js";
 const at = u => fileURLToPath(new URL(u, import.meta.url)), db = x => 10 * Math.log10(x), engine = () => WebAssembly.compile(readFileSync(at("../../phone/www/sloop.wasm")));
 const left = d => Float32Array.from({ length: d.length / 6 }, (_, i) => ((d[i * 6] | d[i * 6 + 1] << 8 | d[i * 6 + 2] << 16) << 8 >> 8) / 8388608);
 
@@ -66,6 +67,45 @@ async function alone(check, mod, files, f) {
   check(Math.abs(off) <= 64, "a bar later, to the sample: " + off + " off (a block is 64)");
 }
 
+/* a MIDI file read, as another program would: { per, us, tracks: [{ name, end, ev: [{ tick, ch, note, vel (0: it ends) }] }] } */
+function readMidi(d) {
+  const v = new DataView(d.buffer, d.byteOffset, d.length), id = o => String.fromCharCode(...d.subarray(o, o + 4)); if (id(0) !== "MThd" || v.getUint32(4) !== 6 || v.getUint16(8) !== 1) throw new Error("not a MIDI file"); const r = { per: v.getUint16(12), us: 0, tracks: [] }; let o = 14;
+  for (let k = v.getUint16(10); k > 0; k--) {
+    if (id(o) !== "MTrk") throw new Error("a track is missing"); const end = o + 8 + v.getUint32(o + 4), T = { name: "", end: -1, ev: [] }; o += 8; let tick = 0; const num = () => { let x = 0, b; do { b = d[o++]; x = x << 7 | b & 127; } while (b & 128); return x; };
+    while (o < end) { tick += num(); const s = d[o++]; if (s === 255) { const t = d[o++], n = num(), b = d.subarray(o, o + n); o += n; if (t === 3) T.name = new TextDecoder().decode(b); if (t === 81) r.us = b[0] << 16 | b[1] << 8 | b[2]; if (t === 47) { T.end = tick; if (o !== end) throw new Error("something after a track's end"); } } else if (s >> 4 === 9 || s >> 4 === 8) { T.ev.push({ tick, ch: s & 15, note: d[o], vel: s >> 4 === 9 ? d[o + 1] : 0 }); o += 2; } else throw new Error("an event of another kind: " + s); }
+    if (T.end < 0) throw new Error("a track has no end"); r.tracks.push(T);
+  }
+  if (o !== d.length) throw new Error("something after the last track"); return r;
+}
+async function midi(check) {
+  const F = await start(workerData), { x, run } = F; x.fm1_usb_plug(); run(4000); let alive = true, got = null; const link = new Link(b => { const p = x.fm1_alloc(b.length); new Uint8Array(x.memory.buffer, p, b.length).set(b); x.fm1_usb_send(p, b.length); }, pace.patience(8000)), fm = new FM1(link);
+  (async () => { while (alive) { x.fm1_render(256, 30_000_000); const k = x.fm1_usb_take(); if (k) { const d = new Uint8Array(x.memory.buffer, x.fm1_usb_out(), k).slice(), v = new DataView(d.buffer); for (let i = 0; i < k; ) { const n = v.getUint32(i, true), m = d.subarray(i + 4, i + 4 + n); i += 4 + n; if (m[0] >> 4 === 8 || m[0] >> 4 === 9) got?.push({ ms: x.fm1_ms(), ch: m[0] & 15, note: m[1], vel: m[0] >> 4 === 9 ? m[2] : 0 }); else link.heard(m); } } await new Promise(setImmediate); } })();
+  const wait = async ms => { const t = x.fm1_ms() + ms; while (x.fm1_ms() < t) await new Promise(setImmediate); }, live = (...a) => link.ask(15, a);
+  const put = (t, p, steps, l) => link.ask(16, [t, p, 0, 0, ...w16(steps), l.length, ...l.flatMap(([s, n, len = 94, v = 100, cond = 0, rat = 1]) => [...w16(Math.round(s * 96)), ...w16(len), n, v, cond, rat])]);
+  for (let t = 0; t < 5; t++) for (let k = 0; k < 8; k++) await put(t, k, 16, []);
+  await live(13, ...w16(1285), 40);                                                         /* 128.5 BPM, swing */
+  await live(16, 1, 0, 3); await live(16, 1, 2, 0); await live(16, 2, 1, 50); await live(16, 4, 0, 4); await live(16, 0, 2, 20);   /* track 2 in triplets of 1/8, 3's gate half, 4 in steps of 1/8, 1 swung more */
+  await put(0, 0, 16, [[0, 36], [3, 36, 40, 90], [6, 39, 94, 70, 0, 3], [11, 41, 94, 100, 0, 0x21], [12, 41, 300]]); await put(0, 1, 12, [[0, 48], [5, 50, 94, 100, 0x80 + 16 + 1], [8, 51, 94, 100, 0x80 + 16]]);   /* (repeats, an accent; 12 steps; 1 loop in 2) */
+  await put(1, 0, 12, [[0, 60], [1, 63], [2, 67], [7, 70, 200]]); await put(2, 0, 16, [[4, 72, 200], [12.3, 75, 200]]); await put(4, 0, 16, [[0, 60, 1500, 80], [0, 63, 1500, 80], [0, 67, 1500, 80]]);
+  await put(3, 0, 16, [[0, 0, 90, 120], [4, 2], [8, 0, 90, 120], [12, 2], [14, 5, 90, 90, 1], [15, 9, 90, 100, 0, 4], ...[...Array(16)].map((_, s) => [s, 6, 40, s % 2 ? 60 : 95])]);
+  const ev = (bar, mute, ...p) => [...w16(bar), mute, ...p]; await link.ask(18, [0, 3, ...w16(6), ...ev(0, 0b01000, 0, 0, 0, 0, 0), ...ev(2, 0, 1, 0, 0, 0, 0), ...ev(5, 0b10010, 0, 0, 0, 0, 0)]);
+  await wait(400); const project = await fm.read(NOW), files = { project }, mod = await engine(), t0 = performance.now(), n = await played(mod, files), took = performance.now() - t0;
+  const names = ["1 LEAD", "2 ARP", "3 BELL", "5 DRUMS", "4 PAD"], M = readMidi(midiFile(n, { title: "Test song", names })), all = M.tracks.flatMap(t => t.ev); check(M.per === 384 && Math.abs(6e7 / M.us - 128.5) < .001 && M.tracks.length === 6 && M.tracks[0].name === "Test song" && M.tracks.slice(1).map(t => t.name).join() === "1 LEAD,2 ARP,3 BELL,4 PAD,5 DRUMS", "a MIDI file at " + (6e7 / M.us).toFixed(2) + " BPM: " + M.tracks.slice(1).map(t => t.name).join(", ") + ", made in " + took.toFixed(0) + " ms");
+  check(M.tracks.every(t => t.end === 6 * 1536) && M.tracks.slice(1).every((t, i) => t.ev.every(e => e.ch === [0, 1, 2, 3, 9][i])), "6 bars, every track to the last tick, each on its channel");
+  const held = new Set(); let bad = 0; for (const t of M.tracks) { for (const e of t.ev) { const k = e.ch << 7 | e.note; if (e.vel ? held.has(k) : !held.has(k)) bad++; e.vel ? held.add(k) : held.delete(k); } } check(!bad && !held.size, "every note that starts ends, none twice at once");
+  const d = M.tracks[5].ev.filter(e => e.note === 36 && e.vel).map(e => e.tick); check(d.join() === [2, 3, 4].flatMap(b => [b * 1536, b * 1536 + 768]).concat(5 * 1536, 5 * 1536 + 768).join(), "the kick on the very beats: " + d.slice(0, 4).join(" "));
+  /* the FM-1 sends its notes as it plays them */
+  await link.ask(19, [34, 2]); await live(8, 90); for (const k of [B.HOME, B.SAVE, B.KEY + 21]) { x.fm1_key(k, 1); await wait(70); x.fm1_key(k, 0); await wait(200); } got = []; x.fm1_key(B.PLAY, 1); await wait(70); x.fm1_key(B.PLAY, 0); await wait(400); const st = await live(0); check((st[1] & 9) === 9, "the FM-1 plays the song"); await wait(6 * 240000 / 128.5 - 700); alive = false;
+  const ms = t => t / 384 * 60000 / 128.5, key = e => e.ch + ":" + e.note + ":" + (e.vel || "off"), by = l => { const m = {}; for (const e of l) (m[e.ch] ||= []).push(e); return m; }, A = by(all.filter(e => ms(e.tick) < 6 * 240000 / 128.5 - 300)), G = by(got), z = Math.min(...got.map(e => e.ms)); let far = 0, count = 0, wrong = [];
+  for (const c of Object.keys(A)) { const g = G[c] || [], used = new Set(); for (const e of A[c]) { const w = ms(e.tick), i = g.findIndex((q, k) => !used.has(k) && key(q) === key(e) && Math.abs(q.ms - z - w) < 20); if (i < 0) { wrong.push("missing " + key(e) + " at " + (e.tick / 96).toFixed(2)); continue; } used.add(i); count++; far = Math.max(far, Math.abs(g[i].ms - z - w)); } g.forEach((q, k) => { if (!used.has(k) && q.ms - z < 6 * 240000 / 128.5 - 330) wrong.push("more " + key(q) + " at " + ((q.ms - z) / ms(96)).toFixed(2)); }); }
+  check(!wrong.length && count > 200, "the MIDI file has what the FM-1 sends: " + count + " starts and ends, at most " + far.toFixed(0) + " ms apart " + wrong.slice(0, 6).join("; "));
+  /* chances, fills: random, but the same in the WAV and in the MIDI file */
+  alive = true; (async () => { while (alive) { run(6); const k = x.fm1_usb_take(); if (k) { const d = new Uint8Array(x.memory.buffer, x.fm1_usb_out(), k).slice(), v = new DataView(d.buffer); for (let i = 0; i < k; ) { const n = v.getUint32(i, true); link.heard(d.subarray(i + 4, i + 4 + n)); i += 4 + n; } } await new Promise(setImmediate); } })();
+  await live(5, 0); await put(0, 0, 16, [...Array(16)].map((_, s) => [s, 40 + s, 60, 100, 0x45])); await put(3, 0, 16, [...Array(16)].map((_, s) => [s + (s % 3) * .1, 6, 40, 90, 0x43 + s % 4])); await wait(300); const p2 = { project: await fm.read(NOW) }; alive = false;
+  const a = await played(mod, p2), X = await open(mod, p2), log = []; X.play(1, 1, -1); while (X.half()) readLog(X, X.logged(), log); const starts = log.filter(e => e.vel).map(e => [e.tick, e.t, e.note, e.vel].join()).join(" "), h = a.on.filter(e => e.t === 0 && e.tick < 3072).length;
+  check(starts === a.on.map(e => [e.tick, e.t, e.note, e.vel].join()).join(" ") && h > 6 && h < 26, "notes left to chance: the same ones in the WAV and in the MIDI file (" + h + " of 32)");
+}
+
 /* what the app may be given */
 async function other(check) {
   const mod = await engine(); try { execFileSync("sh", [at("render.sh"), "--check"], { stdio: "pipe" }); check(true, "sloop.wasm was made from this firmware"); } catch { check(false, "sloop.wasm was made from this firmware: run sh tools/dev/render.sh"); }
@@ -79,9 +119,9 @@ async function other(check) {
   const cut = project.slice(0, 200); check(await render(mod, { project: cut }).then(() => 0, () => 1) && await facts(mod, { project: new Uint8Array(500) }).then(() => 0, () => 1), "a file that is no project is refused");
 }
 
-if (isMainThread) await onBoth(import.meta.url, "export test", (check, name, r) => { for (const [c, w] of r) check(c, name + ": " + w); }, ["a song", "the rest"]);
+if (isMainThread) await onBoth(import.meta.url, "export test", (check, name, r) => { for (const [c, w] of r) check(c, name + ": " + w); }, ["a song", "its notes", "the rest"]);
 else {
   const out = [], check = (c, w) => out.push([!!c, w]);
-  try { if (workerData.part === "a song") await song(check); else if (!workerData.chip) await other(check); } catch (e) { check(false, "it went on to the end: " + (e.stack || e)); }
+  try { if (workerData.part === "a song") await song(check); else if (workerData.part === "its notes") await midi(check); else if (!workerData.chip) await other(check); } catch (e) { check(false, "it went on to the end: " + (e.stack || e)); }
   parentPort.postMessage(out); process.exit(0);
 }
