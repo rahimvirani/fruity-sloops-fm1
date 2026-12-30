@@ -6,6 +6,11 @@ Nothing has been released. This is what has to be true first, and how it is then
 
 Everything so far ran on an emulated FM-1. Do these in order, and stop at the first one that fails.
 
+On the emulated FM-1, both chips, the whole way in and out has been done with the real programs
+(`tools/dev/install-test.mjs`, see [EMULATOR.md](EMULATOR.md)): factory firmware, m-bootloader, our installer page, the
+power or the cable lost on the way, back to the factory firmware. What that can't show: M-Flasher itself, the real chip's
+ROM, and how a real UC25HQ80 behaves.
+
 **Before writing anything**
 
 - [ ] Read the flash chip's ID (M-Flasher shows it): older `0x856014` (P25Q80) or newer `0xB36014` (UC25HQ80)

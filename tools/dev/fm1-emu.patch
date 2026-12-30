@@ -1,8 +1,149 @@
 diff --git a/crates/fm1-soc/src/lib.rs b/crates/fm1-soc/src/lib.rs
-index bbccae2..4f23b6b 100644
+index bbccae2..93f5149 100644
 --- a/crates/fm1-soc/src/lib.rs
 +++ b/crates/fm1-soc/src/lib.rs
-@@ -1542,6 +1542,19 @@ impl Soc {
+@@ -339,6 +339,10 @@ pub struct Soc {
+     /// The window's 32-byte blocks that show the chip rather than the installed package: read
+     /// again when the firmware sets SFCENC.
+     sfc_from_flash: Vec<bool>,
++    /// The chip starts by its mask ROM (`rom_start`): the loader in the flash runs, at power-on and
++    /// after each reset. `usb_mode`: the ROM's USB download mode was asked for instead.
++    pub rom: bool,
++    pub usb_mode: bool,
+     /// cpu0 released core 1: 0x10008 bit 3 (the stock firmware), or the first `|= 8` (run) on
+     /// core 1's CON register 0x1EEE004 (M-VAVE's FM1 Open, after the newer AC79 SDK); latched
+     /// until the runner starts cpu1, as firmwares hold the bit only while they wait for core 1
+@@ -407,6 +411,10 @@ pub struct Soc {
+     boot: Option<Box<Boot>>,
+ }
+ 
++/// The ROM's read callback as code: its four arguments to `ROM_BELL`, where `Soc::rom_read` does it.
++const ROM_BELL: u32 = 0x1ee_ff00;
++const ROM_READ: [u8; 22] = [0x64, 0x04, 0xc4, 0xff, 0x00, 0xff, 0xee, 0x01, 0xc0, 0x60, 0xc1, 0x61, 0xc2, 0x62, 0xc3, 0x63, 0x30, 0x16, 0x44, 0x04, 0x80, 0x00];
++
+ /// The chip as the loader hands it to the app (`Soc::chip_reset`).
+ struct Boot {
+     cpu: fm1_core::PlainState,
+@@ -569,6 +577,8 @@ impl Soc {
+             sfc_con: 0,
+             sfc_unenc: (0, 0),
+             sfc_from_flash: Vec::new(),
++            rom: false,
++            usb_mode: false,
+             gpio_writes: std::env::var("FM1_GPIO_TRACE").ok().map(|_| Default::default()),
+             unknown_log: Vec::new(),
+             flaky_core1: None,
+@@ -677,6 +687,80 @@ impl Soc {
+         self.loop_skip.next_try = 0;
+         self.loop_skip.passed = None;
+         self.boot = Some(boot);
++        if self.rom {
++            self.rom_load(cpu);
++        }
++    }
++
++    /// The flash as the chip holds it, started as an FM-1 is switched on: by the mask ROM, which
++    /// runs the loader stored in it (M-VAVE's or m-bootloader), which runs the firmware.
++    /// Facts: m-bootloader's docs/SPEC.md 3.5, 4.1, 4.2, 5.1.
++    pub fn rom_start(&mut self, cpu: &mut fm1_core::Cpu, flash: &[u8]) {
++        self.flash.load(flash);
++        self.xip = vec![0; spiflash::FLASH_SIZE - XIP_FLASH_OFFSET];
++        self.sfc_key = Some(0x980f);
++        self.sfc_from_flash = vec![true; self.xip.len() / 32];
++        self.p33.efuse = true;
++        self.rom = true;
++        self.sfc_reread();
++        self.rom_load(cpu);
++    }
++
++    fn rom_load(&mut self, cpu: &mut fm1_core::Cpu) {
++        const LOAD: u32 = 0x1c0_2000;
++        const MAIL: u32 = 0x1c7_fd80;
++        const ROM: u32 = 0x1c7_e000; // (the read callback and the descriptor; an FM-1 has them in the ROM's own memory)
++        let (jit, cost) = (cpu.jit_on, cpu.cost_model);
++        *cpu = fm1_core::Cpu::new(LOAD); // (what it had compiled from the flash is old)
++        (cpu.jit_on, cpu.cost_model, cpu.user) = (jit, cost, false);
++        let mail: Vec<u8> = (0..15).map(|i| self.read8(MAIL + i)).collect();
++        if mail == b"usb_update_mode" {
++            self.usb_mode = true;
++        }
++        let mut rec: [u8; 32] = self.flash.mem[0x20..0x40].try_into().unwrap();
++        fwsc::unmask(&mut rec, 0xffff);
++        let at = u32::from_le_bytes(rec[4..8].try_into().unwrap()) as usize;
++        let mut head = [0u8; 16];
++        head.copy_from_slice(&self.flash.mem[at.min(0x3ff0)..at.min(0x3ff0) + 16]);
++        fwsc::unmask(&mut head, 0xffff);
++        let n = u16::from_le_bytes([head[2], head[3]]) as usize;
++        let good = at + 16 + n <= 0x4000 && u32::from_le_bytes(head[4..8].try_into().unwrap()) == LOAD;
++        if self.usb_mode || !good {
++            self.usb_mode = true; // (no loader: the ROM waits for a PC)
++            for (i, b) in [0xf7u8, 0x9f].iter().enumerate() {
++                self.write8(LOAD + i as u32, *b);
++            }
++            return;
++        }
++        let mut code = self.flash.mem[at + 16..at + 16 + n].to_vec();
++        fwsc::unmask(&mut code, 0xffff);
++        for (i, b) in code.iter().enumerate() {
++            self.write8(LOAD + i as u32, *b);
++        }
++        for (i, b) in ROM_READ.iter().enumerate() {
++            self.write8(ROM + i as u32, *b);
++        }
++        for (i, w) in [ROM + 0x80, 0, 1, ROM].iter().enumerate() {
++            self.write32(ROM + 0x40 + 4 * i as u32, *w);
++        }
++        self.write32(ROM + 0x80, 0);
++        cpu.regs[0] = ROM + 0x40;
++        (cpu.sp, cpu.ssp) = (ROM + 0x1000, ROM + 0x1000); // (the ROM's stack: M-VAVE's loader uses it)
++    }
++
++    /// The ROM's read callback (parameters, to, flash offset, length), called by M-VAVE's loader.
++    fn rom_read(&mut self) {
++        let a: Vec<u32> = (0..4).map(|i| self.sfr_get(ROM_BELL + 4 * i)).collect();
++        let (mode, off, n) = (self.read8(a[0] + 1), a[2] as usize, a[3] as usize);
++        let mut b: Vec<u8> = (0..n).map(|i| self.flash.mem.get(off + i).copied().unwrap_or(0xff)).collect();
++        if mode == 1 {
++            for r in b.chunks_mut(32) {
++                fwsc::unmask(r, 0xffff);
++            }
++        }
++        for (i, v) in b.iter().enumerate() {
++            self.write8(a[1] + i as u32, *v);
++        }
+     }
+ 
+     /// A P33 access done: what it asks of the chip (p33.rs). The watchdog starts its count
+@@ -1311,6 +1395,10 @@ impl Bus for Soc {
+     /// An instruction fetch: never a misaligned access (`strict_align`), code is halfword-aligned
+     #[inline(always)]
+     fn fetch32(&mut self, addr: u32) -> u32 {
++        // (the decoder's look ahead, not the firmware's read: it must not trip the firmware's guard)
++        if addr < NULL_PAGE {
++            return 0;
++        }
+         let o = addr.wrapping_sub(RAM_BASE) as usize;
+         if o as u64 + 4 <= self.ram.len() as u64 {
+             return self.ram.read32(o as u32);
+@@ -1420,6 +1508,9 @@ impl Soc {
+                 }
+             }
+             Region::Timer => {
++                if self.rom && addr & !0x300 == 0x10400 {
++                    self.periph.cycles += 30; // (a peripheral's bus time: m-bootloader's waits give up after so many reads)
++                }
+                 match self.periph.read(addr) {
+                     Some(v) => v,
+                     None => self.timer_read(addr),
+@@ -1459,6 +1550,7 @@ impl Soc {
+             Region::HwDsp => self.hwdsp.read(addr, self.unit_clock()),
+             Region::HwEq => self.hweq.read(addr, self.unit_clock()),
+             Region::HwSrc => self.hwsrc.read(addr, self.unit_clock()),
++            Region::Unknown if (0x13000..0x1300c).contains(&addr) => self.sfr_get(addr),
+             Region::Unknown => {
+                 if addr < NULL_PAGE {
+                     self.bus_invalid(4); // a read of the NULL page (DBG_MSG bit 4, AXI read)
+@@ -1542,6 +1634,27 @@ impl Soc {
                      self.sfr_set(addr, value);
                  }
              }
@@ -11,18 +152,53 @@ index bbccae2..4f23b6b 100644
 +            Region::Spi0 if addr == spiflash::SPI0_BASE + 0xc => self.sfr_set(addr, value),
 +            Region::Spi0 if addr == spiflash::SPI0_BASE + 0x10 => {
 +                let (adr, rx) = (self.sfr_get(spiflash::SPI0_BASE + 0xc), self.flash.con & 0x1000 != 0);
++                let mut data: Vec<u8> = Vec::new();
 +                for i in 0..value {
-+                    let at = adr.wrapping_add(i);
-+                    let out = if rx { 0xff } else { self.read8(at) };
-+                    let got = self.flash.transfer(out);
-+                    if rx { self.write8(at, got); }
++                    let out = if rx { 0xff } else { self.read8(adr.wrapping_add(i)) };
++                    data.push(self.flash.transfer(out));
++                }
++                // SPIENC (0x13000, its key at +4) decodes what M-VAVE's loader reads
++                if rx && self.sfr_get(0x13000) & 1 != 0 {
++                    fwsc::unmask(&mut data, self.sfr_get(0x13004) as u16);
++                }
++                if rx {
++                    for (i, v) in data.iter().enumerate() {
++                        self.write8(adr.wrapping_add(i as u32), *v);
++                    }
 +                }
 +                self.flash.con |= 0x8000;
 +            }
              Region::Spi0 => {
                  self.flash.write(addr, value);
                  self.sync_xip();
-@@ -1909,6 +1922,23 @@ mod tests {
+@@ -1557,6 +1670,12 @@ impl Soc {
+                 }
+             }
+             Region::Clk => {
++                // bit 4: a reset, as both loaders restart the chip
++                if self.rom && addr == 0x10000 && value & 0x10 != 0 {
++                    self.reset_req.get_or_insert(p33::P33::RST_SOFT);
++                    self.periph.next_due = 0;
++                    return;
++                }
+                 if addr == 0x10008 && value & 8 != 0 && self.sfr_get(addr) & 8 == 0 && !self.cpu1_released_once {
+                     // (once, as C1_CON's: set again later, with core 1 running, nothing would take
+                     // the latch, and the runner would stop cpu0 after every block call)
+@@ -1657,6 +1776,13 @@ impl Soc {
+                 u.write(self, addr, value, cycles);
+                 self.hwsrc = u;
+             }
++            Region::Unknown if (0x13000..0x1300c).contains(&addr) => self.sfr_set(addr, value),
++            Region::Unknown if self.rom && (ROM_BELL..ROM_BELL + 16).contains(&addr) => {
++                self.sfr_set(addr, value);
++                if addr == ROM_BELL + 12 {
++                    self.rom_read();
++                }
++            }
+             Region::Unknown => {
+                 if addr < NULL_PAGE {
+                     self.bus_invalid(5); // a write to the NULL page (DBG_MSG bit 5, AXI write)
+@@ -1909,6 +2035,23 @@ mod tests {
          assert!(!soc.flash.busy());
      }
  
@@ -46,6 +222,59 @@ index bbccae2..4f23b6b 100644
      #[test]
      fn a_restored_flash_shows_through_xip() {
          // the installed window (xip) holds 0xaa; the saved chip has new bytes at 0x74000 (in the
+diff --git a/crates/fm1-soc/src/machine.rs b/crates/fm1-soc/src/machine.rs
+index 7d3de03..377a4c6 100644
+--- a/crates/fm1-soc/src/machine.rs
++++ b/crates/fm1-soc/src/machine.rs
+@@ -1425,6 +1425,13 @@ impl Machine {
+         Self::booted(cpu, soc, None, UsrLayout::FM1)
+     }
+ 
++    /// A whole flash chip, started as an FM-1 is switched on (`Soc::rom_start`).
++    pub fn from_chip(flash: &[u8], o: &Options) -> Machine {
++        let (mut cpu, mut soc) = Self::start(Vec::new(), 0, o);
++        soc.rom_start(&mut cpu, flash);
++        Self::booted(cpu, soc, None, UsrLayout::FM1)
++    }
++
+     /// A firmware from its update package (`stock_from_package`: its XIP window, its flash chip, its
+     /// board), with a DX7 bank for its patch area if one is given. Err: not a package, or not a bank.
+     pub fn from_package(pkg: &[u8], syx: Option<&[u8]>, o: &Options) -> Result<Machine, String> {
+diff --git a/crates/fm1-soc/src/p33.rs b/crates/fm1-soc/src/p33.rs
+index 4480ddb..82dbdbe 100644
+--- a/crates/fm1-soc/src/p33.rs
++++ b/crates/fm1-soc/src/p33.rs
+@@ -32,6 +32,9 @@ pub struct P33 {
+     regs: Box<[u8; 0x800]>,
+     /// register writes that changed a value (`snap`)
+     changed: u64,
++    /// The efuse is read (registers 0xB0..0xB2: m-bootloader's SPEC 3.5), with an FM-1's chip key
++    /// and trim. Off: 0xB2 is a plain register, as before.
++    pub efuse: bool,
+     /// What the last transfer asks of the chip (`take_event`).
+     event: Option<Event>,
+ }
+@@ -52,7 +55,7 @@ pub struct Snap(u32, u32, u8, u8, u16, u64);
+ 
+ impl Default for P33 {
+     fn default() -> Self {
+-        Self { con: 0, dat: 0, step: 0, cmd: 0, addr: 0, regs: Box::new([0; 0x800]), changed: 0, event: None }
++        Self { con: 0, dat: 0, step: 0, cmd: 0, addr: 0, regs: Box::new([0; 0x800]), changed: 0, efuse: false, event: None }
+     }
+ }
+ 
+@@ -138,6 +141,11 @@ impl P33 {
+             }
+             2 => {
+                 let i = Self::index(self.addr, self.con & 0x100 != 0);
++                if self.cmd & 0x80 != 0 && self.efuse && i == 0xb2 {
++                    let (bank, at) = (self.regs[0xb0] >> 6, self.regs[0xb1]);
++                    let row: u32 = match (bank, at >> 6) { (1, 3) => 0x980f << 8, (0, 2) => 0xf80a, _ => 0 };
++                    return (row >> (8 * (at >> 2 & 3))) as u8;
++                }
+                 if self.cmd & 0x80 != 0 {
+                     return self.regs[i];
+                 }
 diff --git a/crates/fm1-soc/src/periph.rs b/crates/fm1-soc/src/periph.rs
 index 1b8efa9..240ed85 100644
 --- a/crates/fm1-soc/src/periph.rs
@@ -79,10 +308,31 @@ index 1b8efa9..240ed85 100644
      }
  
 diff --git a/crates/fm1-soc/src/spiflash.rs b/crates/fm1-soc/src/spiflash.rs
-index 14f4817..7e97cda 100644
+index 14f4817..41a6bdd 100644
 --- a/crates/fm1-soc/src/spiflash.rs
 +++ b/crates/fm1-soc/src/spiflash.rs
-@@ -144,7 +144,7 @@ impl SpiFlash {
+@@ -79,6 +79,10 @@ pub struct SpiFlash {
+     pub ops: u32,
+     /// FM1_FLASH_CUT: the op that is cut half way; none reach the chip after it
+     pub cut_at: Option<u32>,
++    /// A fast read's clocks still to pass before its data, and where its data starts.
++    dummy: i32,
++    status2: u8,
++    data: usize,
+ }
+ 
+ impl Default for SpiFlash {
+@@ -104,6 +108,9 @@ impl SpiFlash {
+             changed: None,
+             revision: 0,
+             ops: 0,
++            dummy: 0,
++            status2: 0,
++            data: 0,
+             cut_at: std::env::var("FM1_FLASH_CUT").ok().and_then(|v| v.parse().ok()),
+         }
+     }
+@@ -144,7 +151,7 @@ impl SpiFlash {
      }
  
      /// One byte exchanged on MOSI; returns the byte on MISO.
@@ -91,11 +341,96 @@ index 14f4817..7e97cda 100644
          if !self.cs_low {
              return 0xff;
          }
+@@ -153,6 +160,7 @@ impl SpiFlash {
+         if i == 0 {
+             self.cmd = out;
+             self.addr = 0;
++            self.dummy = 8;
+             match out {
+                 0x06 => self.wel = true,
+                 0x04 => self.wel = false,
+@@ -168,8 +176,12 @@ impl SpiFlash {
+                 if k < 4 { 0xff } else { [0x46, 0x4d, 0x31, 0x2d][(k - 4) & 3] }
+             }
+             0x05 => if self.wel { 0x02 } else { 0x00 },
+-            0x35 => 0x00,
+-            0x03 | 0x0b | 0x20 | 0xd8 | 0x02 => {
++            0x35 => self.status2,
++            // status 2 written (QE, bit 1), alone or after status 1
++            0x31 if k == 0 => { self.status2 = out; 0xff }
++            0x01 if k == 1 => { self.status2 = out; 0xff }
++            // (3B / 6B: fast read on two or four lines, the same bytes)
++            0x03 | 0x0b | 0x3b | 0x6b | 0x20 | 0xd8 | 0x02 => {
+                 if k < 3 {
+                     self.addr = (self.addr << 8) | out as u32;
+                     if k == 2 {
+@@ -180,7 +192,10 @@ impl SpiFlash {
+                         }
+                     }
+                     0xff
+-                } else if self.cmd == 0x0b && k == 3 {
++                } else if matches!(self.cmd, 0x0b | 0x3b | 0x6b) && self.dummy > 0 {
++                    // (8 clocks: a byte on one line, two on two, four on four: CON bits 10, 11)
++                    self.dummy -= [8, 4, 2, 8][(self.con >> 10 & 3) as usize];
++                    self.data = self.nbytes;
+                     0xff // fast-read dummy byte
+                 } else if self.cmd == 0x02 {
+                     // (every byte is programmed, onwards from the address: `set_cs`. One command
+@@ -190,8 +205,8 @@ impl SpiFlash {
+                         self.pending_prog.push(out);
+                     }
+                     0xff
+-                } else if self.cmd == 0x03 || self.cmd == 0x0b {
+-                    let off = if self.cmd == 0x0b { k - 4 } else { k - 3 };
++                } else if matches!(self.cmd, 0x03 | 0x0b | 0x3b | 0x6b) {
++                    let off = if self.cmd != 0x03 { i - self.data } else { k - 3 };
+                     self.mem[(self.addr as usize + off) & (FLASH_SIZE - 1)]
+                 } else {
+                     0xff
+@@ -219,6 +234,11 @@ impl SpiFlash {
+         self.pending_prog.clear();
+     }
+ 
++    /// The power goes half way through the nth erase or page program from now (0: it stays).
++    pub fn cut_in(&mut self, n: u32) {
++        self.cut_at = (n > 0).then(|| self.ops + n);
++    }
++
+     /// Has the power been cut (FM1_FLASH_CUT reached)?
+     pub fn cut(&self) -> bool { self.cut_at.is_some_and(|c| self.ops >= c) }
+ 
 diff --git a/crates/fm1-web/src/lib.rs b/crates/fm1-web/src/lib.rs
-index a4b4f5e..de8f851 100644
+index a4b4f5e..7bfc083 100644
 --- a/crates/fm1-web/src/lib.rs
 +++ b/crates/fm1-web/src/lib.rs
-@@ -535,6 +535,55 @@ pub extern "C" fn fm1_midi(b: u32) {
+@@ -198,6 +198,26 @@ pub unsafe extern "C" fn fm1_boot(ptr: *mut u8, len: u32, entry: u32, mhz: u32)
+     unsafe { M = Some(Machine::new(machine::Machine::from_image(image, entry, &Machine::options(mhz)))) };
+ }
+ 
++/// Switch on an FM-1 whose flash chip holds the 1 MB at `ptr`: the mask ROM, the loader in the flash, the firmware.
++///
++/// # Safety
++/// As `fm1_boot`.
++#[no_mangle]
++pub unsafe extern "C" fn fm1_boot_chip(ptr: *mut u8, len: u32, mhz: u32) {
++    let flash = unsafe { Vec::from_raw_parts(ptr, len as usize, len as usize) };
++    unsafe { M = Some(Machine::new(machine::Machine::from_chip(&flash, &Machine::options(mhz)))) };
++}
++/// How often it was reset, and whether it waits in the ROM's USB download mode.
++#[no_mangle]
++pub extern "C" fn fm1_resets() -> u32 { machine().map_or(0, |m| m.soc.resets as u32) }
++#[no_mangle]
++pub extern "C" fn fm1_usb_mode() -> u32 { machine().is_some_and(|m| m.soc.usb_mode) as u32 }
++/// The power goes at the nth erase or page program from now, half way through it (0: it stays); is it gone?
++#[no_mangle]
++pub extern "C" fn fm1_flash_cut(n: u32) { if let Some(m) = machine() { m.soc.flash.cut_in(n) } }
++#[no_mangle]
++pub extern "C" fn fm1_flash_was_cut() -> u32 { machine().is_some_and(|m| m.soc.flash.cut()) as u32 }
++
+ /// Boot M-VAVE's stock firmware from its whole update package (.fwsc) at `ptr`, with a DX7
+ /// 32-voice bank (.syx) for patch slots 1-32 at `syx` when `syx_len` is not 0 (both from
+ /// fm1_alloc). Returns 0, or 1 when the package does not unpack (the machine is not booted).
+@@ -535,6 +555,55 @@ pub extern "C" fn fm1_midi(b: u32) {
      }
  }
  

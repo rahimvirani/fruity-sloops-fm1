@@ -32,6 +32,7 @@ spare. The page shows its speed. Under 100 %, the sound breaks up: that is the c
 | `make emu-test` | The firmware at the real 360 MHz, on both flash chips: starts, USB, saves, restarts with the save, plays with no late sound; chords, the Playlist, then every page and layer opened as it plays |
 | `make emu-web-test` | The browser FM-1 with the web editor, on both chips (needs Playwright with Chromium) |
 | `make app-test` | The phone app (`phone/www`): its code against the emulated FM-1, then the app itself in a phone-sized browser, then its WAV files against what the emulated FM-1 plays, on both chips |
+| `node tools/dev/install-test.mjs FM-1_015.fwsc fm1-uboot-3.1.fwsc` | From an FM-1 as delivered to Fruity Sloops and back, on both chips: started from its flash chip as the real one is, m-bootloader put in by M-VAVE's own updater, our installer page in Chromium, the cable and the power lost on the way, keys and knobs at random. The two files are M-VAVE's and m-bootloader's: get them from their own releases (about 6 minutes) |
 | `make test`, `make twin` | SLOOP's own PC tests |
 
 After a change to the firmware: `PI32V2_LLVM=$PWD/.dev/toolchain/bin sh fw/build.sh`, then `make emu-test`. The phone app's
@@ -54,5 +55,5 @@ For example: `FM1_JOBS=1 FM1_CHIP=older FM1_PART="a song" node tools/dev/export-
 
 ## What it cannot tell
 
-Whether a real newer FM-1 starts or saves (the emulator's two chips differ only in the ID they answer), how the sound and screen really are, exact speed, and recovery from a failed install.
+Whether a real newer FM-1 starts or saves (the emulator's two chips differ only in the ID they answer), M-Flasher and the real chip's own ROM (the emulator does what m-bootloader's notes say it does), how the sound and screen really are, and exact speed.
 Those wait for real FM-1s (docs/BACKLOG.md, 35 and 36).

@@ -342,10 +342,11 @@ __TEST__<main class="wrap" id="top">
 <div class="faq">
 <details><summary data-t="q1">“No FM-1 found”</summary><div data-t="a1">Check that the FM-1 shows MIDI MODE (step 3), and that the cable carries data: try another cable or USB port, without a hub. Close other apps that use MIDI (M-UPGRADE, editors, music software), then click Connect again.</div></details>
 <details><summary data-t="q2">“The FM-1 is running a firmware”</summary><div data-t="a2">It started SLOOP, or another firmware, instead of the menu. Switch it off, then on while holding <kbd>PLAY</kbd> about a second. If no menu appears, m-bootloader isn't installed yet (step 2).</div></details>
-<details><summary data-t="q3">The install stopped halfway</summary><div data-t="a3">Nothing is lost. Nothing is erased before the whole package has been checked. If it stops while writing, m-bootloader sees an incomplete firmware at the next start and opens its menu by itself: reload this page and install again.</div></details>
+<details><summary data-t="q3">The install stopped halfway</summary><div data-t="a3">Nothing is lost. Nothing is erased before the whole package has been checked. If it stops while writing, m-bootloader sees an incomplete firmware at the next start and opens MIDI MODE by itself: plug the FM-1 in, and this page lets you install again.</div></details>
 <details><summary data-t="q4">The browser never asks about MIDI</summary><div data-t="a4">Use Chrome or Edge. Click the icon left of the address, open the site settings, and allow MIDI devices. Then reload the page.</div></details>
 <details><summary data-t="q5">The backup stops</summary><div data-t="a5">Some m-bootloader versions don't answer reads. Make the backup with M-Flasher instead (step 2), then tick “I already have a full backup”.</div></details>
 <details><summary data-t="q6">__NAME__ doesn't start, or starts badly</summary><div data-t="a6">Hold <kbd>OCT-</kbd> while switching on: <b>RESCUE</b>. <kbd>PLAY</kbd> starts with an empty project (your saved project is kept). Or hold <kbd>PLAY</kbd> for m-bootloader's menu and install again. Then tell us what the screen showed.</div></details>
+<details><summary data-t="q9">The screen stays dark after installing m-bootloader</summary><div data-t="a9">The power may have gone while the bootloader was being written, or this FM-1 has the newer flash chip (step 2). Connect it to the computer: it should appear as a disk named <code>WL82 UBOOT1.00</code>. That is the chip's own download mode, which can't be erased. Put your full backup back with M-Flasher.</div></details>
 <details><summary data-t="q7">Going back to SLOOP 3, or M-VAVE's firmware</summary><div data-t="a7">Restore your backup with M-Flasher (hold <kbd>REC</kbd> while switching on for download mode). It brings the FM-1 back exactly as it was when you made it. Projects made with __NAME__ since then are not in it: save them as files with the web editor first.</div></details>
 <details><summary data-t="q8">Updating __NAME__ later</summary><div data-t="a8">Open this page again: steps 3 to 5, about a minute. Your project and your sounds stay.</div></details>
 </div>
@@ -385,6 +386,8 @@ en: {
   bfail: 'The backup stopped (no answer at 0x{a}).', bfailFix: 'This m-bootloader may not answer reads. Make the backup with M-Flasher, then tick the box below.',
   nomidi: 'This browser can\'t talk to MIDI devices.', err: 'Error: ', denied: 'MIDI access was not allowed.', deniedFix: 'Click the icon left of the address, allow MIDI devices for this site, and click Connect again.',
   left: '{s} left', kb: '{a} of {b} KB', bakNone: 'Not made here (you have one from M-Flasher)', bakFile: 'Saved: {n}',
+  stopped: 'The install stopped at {p} %: the FM-1 no longer answers.', stoppedFix: 'It can be repaired: the bootloader is still in place. Check the cable, then switch the FM-1 off and on. If its screen doesn\'t show MIDI MODE by itself, switch it on while holding PLAY and choose MIDI MODE. This page finds it again, and the Install button lights up.',
+  again: 'The FM-1 is back: press Install again.',
   leave: '__NAME__ is being installed. Leaving now interrupts it.', hidden: 'Keep this tab in front while installing: browsers slow down background tabs.',
   chkBrowser: 'Chrome or Edge', chkMidi: 'Web MIDI', chkSecure: 'Secure page', chkNo: 'not available',
   block: '<b>This browser can\'t install __NAME__.</b> Open this page in <b>Chrome</b> or <b>Edge</b> on a computer (or Chrome on Android): <code>__SITE__</code>',
@@ -409,6 +412,8 @@ fr: {
   bfail: 'La sauvegarde s\'est arrêtée (pas de réponse à 0x{a}).', bfailFix: 'Ce m-bootloader ne répond peut-être pas aux lectures. Fais la sauvegarde avec M-Flasher, puis coche la case ci-dessous.',
   nomidi: 'Ce navigateur ne sait pas parler aux appareils MIDI.', err: 'Erreur : ', denied: 'L\'accès MIDI n\'a pas été autorisé.', deniedFix: 'Clique sur l\'icône à gauche de l\'adresse, autorise les appareils MIDI pour ce site, et clique de nouveau sur Connecter.',
   left: 'encore {s}', kb: '{a} sur {b} Ko', bakNone: 'Pas faite ici (tu en as une de M-Flasher)', bakFile: 'Enregistrée : {n}',
+  stopped: 'L\'installation s\'est arrêtée à {p} % : le FM-1 ne répond plus.', stoppedFix: 'Ça se répare : le bootloader est toujours là. Vérifie le câble, puis éteins et rallume le FM-1. Si son écran n\'affiche pas MIDI MODE tout seul, rallume-le en tenant PLAY et choisis MIDI MODE. Cette page le retrouve, et le bouton Installer s\'allume.',
+  again: 'Le FM-1 est revenu : clique de nouveau sur Installer.',
   leave: '__NAME__ est en cours d\'installation. Quitter maintenant l\'interrompt.', hidden: 'Garde cet onglet au premier plan pendant l\'installation : les navigateurs ralentissent les onglets en arrière-plan.',
   chkBrowser: 'Chrome ou Edge', chkMidi: 'Web MIDI', chkSecure: 'Page sécurisée', chkNo: 'indisponible',
   block: '<b>Ce navigateur ne peut pas installer __NAME__.</b> Ouvre cette page dans <b>Chrome</b> ou <b>Edge</b> sur un ordinateur (ou Chrome sur Android) : <code>__SITE__</code>',
@@ -458,10 +463,11 @@ fr: {
   details: 'Détails techniques', helpT: 'Aide', helpS: 'Les réponses à ce qui peut mal se passer. Toujours bloqué ? <a href="__REPO__/issues/new/choose">Demande dans les issues</a>.',
   q1: '« Aucun FM-1 trouvé »', a1: 'Vérifie que le FM-1 affiche MIDI MODE (étape 3) et que le câble transporte des données : essaie un autre câble ou port USB, sans hub. Ferme les autres applis MIDI (M-UPGRADE, éditeurs, logiciels de musique), puis clique de nouveau sur Connecter.',
   q2: '« Le FM-1 fait tourner un firmware »', a2: 'Il a démarré SLOOP, ou un autre firmware, au lieu du menu. Éteins-le, puis rallume-le en tenant <kbd>PLAY</kbd> environ une seconde. Si aucun menu n\'apparaît, m-bootloader n\'est pas encore installé (étape 2).',
-  q3: 'L\'installation s\'est arrêtée en route', a3: 'Rien n\'est perdu. Rien n\'est effacé avant que tout le paquet soit vérifié. Si ça s\'arrête pendant l\'écriture, m-bootloader voit un firmware incomplet au démarrage suivant et ouvre son menu tout seul : recharge cette page et réinstalle.',
+  q3: 'L\'installation s\'est arrêtée en route', a3: 'Rien n\'est perdu. Rien n\'est effacé avant que tout le paquet soit vérifié. Si ça s\'arrête pendant l\'écriture, m-bootloader voit un firmware incomplet au démarrage suivant et ouvre MIDI MODE tout seul : branche le FM-1, et cette page te laisse réinstaller.',
   q4: 'Le navigateur ne demande jamais l\'accès MIDI', a4: 'Utilise Chrome ou Edge. Clique sur l\'icône à gauche de l\'adresse, ouvre les paramètres du site et autorise les appareils MIDI. Puis recharge la page.',
   q5: 'La sauvegarde s\'arrête', a5: 'Certaines versions de m-bootloader ne répondent pas aux lectures. Fais la sauvegarde avec M-Flasher (étape 2), puis coche « J\'ai déjà une sauvegarde complète ».',
   q6: '__NAME__ ne démarre pas, ou mal', a6: 'Tiens <kbd>OCT-</kbd> en allumant : <b>RESCUE</b>. <kbd>PLAY</kbd> démarre avec un projet vide (ton projet sauvé est gardé). Ou tiens <kbd>PLAY</kbd> pour le menu de m-bootloader et réinstalle. Puis dis-nous ce que l\'écran affichait.',
+  q9: 'L\'écran reste noir après l\'installation de m-bootloader', a9: 'Le courant a pu être coupé pendant l\'écriture du bootloader, ou ce FM-1 a la nouvelle puce flash (étape 2). Branche-le à l\'ordinateur : il devrait apparaître comme un disque nommé <code>WL82 UBOOT1.00</code>. C\'est le mode téléchargement de la puce elle-même, qui ne s\'efface pas. Remets ta sauvegarde complète avec M-Flasher.',
   q7: 'Revenir à SLOOP 3 ou au firmware de M-VAVE', a7: 'Remets ta sauvegarde avec M-Flasher (tiens <kbd>REC</kbd> en allumant pour le mode téléchargement). Le FM-1 revient exactement comme au moment de la sauvegarde. Les projets faits avec __NAME__ depuis n\'y sont pas : enregistre-les d\'abord en fichiers avec l\'éditeur web.',
   q8: 'Mettre __NAME__ à jour plus tard', a8: 'Rouvre cette page : étapes 3 à 5, environ une minute. Ton projet et tes sons restent.',
   foot1: '<b>__NAME__</b> est un logiciel libre (GPL-3.0) : <a href="__REPO__">le code source</a>. Un fork de <a href="https://github.com/isod89/sloop3-fm1">SLOOP 3</a> d\'isod89, avec des accords d\'après CoralFlower de ficusficusov. Non officiel : ni fait, ni approuvé, ni pris en charge par M-VAVE, SLOOP, CoralFlower ou Image-Line. Installer un firmware tiers se fait à tes risques.',
@@ -556,6 +562,15 @@ const ascii = (m, i) => { let s = ''; for (; i < m.length - 1 && m[i]; i++) s +=
 function answer(m, data) { out.send(frame(0x30, [m[6], m[7], m[8], m[9], m[10], m[11], m[12], m[13], ...data])); }
 const secs = s => s >= 60 ? Math.floor(s / 60) + ' min ' + String(Math.round(s % 60)).padStart(2, '0') + ' s' : Math.max(1, Math.round(s)) + ' s';
 function phase(n) { for (let i = 1; i <= 3; i++) { const e = $('ph' + i); if (e) e.className = 'phase' + (i < n ? ' done' : i === n ? ' now' : ''); } }
+/* the FM-1 gone quiet while it installs (its cable, its switch): said, and asked again when its port comes back */
+const QUIET = 10000; let quietT = 0, retry = false;
+function heard() { clearTimeout(quietT); quietT = setTimeout(stopped, QUIET); }
+function stopped() {
+  if (state !== 'install') return;
+  clearTimeout(quietT); state = 'stopped'; retry = true; releaseWake(); show('iprog', false);
+  problem('err5', fmt(T.stopped, { p: parseInt($('ipct') && $('ipct').textContent) || 0 }) + (served <= total + 32 ? T.intact : ''), T.stoppedFix);
+  refresh(); go(5); if ($('b5')) $('b5').disabled = false;
+}
 function onMsg(e) {
   const d = e.data; if (d[0] !== 0xF0) return;
   const m = unpack(d.slice(1, d.length - 1));
@@ -575,10 +590,13 @@ function onMsg(e) {
     show('waiting', false); show('device', true); show('err3', false);
     say(fmt(T.fwready, { n: AREA.length }), 'ok');
     state = 'ready'; refresh();
-  } else if (m[2] === 0x30 && state === 'install') {      /* the unit reads the package */
+    if (retry) { retry = false; show('err5', false); toast(T.again); log(T.again, 'ok'); }
+  } else if (m[2] === 0x30 && (state === 'install' || state === 'stopped')) {      /* the unit reads the package */
+    if (state === 'stopped') { state = 'install'; retry = false; show('err5', false); show('iprog', true); refresh(); holdWake(); if ($('b5')) $('b5').disabled = true; }      /* (only slow) */
+    heard();
     const addr = le32(m, 7), len = m[11] | m[12] << 8 | m[13] << 16;
     if (addr === FINISH) {
-      answer(m, new Array(len).fill(0));
+      answer(m, new Array(len).fill(0)); clearTimeout(quietT);
       state = 'done'; $('fill').style.width = '100%'; if ($('ipct')) $('ipct').textContent = '100 %'; phase(4);
       say(T.done, 'ok'); releaseWake();
       done6 = true; stepState(5, 'done'); go(6); stepState(6, 'done');
@@ -599,6 +617,7 @@ function onMsg(e) {
       if (ph !== lastPh) { lastPh = ph; phase(ph); log((ph === 1 ? T.check : T.write) + '...'); }
     }
   } else if (m[2] === 0 && state === 'install') {
+    clearTimeout(quietT);
     problem('err5', fmt(T.refused, { c: m[6] }) + (served <= total + 32 ? T.intact : ''), T.refusedFix);
     state = 'idle'; releaseWake(); show('iprog', false); refresh(); if ($('b5')) $('b5').disabled = false;
   }
@@ -647,7 +666,8 @@ $('con').onclick = async () => {
     catch (e) { problem('err3', T.denied, T.deniedFix); return; }
     const names = () => [...midi.outputs.values()].map(p => p.name);
     /* (the FM-1 plugged or restarted later: found when it appears; a firmware's port asked again then too) */
-    midi.onstatechange = () => { if (probing) again = true; else if (state === 'waiting') setTimeout(() => { if (state === 'waiting') tryPort(); }, 400); };
+    const lost = () => state === 'waiting' || state === 'stopped';
+    midi.onstatechange = () => { if (state === 'install' && out.state === 'disconnected') stopped(); if (probing) again = true; else if (lost()) setTimeout(() => { if (lost()) tryPort(); }, 400); };
     if (await tryPort()) return;
     state = 'waiting'; show('waiting', true); show('device', false); show('err3', false);
     const st = $('status'); st.textContent = ''; st.className = 'status';
@@ -669,7 +689,7 @@ $('go').onclick = () => {
   show('iprog', true); show('err5', false); phase(1); if ($('b5')) $('b5').disabled = true;
   refresh(); go(5); holdWake();
   say(T.inst);
-  out.send([0xF0, 0x22, 0x24, 0x35, 0x7F, 0xF7]);
+  out.send([0xF0, 0x22, 0x24, 0x35, 0x7F, 0xF7]); heard();
 };
 /* the backup: the whole flash as stored, 512 bytes a read (command 0x23; nothing written) */
 function read23(addr, n) {

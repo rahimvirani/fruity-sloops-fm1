@@ -60,7 +60,7 @@ rarely used code from RAM to flash).
 | 1 | Playable browser emulator that talks to the app | Tools | Proven, built | The unchanged firmware runs in a browser and SLOOP's web editor connects to it, plays it and saves, on both chips ([EMULATOR.md](EMULATOR.md)). Needed a patch: fm1-emu's browser version had no USB, and the emulator could not read saves back. Left: its speed on a phone or laptop |
 | 2 | Mockups of every FL-style screen and of the phone app | Design | **Approved** (2026-12-29) | Six FM-1 screens and five of the app; the other FM-1 pages follow the same look. SLOOP's screens are drawn by code that also runs on a PC (`make test` writes them out) |
 | 3 | Build the firmware, measure the free space | FM-1 | Proven | Builds with the pinned toolchain; figures above |
-| 4 | Name, credits, unofficial notice | Both | **Done** (2026-12-30), the final name open (38) | The start shows FRUITY SLOOPS 3 and "BUILT ON SLOOP", an original drawing (2.1 KB): an orange under sail, not FL Studio's fruit. The rest is text only. GPL-3.0 stays; SLOOP 3 and CoralFlower credited, in the README, which says what is different from the one and what comes from the other. Its pictures: `tools/dev/pictures.mjs` |
+| 4 | Name, credits, unofficial notice | Both | **Done** (2026-12-30) | The start shows FRUITY SLOOPS 3 and "BUILT ON SLOOP", an original drawing (2.1 KB): an orange under sail, not FL Studio's fruit. The rest is text only. GPL-3.0 stays; SLOOP 3 and CoralFlower credited, in the README, which says what is different from the one and what comes from the other. Its pictures: `tools/dev/pictures.mjs` |
 
 ### B. Music out
 
@@ -122,9 +122,9 @@ this firmware, in Chrome on a computer.
 |---|---|---|---|---|
 | 34 | iPhone app with USB | App | **Written** (2026-12-30), needs hardware | Safari has no Web MIDI, so: the web app in a thin native shell with CoreMIDI (`phone/ios`, 3 Swift files). The page's half is tested with USB messages in pieces, as CoreMIDI gives them. It builds with Xcode, and in the iPhone simulator it exports a song in all four ways, the WAV the same to the last byte as here (`.github/workflows/ios.yml`). Needs a Mac with Xcode, an iPhone and the FM-1. The App Store with GPL-3.0 code needs the SLOOP author's agreement |
 | 35 | Full test on the real FM-1 | FM-1 | Needs hardware | Speed, sound, saving, recovery, on both chips |
-| 36 | Installer with backup and restore | Both | **Written** (2026-12-30), needs hardware | SLOOP's page under our name: full backup, then install, tested against a simulated m-bootloader. Marked a test build until release ([RELEASE.md](RELEASE.md)). The way in on newer chips: see below |
+| 36 | Installer with backup and restore | Both | **Written** (2026-12-30), needs hardware | SLOOP's page under our name: full backup, then install. Tested with the real m-bootloader and M-VAVE's own updater on the emulated FM-1, from the factory firmware on, both chips (`tools/dev/install-test.mjs`). Marked a test build until release ([RELEASE.md](RELEASE.md)). The way in on newer chips: see below |
 | 37 | Android parity | App | **Done** (2026-12-30) on the Android emulator, needs hardware | The same page in a shell of its own (`phone/android`, 5 Kotlin files): USB through Android's MIDI, the library in the Files app, the share sheet with Downloads in it, the microphone, the back gesture. On Android 12 and 16, with each flash chip, a test uses all of it by touch, and the WAV is the same to the last byte (`.github/workflows/android.yml`). Not tried: a real phone, its microphone, a real FM-1 on its USB. A release needs a signing key that is kept for good |
-| 38 | Guide, the SLOOP author's agreement, the final name | Launch | Not technical | "Fruity" and FL's look may draw a trademark complaint: decide before going public |
+| 38 | Guide, the SLOOP author's agreement | Launch | Not technical | The name is final: Fruity Sloops. It and FL's look may still draw a trademark complaint |
 
 When the FM-1 arrives, 34 and 35 move to the front.
 

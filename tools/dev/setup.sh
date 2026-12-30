@@ -9,7 +9,7 @@ D=$PWD/.dev; mkdir -p "$D"
 TC_URL=https://github.com/jvitkauskas/pi32v2-llvm/releases/download/pi32v2-23.1.5-2/pi32v2-llvm-23.1.5-2-linux-x64.tar.xz
 TC_SHA=cb896562418a2be93edb9bac26af4bc81a106a32974002a78e6b9fc203c93990
 EMU=https://github.com/joakimeriksson/fm1-emu
-EMU_AT=80943d68cb508865701e057a755be468e51d8837   # v0.6.1, MIT; the patch: the flash read by DMA, the timers on the LSB clock, the browser version's USB
+EMU_AT=80943d68cb508865701e057a755be468e51d8837   # v0.6.1, MIT; the patch: the flash read by DMA, the timers on the LSB clock, the browser version's USB, the start from the flash chip (the ROM's part, both boot loaders)
 
 if [ ! -x "$D/toolchain/bin/clang" ]; then
   [ "$(uname -s)-$(uname -m)" = Linux-x86_64 ] || { echo "the pinned toolchain is for Linux x86-64: see README.md, put yours in .dev/toolchain"; exit 1; }

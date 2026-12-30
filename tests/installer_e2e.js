@@ -24,7 +24,9 @@ const FAKE = (portName) => {
   }
   function unpack(d) { const o = []; let acc = 0, bits = 0; for (const b of d) { acc |= (b & 127) << bits; bits += 7; if (bits >= 8) { o.push(acc & 255); acc >>= 8; bits -= 8; } } return o; }
   const inp = { name: portName, state: 'connected', onmidimessage: null };
-  const toPage = d => setTimeout(() => inp.onmidimessage && inp.onmidimessage({ data: Uint8Array.from(d) }), 0);
+  /* later, in order, without the timers' 4 ms a browser puts between them */
+  const soon = (() => { const c = new MessageChannel(), q = []; c.port1.onmessage = () => q.shift()(); return f => { q.push(f); c.port2.postMessage(0); }; })();
+  const toPage = d => soon(() => !window.__cut && inp.onmidimessage && inp.onmidimessage({ data: Uint8Array.from(d) }));
   let pending = null; window.__fm1 = { reads: 0, wrote: false, slow: 0 };
   const read = (addr, len) => new Promise(res => { pending = res; toPage(frame(0x30, [0, addr & 255, addr >> 8 & 255, addr >> 16 & 255, addr >>> 24, len & 255, len >> 8 & 255, len >> 16 & 255])); });
   const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -39,7 +41,8 @@ const FAKE = (portName) => {
     window.__fm1.wrote = true;
     await read(0xF0000000, 8);
   }
-  const out = { name: portName, state: 'connected', send: d => setTimeout(() => {
+  const out = { name: portName, state: 'connected', send: d => soon(() => {
+    if (window.__cut) return;
     if (d.length === 6 && d[4] === 0x7F) { install(); return; }
     const m = unpack(d.slice(1, d.length - 1));
     if (m[2] === 0x12) {
@@ -52,17 +55,19 @@ const FAKE = (portName) => {
       const a = m.slice(7, 11), body = [0, ...a, 0, 2, 0, ...new Array(512).fill(0).map((_, i) => (i * 7) & 255)];
       toPage(frame(0x23, body));
     } else if (m[2] === 0x30 && pending) { const r = pending; pending = null; r(m); }
-  }, 0) };
+  }) };
   /* (issue #2: a Mac keeps old names; a firmware's port that never answers 0x12 is passed over) */
   if (/Felucca/.test(portName)) { const so = { name: 'Felucca', state: 'connected', send() {} }, si = { name: 'Felucca', state: 'connected', onmidimessage: null };
     outputs.set('old', so); inputs.set('old', si); }
+  window.__pull = gone => { window.__cut = true; if (gone) { inp.state = out.state = 'disconnected'; if (access.onstatechange) access.onstatechange({ port: out }); } };
+  window.__back = () => { window.__cut = false; pending = null; inp.state = out.state = 'connected'; if (access.onstatechange) access.onstatechange({ port: out }); };
   window.__plug = () => { outputs.set('fm1', out); inputs.set('fm1', inp); if (access.onstatechange) access.onstatechange({ port: inp }); };
   navigator.requestMIDIAccess = async () => access;
 };
 
 (async () => {
   const b = await chromium.launch();
-  for (const lang of ['en', 'fr']) {
+  await Promise.all(['en', 'fr'].map(async lang => {
     const ctx = await b.newContext({ viewport: { width: 1440, height: 900 }, locale: lang === 'fr' ? 'fr-FR' : 'en-US', acceptDownloads: true });
     const pg = await ctx.newPage();
     const errs = []; pg.on('pageerror', e => errs.push(e.message));
@@ -102,7 +107,16 @@ const FAKE = (portName) => {
     await pg.waitForFunction(() => window.__fm1.reads > 1000, null, { timeout: 60000 });
     await shot('5-installing');
     check(await pg.isDisabled('[data-go="3"]'), lang + ': the steps locked while installing');
-    await pg.evaluate(() => { window.__fm1.slow = 0; });
+    // the cable pulled (en: the port goes; fr: the FM-1 only falls silent), then the FM-1 back
+    await pg.evaluate(gone => window.__pull(gone), lang === 'en');
+    await pg.waitForSelector('#err5:not(.hide)', { timeout: 20000 });
+    check(/\d\d %/.test(await pg.textContent('#err5')) && /PLAY/.test(await pg.textContent('#err5')), lang + ': the stopped install is said, and what to do');
+    check(await pg.isDisabled('#go') && !(await pg.isVisible('#iprog')), lang + ': no Install, no progress, while the FM-1 is away');
+    await shot('5-stopped');
+    await pg.evaluate(() => { window.__fm1.slow = 0; window.__fm1.reads = 0; window.__back(); });
+    await pg.waitForFunction(() => !document.getElementById('go').disabled, null, { timeout: 15000 });
+    check(!(await pg.isVisible('#err5')), lang + ': found again, the error gone');
+    await pg.click('#go');
     await pg.waitForSelector('#p6:not(.hide)', { timeout: 120000 });
     check(await pg.evaluate(() => window.__fm1.wrote), lang + ': the package read twice');
     await shot('6-done');
@@ -110,8 +124,8 @@ const FAKE = (portName) => {
     await pg.setViewportSize({ width: 390, height: 844 }); await pg.evaluate(() => scrollTo(0, 0)); await shot('7-phone');
     check(errs.length === 0, lang + ': no page error ' + errs.join(' | '));
     await ctx.close();
-  }
+  }));
   await b.close();
-  console.log(fails ? fails + ' FAILED' : 'installer_e2e: OK (en, fr: agreement, m-bootloader, connect when plugged, backup, install, done)');
+  console.log(fails ? fails + ' FAILED' : 'installer_e2e: OK (en, fr: agreement, m-bootloader, connect when plugged, backup, install, the cable pulled and the FM-1 back, done)');
   process.exit(fails ? 1 : 0);
 })();
