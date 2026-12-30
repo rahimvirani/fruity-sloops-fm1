@@ -70,10 +70,13 @@ const pic = n => fs.writeFileSync(path.join(OUT, n + '.png'), adb('exec-out', 's
 
     /* its files in Android's Files app: there, renamed, and the app knows */
     sh(`am start -W -a android.intent.action.VIEW -t vnd.android.document/root -d content://${APP}.library/root/library`); await touch(/^Projects$/); await until(() => seen().some(n => n.text === 'Acid night')); pic(chip + '-6-files-app'); check(seen().some(n => n.text === 'Night shift'), name + ': the projects are in the Files app');
-    sh(`am start -W -n ${APP}/.MainActivity`); sh(`run-as ${APP} mv ${q('files/library/Projects/Acid night')} ${q('files/library/Projects/Acid dawn')}`); sh('input keyevent HOME'); await wait(800); sh(`am start -W -n ${APP}/.MainActivity`); check(!!await until(() => app.locator('.item', { hasText: 'Acid dawn' }).count()), name + ': a folder renamed by hand is a project renamed');
+    sh(`am start -W -n ${APP}/.MainActivity`); sh(`run-as ${APP} mv ${q('files/library/Projects/Acid night')} ${q('files/library/Projects/Acid dawn')}`); 
+    /* (Playwright holds a page it is joined to as visible, always: let go, so that the page sees itself leave and come back) */
+    await device.close(); await wait(1000); sh('input keyevent HOME'); await wait(1500); sh(`am start -W -n ${APP}/.MainActivity`); await wait(2500); [device] = await _android.devices(); device.setDefaultTimeout(LONG); await open();
+    check(await app.evaluate(() => window.same) === 1 && await app.locator('.item', { hasText: 'Acid dawn' }).count() === 1, name + ': a folder renamed by hand is a project renamed');
 
     /* the microphone: asked for by Android, once */
-    await btn('Sounds').click(); await btn(/^Record/).first().click(); await wait(500); await app.locator('button.rec').click(); await touch(/^(While using the app|Only this time)$/); await wait(2500); pic(chip + '-7-record'); check(await app.locator('.hint.bad').count() === 0 && /0:0[1-9]/.test(await app.locator('.lcd').first().textContent()), name + ': the microphone records: ' + await app.locator('.lcd').first().textContent()); await back(); await btn('Projects', { exact: true }).last().click();
+    await btn('Sounds').click(); await btn(/^Record/).first().click(); await wait(500); await btn('Start recording').click(); await touch(/^(While using the app|Only this time)$/); await wait(2500); pic(chip + '-7-record'); check(await app.locator('.hint.bad').count() === 0 && /0:0[1-9]/.test(await app.locator('.lcd.big').textContent()), name + ': the microphone records: ' + await app.locator('.lcd.big').textContent()); await back(); await btn('Projects', { exact: true }).last().click();
 
     /* unplugged, plugged in again, then closed and opened */
     adb('uninstall', FM1); await app.getByText('No FM-1 connected').waitFor(); check(!/KEEP_SCREEN_ON/.test(sh(`dumpsys window windows | grep -A30 "${APP}/"`)), name + ': unplugged: it says so, and the screen may go off');

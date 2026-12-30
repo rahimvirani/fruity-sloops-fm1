@@ -61,7 +61,12 @@ Everything so far ran on an emulated FM-1. Do these in order, and stop at the fi
 8. Open the three pages on another computer, and install from the public page once.
 
 The Android APK needs a signing key that is kept for good: an update signed with another key does not install. Make it
-once, keep it in two places, and never put it in this repository.
+once, keep it in two places, and never put it in this repository:
+
+```sh
+keytool -genkeypair -keystore ~/fruity.jks -alias fruity -keyalg RSA -keysize 4096 -validity 20000    # once
+cd phone/android && FS_KEYSTORE=~/fruity.jks FS_KEYSTORE_PASSWORD=... ./gradlew assembleRelease
+```
 
 `fmhub.json` is the card for [The Firmware Hub](https://thefirmwarehub.com). It does nothing until the firmware is
 submitted there. It still lacks `sounds` and `verify`.
