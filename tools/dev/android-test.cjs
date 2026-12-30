@@ -42,7 +42,8 @@ const pic = n => fs.writeFileSync(path.join(OUT, n + '.png'), adb('exec-out', 's
     check(await app.locator('.card.now h2').textContent() === 'Song 1' && files().filter(p => /^Projects\/Song 1\/[\d-]+ [\d.]+ [0-9a-f]{8}\.s3p$/.test(p)).length === 1, name + ': plugged in, backed up by itself: ' + files().join(', '));
     check(/KEEP_SCREEN_ON/.test(sh(`dumpsys window windows | grep -A30 "${APP}/"`)), name + ': the screen stays on meanwhile');
     await app.locator('.item').first().click(); await btn('Rename').click(); await app.locator('dialog input').fill('Night/shift'); await dialog('Rename'); await app.locator('.card h2', { hasText: 'Night shift' }).waitFor(); check(files().every(p => !p.startsWith('Projects/Song 1/')) && files().some(p => p.startsWith('Projects/Night shift/')), name + ': renamed, its folder too');
-    turn(1, 9); await wait(3000); await btn('Projects', { exact: true }).last().click(); await btn('Back up now').click(); await app.waitForTimeout(400); await hint('Its project and sounds are backed up'); await app.locator('.item').first().click(); await app.locator('.ver').nth(1).waitFor();
+    turn(0, 9); await wait(3000);   /* (its SELECT knob: the tempo) */
+    await btn('Projects', { exact: true }).last().click(); await btn('Back up now').click(); await app.waitForTimeout(400); await hint('Its project and sounds are backed up'); await app.locator('.item').first().click(); await app.locator('.ver').nth(1).waitFor();
     await app.locator('.ver').nth(1).click(); await btn('Open on the FM-1').click(); await dialog('Open'); await hint('Night shift is on the FM-1'); check(await app.locator('.ver').nth(1).getByText('On the FM-1').count() === 1, name + ': an older backup opened on the FM-1');
 
     /* a file from the phone, chosen in Android's own screen */
