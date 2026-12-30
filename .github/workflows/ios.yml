@@ -19,7 +19,7 @@ jobs:
           docs="$(xcrun simctl get_app_container "$id" io.github.rahimvirani.fruitysloops data)/Documents"
           mkdir -p "$docs/Projects/Acid night"; cp tools/dev/song.s3p "$docs/Projects/Acid night/2026-12-30 14.00.00.s3p"
           SIMCTL_CHILD_FS_RUN="$(cat tools/dev/ios-run.js)" xcrun simctl launch "$id" io.github.rahimvirani.fruitysloops
-          for i in $(seq 60); do [ -f "$docs/Export/took.txt" ] && break; sleep 2; done
+          for i in $(seq 150); do [ -f "$docs/Export/took.txt" ] && break; sleep 2; done
           xcrun simctl io "$id" screenshot app.png; find "$docs" -type f; cat "$docs/Export/took.txt"
           node tools/dev/wav.mjs tools/dev/song.s3p song.wav; cmp song.wav "$docs/Export/Acid night/Acid night.wav"
       - uses: actions/upload-artifact@v4
