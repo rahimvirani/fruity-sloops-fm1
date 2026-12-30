@@ -66,7 +66,8 @@ class Midi(context: Context, private val main: Handler, private val changed: () 
         if (d.type != MidiDeviceInfo.TYPE_USB && !BuildConfig.DEBUG) return
         plugged.add(d.id)
         midi?.openDevice(d, { device ->
-            if (device == null) { Log.w(TAG, "${d.id} cannot be opened"); return@openDevice }
+            /* (Android may still be letting go of it, for this app as it was closed or for another one: tried until it is unplugged) */
+            if (device == null) { Log.w(TAG, "${d.id} cannot be opened yet"); main.postDelayed({ if (started && d.id in plugged && d.id !in there) open(d) }, 1000); return@openDevice }
             if (!started || d.id !in plugged || there.containsKey(d.id)) { device.close(); return@openDevice }
             val from = d.ports.filter { it.type == PortInfo.TYPE_OUTPUT }.mapNotNull { p ->
                 device.openOutputPort(p.portNumber)?.also { o ->
