@@ -135,23 +135,25 @@ static uint8_t rxq[RXN][4] __attribute__((section(".lowbss"))), txq[TXN][4] __at
 static uint32_t rx_w, rx_r, tx_w, tx_r, lost;
 
 static void pause_(void) { for (int i = 0; i < 40; i++) __asm__ volatile("nop" ::: "memory"); }
-static void sie_wr(uint32_t r, uint32_t v)
+/* Fruity Sloops (2026-12-30): with no cable the SIE may answer nothing at all (Felucca and CoralFlower: "powered on without
+ * a cable, the SIE does not answer"); each access then waited WAIT out, three and more a tick, in the interrupt: 83 % of
+ * the CPU and late sound on an emulated FM-1. MUTE waits in vain in a row: asked no more, but for a try every TRY_US
+ * (usb_service), a short one. An SIE that answers never comes here */
+#define MUTE 3u
+#define TRY_US 250000u
+static uint8_t mute_;                                /* the waits in vain, in a row */
+static uint32_t sie_go(uint32_t con1)
 {
-    if (!(U_CON0 & 4u)) return;
+    if (!(U_CON0 & 4u) || mute_ >= MUTE) return 0;
     pause_();
-    U_CON1 = (r << 8 & 0xFFFF00u) | (v & 0xFFu);
+    U_CON1 = con1;
     CSYNC();
-    for (uint32_t n = WAIT; n && !(U_CON1 & 0x8000u); n--) { }
-}
-static uint32_t sie_rd(uint32_t r)
-{
-    if (!(U_CON0 & 4u)) return 0;
-    pause_();
-    U_CON1 = (r << 8 & 0xFFBF00u) | 0x4000u;
-    CSYNC();
-    for (uint32_t n = WAIT; n; n--) if (U_CON1 & 0x8000u) return U_CON1 & 0xFFu;
+    for (uint32_t n = mute_ ? WAIT / 10u : WAIT; n; n--) { uint32_t c = U_CON1; if (c & 0x8000u) { mute_ = 0; return c & 0xFFu; } }
+    mute_++;
     return 0;
 }
+static void sie_wr(uint32_t r, uint32_t v) { sie_go((r << 8 & 0xFFFF00u) | (v & 0xFFu)); }
+static uint32_t sie_rd(uint32_t r) { return sie_go((r << 8 & 0xFFBF00u) | 0x4000u); }
 
 /* ---------------------------------------------------------------- endpoint 0: the standard requests */
 static void e0_chunk(void)
@@ -402,9 +404,23 @@ static void frame_watch(uint32_t bus)
     if (f != frame_n) { frame_n = f; t_moved = now; suspended = 0; }
     else if (now - t_moved > 100000u * mhz) suspended = 1;
 }
+static void sie_setup(void)
+{
+    sie_wr(S_POWER, 0x60);
+    sie_wr(S_INT_USBE, 0x07); sie_wr(S_INT_TX1E, 0x01); sie_wr(S_INT_TX2E, 0);
+    sie_wr(S_INT_RX1E, 0); sie_wr(S_INT_RX2E, 0);
+}
 static void usb_service(void)
 {
     if (!open_) return;
+    if (mute_ >= MUTE) {                                           /* silent: no cable. Is it back? */
+        static uint32_t t_try; uint32_t now = time_ticks();
+        suspended = 1;                                             /* (no host: usb_host_live) */
+        if (now - t_try < TRY_US * time_mhz()) return;
+        t_try = now; mute_ = MUTE - 1u;
+        sie_setup();                                               /* (what it was told while silent is lost) */
+        if (mute_) return;
+    }
     if (U_CON0 & (1u << 13)) U_CON0 |= 1u << 12;                   /* a frame's start: acknowledged (it goes on with the
                                                                     * cable out: no sign of a host, SLOOP 2.8.5 found) */
     uint32_t bus = sie_rd(S_INT_USB), tx = sie_rd(S_INT_TX1), rx = sie_rd(S_INT_RX1);
@@ -443,9 +459,7 @@ void usb_midi_open(void)
     U_IO_CON0 &= ~0xF0u;
     U_IO_CON0 |= 0x40u;                                            /* D+ pulled up: we are on the bus */
     U_CON0 |= 0x3Cu;
-    sie_wr(S_POWER, 0x60);
-    sie_wr(S_INT_USBE, 0x07); sie_wr(S_INT_TX1E, 0x01); sie_wr(S_INT_TX2E, 0);
-    sie_wr(S_INT_RX1E, 0); sie_wr(S_INT_RX2E, 0);
+    mute_ = 0; sie_setup();
     U_CON0 &= ~(0x1Fu << 19);
     conf = 0; open_ = 1;
 }

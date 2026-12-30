@@ -23,12 +23,13 @@ for feasibility on 2026-12-29, with no FM-1 at hand.
 5. **No public firmware before it has run on real FM-1s.**
 6. **App: iPhone first, Android at parity before the public announcement.**
 
-## To look into
+## Looked into
 
-- **Late sound with USB unplugged, in the emulator.** The built-in pattern playing for 2.5 s at 360 MHz: 85 late sound
-  blocks without USB, 0 with it. The same before and after the new screens. Not known yet: whether the emulator or the
-  firmware is at fault, and whether SLOOP 3.4.5 does it too. To settle before the first install (an FM-1 on its battery
-  plays without USB).
+- **Late sound with USB unplugged (fixed 2026-12-30).** In the emulator, SLOOP 3.4.5 lost its sound in places with no
+  cable (94 late blocks in 2.5 s; 0 with a cable). With no cable the USB port's hardware answers nothing there, and the
+  firmware waited for each answer: 83 % of the CPU. It now asks no more after 3 waits in vain, and tries again four
+  times a second (`hal/fm1/usb.c`). `tools/dev/cable-test.mjs` checks it, on both chips. To confirm on a real FM-1:
+  whether its port goes silent too. If it answers, nothing changes there.
 
 ## The room on the FM-1
 
