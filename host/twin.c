@@ -9,10 +9,11 @@
 /* (each tile drawn costs CPU time when TWIN_DRAW_US is set: gfx_finish ends every tile) */
 #define gfx_finish(px, n) (tw_draw_cost(), gfx_finish(px, n))
 #include "../fw/main.c"
+#include <stdio.h>                                       /* (after main.c, which has names of its own; GCC 14 wants both before their use) */
+#include <unistd.h>
 static uint64_t tw_ns_now(void) { return tw_ns; }
 const char *tw_job_name(void) { static char b[96]; snprintf(b, sizeof b, "%s (now %s)", ay_last_job ? ay_last_job : "?", twp_cur); return b; }
 #include <pthread.h>
-#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <stdarg.h>
@@ -1217,7 +1218,6 @@ static void sc_vis(void)
  * in, "M" and the hex of MIDI bytes sent to it ("S name": a screenshot; "Q": the end); each USB packet out, "M" and
  * its bytes. Simulated time kept near the clock's, so the page's polling sees a playing FM-1. */
 #include <fcntl.h>
-#include <unistd.h>
 #include <time.h>
 static double wall_s(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (double)t.tv_sec + t.tv_nsec * 1e-9; }
 static void serve_in(const uint8_t *m, uint32_t n)

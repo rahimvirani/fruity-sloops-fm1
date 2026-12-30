@@ -38,6 +38,20 @@ After a change to the firmware: `PI32V2_LLVM=$PWD/.dev/toolchain/bin sh fw/build
 WAVs come from a copy of the firmware (`phone/www/sloop.wasm`): `make render` makes it again (clang and wasm-ld needed), and
 `make app-test` fails while it is old.
 
+### On a slow computer
+
+The tests run as many emulated FM-1s at once as the computer has cores. If it is still too slow, put any of these before the command:
+
+| | |
+|---|---|
+| `FM1_JOBS=1` | One FM-1 at a time |
+| `FM1_CHIP=older` or `newer` | One flash chip only; run the other after it |
+| `FM1_PART="samples"` | One part of `app-test.mjs` or `export-test.mjs`; the names are in their results |
+| `FM1_SLOW=3` | Wait three times longer before giving up |
+| `TWIN_JOBS=1` | The same as the first, for `make twin` |
+
+For example: `FM1_JOBS=1 FM1_CHIP=older FM1_PART="a song" node tools/dev/export-test.mjs`. Both chips must pass before a release.
+
 ## What it cannot tell
 
 Whether a real newer FM-1 starts or saves (the emulator's two chips differ only in the ID they answer), how the sound and screen really are, exact speed, and recovery from a failed install.

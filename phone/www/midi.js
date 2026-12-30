@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Fruity Sloops: the FM-1's USB protocol (app/edproto.h), for the phone app. From SLOOP 3's web editor (web/src/core.js).
-export const ED = { INFO: 1, READ: 5, WBEGIN: 6, WDATA: 7, WEND: 8, BANK: 14, LIVE: 15, NAMES: 20 };
-export const BUSY = 2, NONE = 3, WHY = ["", "it did not understand", "it is busy saving", "nothing there", "the bytes did not arrive whole", "it cannot read this file", "its memory did not take it"];
+export const ED = { INFO: 1, READ: 5, WBEGIN: 6, WDATA: 7, WEND: 8, SAMPLE: 13, BANK: 14, LIVE: 15, NAMES: 20 };
+export const BAD = 1, BUSY = 2, NONE = 3, WHY = ["", "it did not understand", "it is busy saving", "nothing there", "the bytes did not arrive whole", "it cannot read this file", "its memory did not take it"];
 export const u16 = (a, i) => a[i] | a[i + 1] << 8, u32 = (a, i) => (a[i] | a[i + 1] << 8 | a[i + 2] << 16 | a[i + 3] << 24) >>> 0;
 export const w16 = v => [v & 255, v >> 8 & 255], w32 = v => [v & 255, v >> 8 & 255, v >> 16 & 255, v >>> 24];
 export const str = (a, i, n) => { let s = ""; for (let k = 0; k < n && a[i + k]; k++) s += String.fromCharCode(a[i + k]); return s; };
@@ -24,6 +24,7 @@ function answers(cmd, q, c, b) {
   if (c === ED.NAMES) return at(3);
   if (c === ED.LIVE) return at(1);
   if (c === ED.WDATA) return u32(b, 4) === u32(q, 0) + q.length - 4;
+  if (c === ED.SAMPLE) return q[0] === 0 ? b[0] === 0 : at(2) && (q[0] !== 2 || u32(b, 2) === u32(q, 2) + q.length - 6);
   if (c === ED.BANK) return at(1) && (q[0] === 1 ? at(4) : q[0] === 3 ? b[1] === q[1] && u16(b, 2) === u16(q, 2) + q.length - 4 : true);
   return true;
 }

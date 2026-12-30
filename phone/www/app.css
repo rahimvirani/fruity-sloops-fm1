@@ -64,4 +64,26 @@
 .fs .wavs button{flex:none;width:46px;padding:0;display:grid;place-items:center}
 .fs select{font:700 18px Inter,-apple-system,system-ui,sans-serif;color:var(--ink);background:var(--key);border:0;border-radius:7px;min-height:46px;padding:0 10px;flex:1;min-width:0;text-overflow:ellipsis}
 .fs select:focus-visible{outline:3px solid var(--gr);outline-offset:2px}
+.fs .back{display:flex;align-items:center;gap:6px;padding-left:8px}
+.fs .uses{display:grid;gap:8px}
+.fs .slots{display:grid;gap:6px}
+.fs .slots button{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 12px;align-items:center;text-align:left;background:var(--row);box-shadow:none}
+.fs .slots b{color:var(--or);font-variant-numeric:tabular-nums}.fs .slots span{overflow-wrap:anywhere}.fs .slots button:disabled{color:var(--dim);background:var(--row)}.fs .slots button:disabled b{color:var(--dim)}
+.fs .shape{width:100%;height:46px;border-radius:5px}.fs .still .shape{height:110px}
+.fs .pads{display:grid;grid-template-columns:repeat(8,1fr);gap:6px}.fs .pads button{padding:0}.fs .pads [aria-pressed=true]{background:var(--or);color:#20160a}
+.fs .bench{display:grid;gap:12px}.fs .rest{display:grid;gap:12px}
+.fs .scope{position:relative;height:150px;border-radius:6px;overflow:hidden;background:var(--well)}
+.fs .scope canvas{position:absolute;left:0;top:0;height:150px}
+.fs .wave{position:absolute;inset:0;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;touch-action:pan-x pan-y;scrollbar-width:none}.fs .wave::-webkit-scrollbar{display:none}
+.fs .strip{position:relative;height:150px;min-width:100%;cursor:pointer}
+.fs .grip{position:absolute;width:44px;height:44px;margin-left:-22px;touch-action:none;cursor:ew-resize;display:grid;place-items:center}
+.fs .grip::before{content:"";width:20px;height:28px;border-radius:5px;background:var(--gr);box-shadow:0 1px 4px #0009}
+.fs .grip.a,.fs .grip.b{top:0}.fs .grip.a::before{border-radius:2px 14px 14px 2px;margin-left:20px}.fs .grip.b::before{border-radius:14px 2px 2px 14px;margin-right:20px}
+.fs .grip.c{bottom:0;width:30px;margin-left:-15px}.fs .grip.c::before{background:#ffd84a;width:14px;height:24px}
+.fs .grip.l{bottom:0}.fs .grip.l::before{background:#5aa9ff}
+.fs .grip:focus-visible{outline:3px solid var(--gr);outline-offset:-3px;border-radius:6px}
+.fs .zoom{display:flex;gap:6px}.fs .zoom button{flex:1;padding:8px 4px}
+.fs .lcd.big{font-size:44px;padding:14px}
+.fs .meter{height:16px;border-radius:8px;background:var(--well);overflow:hidden}.fs .meter b{display:block;height:100%;width:0;background:var(--gr)}.fs .meter b.hot{background:var(--red)}
+.fs button.rec{background:#c8392b;color:#fff}
 @media(min-width:700px){.fs .view{padding-inline:max(12px,calc(50% - 320px))}}

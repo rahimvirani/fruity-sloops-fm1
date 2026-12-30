@@ -5,7 +5,7 @@
 import UIKit
 import WebKit
 
-final class Bridge: NSObject, WKScriptMessageHandlerWithReply, WKURLSchemeHandler {
+final class Bridge: NSObject, WKScriptMessageHandlerWithReply, WKURLSchemeHandler, WKUIDelegate {
     static let scheme = "fruitysloops"
     weak var web: WKWebView?
     private let midi = MIDI(), files = FileManager.default
@@ -57,7 +57,7 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply, WKURLSchemeHandle
     /* a path of the library, never outside it */
     private func place(_ path: String) throws -> URL {
         let p = path.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
-        guard path == ".library.json" || (p.count > 1 && ["Projects", "Sounds", "Export"].contains(p[0]) && !p.contains { $0.isEmpty || $0 == "." || $0 == ".." }) else { throw Failure("Not a file of the library: " + path) }
+        guard path == ".library.json" || (p.count > 1 && ["Projects", "Sounds", "Samples", "Export"].contains(p[0]) && !p.contains { $0.isEmpty || $0 == "." || $0 == ".." }) else { throw Failure("Not a file of the library: " + path) }
         return p.reduce(home) { $0.appendingPathComponent($1) }
     }
     private func list() throws -> [[String: Any]] {
@@ -89,6 +89,11 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply, WKURLSchemeHandle
     private func tell(_ what: String, _ args: Any...) {
         guard let d = try? JSONSerialization.data(withJSONObject: args), let s = String(data: d, encoding: .utf8) else { return }
         web?.evaluateJavaScript("window.fsNative && fsNative.\(what)(...\(s))")
+    }
+
+    /* the microphone, for its own page only: the iPhone asks the person itself, once */
+    func webView(_ w: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType, decisionHandler: @escaping @MainActor @Sendable (WKPermissionDecision) -> Void) {
+        decisionHandler(origin.protocol == Bridge.scheme && type == .microphone ? .grant : .deny)
     }
 
     // MARK: the page itself, from the app's bundle

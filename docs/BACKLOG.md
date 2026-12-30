@@ -66,7 +66,7 @@ rarely used code from RAM to flash).
 
 | # | Item | Where | Verdict | What was checked, what it needs |
 |---|---|---|---|---|
-| 5 | Phone app: Projects, Export, Sounds | App | **Begun** (2026-12-30) | `phone/www`: a web page, no build step, no library, the same files on every phone, in the FM-1's look. Projects, Sounds and Export are in. On iPhone it needs a native shell for USB (34) |
+| 5 | Phone app: Projects, Export, Sounds | App | **Begun** (2026-12-30) | `phone/www`: a web page, no build step, no library, the same files on every phone, in the FM-1's look. Projects, Sounds (with samples) and Export are in. On iPhone it needs a native shell for USB (34) |
 | 6 | Song to WAV, echo and reverb endings kept | App | **Done** (2026-12-30), to try on a phone | The firmware itself runs in the app as WebAssembly (`phone/render`), so the WAV is what the FM-1 plays: against the emulated one, on both chips, the difference is 45 dB under the music and the level the same. 44.1 kHz, 24-bit, the tempo exact so that it stays on a DAW's grid, made about 70 times faster than it plays on a PC. A project with no song: its patterns, looped. FM patches and drum kits of yours come from the latest backup, samples from the FM-1 |
 | 7 | Stems to WAV | App | **Done** (2026-12-30), to try on a phone | A file for each track chosen (and the TEXTURE), its echo and reverb in it. All tracks play in each, the others' levels at 0, so they add up to the song (the difference 58 dB under it). Without the master limiter and DUST, which work on the whole mix; if one would clip, all go down by the same amount, and the app says by how much |
 | 8 | Project library with automatic backup; your sounds, FM patches and drum kits too | App | **Done** (2026-12-30), on the emulated FM-1 | Plugged in, the FM-1 is backed up by itself, and again as it changes (at most once a minute, not while it plays). Each backup is kept; nothing is deleted by itself. A project is told from another by its notes. Opening one on the FM-1 backs up what is there first, and sends nothing if that fails; a cable pulled halfway leaves the FM-1 its own project. On an iPhone the library is real files, shown by the Files app. `tools/dev/app-test.mjs` checks all of it on both chips. Your samples: with 15. In a browser (37): a copy of everything to a file, since a browser may clear a site's storage |
@@ -77,11 +77,11 @@ rarely used code from RAM to flash).
 
 | # | Item | Where | Verdict | What was checked, what it needs |
 |---|---|---|---|---|
-| 11 | Simpler record, import, trim, slice | App | Feasible | SLOOP's editor already imports and sends samples. Recording uses the phone's microphone |
-| 12 | Sample library on the phone | App | Feasible | As 8 |
-| 13 | Swap samples in and out of the 4 slots | App | Feasible | The commands exist (list, send, erase). Each slot holds 80 KB |
-| 14 | Remember which samples a project uses | App | Feasible | Kept in the app, by a fingerprint of each sample; needs 15 for samples the app did not send |
-| 15 | Read samples back from the FM-1 | Both | **On the FM-1** (2026-12-30), the app to do | READ (command 5) has a kind 3, a sample slot: the same answer as for a project, with its length and CRC (`app/edproto.h`). SLOOP 3 refuses it, so the app can tell |
+| 11 | Simpler record, import, trim, slice | App | **Done** (2026-12-30), to try on a phone | Records from the microphone or takes a sound file, then trims it, cuts it on its hits or evenly (up to 16 slices, on the drum pads' keys), loops, reverses. 7.4 s fit at 22 kHz, 14.8 s at 11 kHz. Tried in a browser with a made-up microphone. The FM-1 is also a USB sound card, so an iPhone may be able to record from it: to try on the real one |
+| 12 | Sample library on the phone | App | **Done** (2026-12-30), on the emulated FM-1 | Each sample is a file in `Samples`, as the FM-1 stores it. Play, edit, rename, share as WAV |
+| 13 | Swap samples in and out of the 4 slots | App | **Done** (2026-12-30), on the emulated FM-1 | What is in a slot is kept on the phone before another takes its place |
+| 14 | Remember which samples a project uses | App | **Done** (2026-12-30), on the emulated FM-1 | Opening a project puts its samples back in their slots. When a slot holds another sample than the project's, the app says so and asks; it never changes what a project remembers by itself. A shared project takes its samples along |
+| 15 | Read samples back from the FM-1 | Both | **Done** (2026-12-30), on the emulated FM-1 | READ (command 5) has a kind 3, a sample slot (`app/edproto.h`). The app backs the four slots up with it. SLOOP 3's own firmware refuses it: the app then says that those samples cannot be backed up |
 
 ### D. Chords
 

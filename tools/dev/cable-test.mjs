@@ -5,12 +5,13 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
+import pace from "./pace.cjs";
 import { Worker, isMainThread, parentPort, workerData } from "node:worker_threads";
 const root = fileURLToPath(new URL("../../", import.meta.url)), WEB = path.join(root, ".dev/emu-web");
 if (isMainThread) {
   let fails = 0; const check = (c, w) => { console.log((c ? "ok   " : "FAIL ") + w); if (!c) fails++; };
   const fw = path.resolve(process.argv[2] || path.join(root, "build/fw/fw.area"));
-  await Promise.all([[0, "older chip (P25Q80)"], [1, "newer chip (UC25HQ80)"]].map(([chip, name]) => new Promise(done => {
+  await pace.each([[0, "older chip (P25Q80)"], [1, "newer chip (UC25HQ80)"]].filter(([, n]) => pace.wanted(n)), ([chip, name]) => new Promise(done => {
     const w = new Worker(fileURLToPath(import.meta.url), { workerData: { chip, fw } });
     w.on("message", r => {
       check(r.peak > 0.02 && !r.halted, name + ": it plays with no cable (peak " + r.peak.toFixed(2) + ")");
@@ -19,7 +20,7 @@ if (isMainThread) {
       check(r.after === 0, name + ": no late sound from then on (" + r.after + ")");
     });
     w.on("error", e => check(false, name + ": " + e)); w.on("exit", done);
-  })));
+  }));
   console.log("cable test: " + fails + " failed"); process.exit(fails ? 1 : 0);
 }
 const { jitImports } = await import(path.join(WEB, "jit.js"));

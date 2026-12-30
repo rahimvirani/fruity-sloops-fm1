@@ -7,3 +7,5 @@ jobs:
       - uses: actions/checkout@v4
       - name: The PC tests (sound, sequencer, saves, import, MIDI, screens)
         run: make test
+      - name: The PC twin builds with GCC 14 too (it takes as errors what older ones let pass)
+        run: make build/twin TWCC=gcc-14

@@ -4,35 +4,29 @@
 // ending, the stems.   node tools/dev/export-test.mjs [firmware.area]
 import { isMainThread, parentPort, workerData } from "node:worker_threads";
 import { readFileSync } from "node:fs";
+import pace from "./pace.cjs";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { onBoth, start, B } from "./fm1-run.mjs";
 import { Link, crc32, w16, w32 } from "../../phone/www/midi.js";
 import { FM1, NOW, SAMPLE } from "../../phone/www/fm1.js";
+import { build } from "../../phone/www/samples.js";
 import { readProject } from "../../phone/www/project.js";
-import { facts, render, level, SUM, RATE, TEXTURE } from "../../phone/www/render.js";
+import { facts, render, level, even, SUM, RATE, TEXTURE } from "../../phone/www/render.js";
 const at = u => fileURLToPath(new URL(u, import.meta.url)), db = x => 10 * Math.log10(x), engine = () => WebAssembly.compile(readFileSync(at("../../phone/www/sloop.wasm")));
 const left = d => Float32Array.from({ length: d.length / 6 }, (_, i) => ((d[i * 6] | d[i * 6 + 1] << 8 | d[i * 6 + 2] << 16) << 8 >> 8) / 8388608);
 
-/* a sample for a slot ("FSMP", IMA ADPCM as engine/sample.c reads it): a buzz that dies away */
-function sample() {
-  const STEP = [7]; for (let i = 1; i < 89; i++) STEP.push(0); [7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45, 50, 55, 60, 66, 73, 80, 88, 97, 107, 118, 130, 143, 157, 173, 190, 209, 230, 253, 279, 307, 337, 371, 408, 449, 494, 544, 598, 658, 724, 796, 876, 963, 1060, 1166, 1282, 1411, 1552, 1707, 1878, 2066, 2272, 2499, 2749, 3024, 3327, 3660, 4026, 4428, 4871, 5358, 5894, 6484, 7132, 7845, 8630, 9493, 10442, 11487, 12635, 13899, 15289, 16818, 18500, 20350, 22385, 24623, 27086, 29794, 32767].forEach((v, i) => { STEP[i] = v; });
-  const N = 9000, d = new Uint8Array(N / 2), IX = [-1, -1, -1, -1, 2, 4, 6, 8]; let p = 0, x = 0;
-  for (let i = 0; i < N; i++) { const s = Math.round(20000 * Math.exp(-i / 3000) * ((i * 220 / 22050 % 1) * 2 - 1)), st = STEP[x]; let e = s - p, c = 0; if (e < 0) { c = 8; e = -e; } if (e >= st) { c |= 4; e -= st; } if (e >= st >> 1) { c |= 2; e -= st >> 1; } if (e >= st >> 2) c |= 1;
-    let v = st >> 3; if (c & 4) v += st; if (c & 2) v += st >> 1; if (c & 1) v += st >> 2; p = Math.max(-32768, Math.min(32767, p + (c & 8 ? -v : v))); x = Math.max(0, Math.min(88, x + IX[c & 7])); d[i >> 1] |= c << (i & 1 ? 4 : 0); }
-  const h = new Uint8Array(480), v = new DataView(h.buffer); h.set([0x46, 0x53, 0x4D, 0x50, 1, 0, 1, 0, ..."BUZZ".split("").map(c => c.charCodeAt(0))]); v.setUint32(16, d.length, true); v.setUint32(20, crc32(d), true);
-  v.setUint32(36, N, true); v.setUint32(40, 0, true); v.setUint32(44, N - 1, true); v.setUint32(48, 32768, true); v.setInt16(52, 60 * 16, true); h[57] = 0; h[58] = 127; return { h, d };
-}
+/* a sample for a slot, made as the app makes one: a buzz that dies away */
+const sample = () => build({ name: "Buzz", parts: [Float32Array.from({ length: 9000 }, (_, i) => .6 * Math.exp(-i / 3000) * ((i * 220 / 22050 % 1) * 2 - 1))], loud: false });
 
 async function song(check) {
   const F = await start(workerData), { x, run } = F; x.fm1_usb_plug(); run(4000);
-  let rec = null, alive = true; const give = b => { const p = x.fm1_alloc(b.length); new Uint8Array(x.memory.buffer, p, b.length).set(b); x.fm1_usb_send(p, b.length); }, link = new Link(give, 8000), fm = new FM1(link);
+  let rec = null, alive = true; const give = b => { const p = x.fm1_alloc(b.length); new Uint8Array(x.memory.buffer, p, b.length).set(b); x.fm1_usb_send(p, b.length); }, link = new Link(give, pace.patience(8000)), fm = new FM1(link);
   (async () => { while (alive) { for (let k = 0; k < 2; k++) { x.fm1_render(256, 30_000_000); if (rec) rec.push(new Float32Array(x.memory.buffer, x.fm1_out_l(), 256).slice()); } const k = x.fm1_usb_take(); if (k) { const d = new Uint8Array(x.memory.buffer, x.fm1_usb_out(), k).slice(), v = new DataView(d.buffer); for (let i = 0; i < k; ) { const n = v.getUint32(i, true); link.heard(d.subarray(i + 4, i + 4 + n)); i += 4 + n; } } await new Promise(setImmediate); } })();
   const wait = async ms => { const t = x.fm1_ms() + ms; while (x.fm1_ms() < t) await new Promise(setImmediate); }, tap = async k => { x.fm1_key(k, 1); await wait(70); x.fm1_key(k, 0); await wait(200); };
   const live = (...a) => link.ask(15, a), notes = (t, p, l) => link.ask(12, [t, p, 0, 0, ...w16(16), l.length, ...l.flatMap(([s, n, len = 94, v = 100]) => [...w16(s * 96), ...w16(len), n, v])]);
   /* your own: a sample in slot 2, an FM patch */
-  const smp = sample(); await link.busy(13, [1, 1]); for (let o = 0; o < smp.d.length; o += 380) await link.busy(13, [2, 1, ...w32(o), ...smp.d.subarray(o, o + 380)]); await link.busy(13, [3, 1, ...smp.h]); await wait(600);
-  const slot = await fm.read(SAMPLE, null, 1); check(slot.length === 512 + smp.d.length && crc32(slot.subarray(512)) === crc32(smp.d), "your sample read back from the FM-1, byte for byte");
+  const smp = sample(); await fm.sendSample(1, smp); const slot = await fm.read(SAMPLE, null, 1); check(Buffer.compare(slot, smp) === 0, "your sample read back from the FM-1, byte for byte");
   const fmb = new Uint8Array(16 + 27 * 128); fmb.set([0x53, 0x33, 0x46, 0x36, 1, 0, 27, 0, 1]); { const v = fmb.subarray(16); for (let o = 0; o < 6; o++) v.set([95, 60, 40, 70, 99, 80, 60, 0, 0, 0, 0, 0, 0, 0, o & 1 ? 99 : 70, o & 1 ? 2 : 4 + o * 2, 0], o * 17); v.set([99, 99, 99, 99, 50, 50, 50, 50, 4, 14, 35, 0, 0, 0, 0, 24], 102); [..."WOBBLE    "].forEach((c, i) => { v[118 + i] = c.charCodeAt(0); }); }
   new DataView(fmb.buffer).setUint32(12, crc32(fmb.subarray(16)), true); await fm.writeBank(0, fmb);
   /* the song: 5 tracks, the effects, a mute, patterns that change */
@@ -65,7 +59,8 @@ async function alone(check, mod, files, f) {
   const M = left(a.data), rms = (v, i, n) => { let s = 0; for (let k = i; k < i + n; k++) s += v[k] * v[k]; return Math.sqrt(s / n); }; check(secs > f.seconds + .3 && rms(M, M.length - 4410, 4410) < 1e-4, "the last echoes die away: " + (secs - f.seconds).toFixed(1) + " s after the last bar"); check(a.trouble === 0, "nothing went wrong in it");
   const st = []; for (const s of f.stems) st.push(await render(mod, files, { stem: s })); check(st.every(s => s.trouble === 0 && s.peak > .01), "every stem has sound, and none touches the limiter");
   const sum = await render(mod, files, { stem: SUM }); await level([...st, sum]); const S = left(sum.data), l = st.map(s => left(s.data)); let e = 0, m = 0; for (let i = 0; i < S.length; i++) { let v = 0; for (const s of l) v += s[i] || 0; e += (v - S[i]) ** 2; m += S[i] ** 2; }
-  check(db(e / m) < -45, "the stems add up to the song: the difference " + db(e / m).toFixed(1) + " dB"); check([...st, sum].every(s => { for (let i = 2; i < s.data.length; i += 3) if ((s.data[i] === 127 && s.data[i - 1] === 255 && s.data[i - 2] === 255) || (s.data[i] === 128 && !s.data[i - 1] && !s.data[i - 2])) return false; return true; }), "none clips");
+  check(db(e / m) < -45, "the stems add up to the song: the difference " + db(e / m).toFixed(1) + " dB"); { const was = st.map(s => s.data.slice()), long = Math.max(...st.map(s => s.frames)); await even(st); check(st.every((s, i) => s.frames === long && s.data.length === 6 * long && Buffer.compare(s.data.subarray(0, was[i].length), was[i]) === 0 && s.data.subarray(was[i].length).every(b => !b)), "every stem is as long as the longest, " + (long / RATE).toFixed(2) + " s; silence after the others (" + was.map(d => (d.length / 6 / RATE).toFixed(2)).join(" ") + ")"); }
+  check([...st, sum].every(s => { for (let i = 2; i < s.data.length; i += 3) if ((s.data[i] === 127 && s.data[i - 1] === 255 && s.data[i - 2] === 255) || (s.data[i] === 128 && !s.data[i - 1] && !s.data[i - 2])) return false; return true; }), "none clips");
   /* the drums alone: the kick of the first beat of bars 1 and 3, as far apart as the tempo says */
   const D = l[f.stems.indexOf(3)], bar = 240 / f.bpm * RATE, near = (i, w) => { let c = [-1, 0]; for (let k = -w; k <= w; k++) { let p = 0; for (let j = 0; j < 3000; j++) p += (D[i + k + j] || 0) * D[Math.round(first) + j]; if (p > c[0]) c = [p, k]; } return c[1]; }, first = 2 * bar, off = near(Math.round(3 * bar), 300);
   check(Math.abs(off) <= 64, "a bar later, to the sample: " + off + " off (a block is 64)");
@@ -74,7 +69,7 @@ async function alone(check, mod, files, f) {
 /* what the app may be given */
 async function other(check) {
   const mod = await engine(); try { execFileSync("sh", [at("render.sh"), "--check"], { stdio: "pipe" }); check(true, "sloop.wasm was made from this firmware"); } catch { check(false, "sloop.wasm was made from this firmware: run sh tools/dev/render.sh"); }
-  const F = await start(workerData), { x, run } = F; x.fm1_usb_plug(); run(4000); let alive = true; const link = new Link(b => { const p = x.fm1_alloc(b.length); new Uint8Array(x.memory.buffer, p, b.length).set(b); x.fm1_usb_send(p, b.length); }, 8000), fm = new FM1(link);
+  const F = await start(workerData), { x, run } = F; x.fm1_usb_plug(); run(4000); let alive = true; const link = new Link(b => { const p = x.fm1_alloc(b.length); new Uint8Array(x.memory.buffer, p, b.length).set(b); x.fm1_usb_send(p, b.length); }, pace.patience(8000)), fm = new FM1(link);
   (async () => { while (alive) { run(6); const k = x.fm1_usb_take(); if (k) { const d = new Uint8Array(x.memory.buffer, x.fm1_usb_out(), k).slice(), v = new DataView(d.buffer); for (let i = 0; i < k; ) { const n = v.getUint32(i, true); link.heard(d.subarray(i + 4, i + 4 + n)); i += 4 + n; } } await new Promise(setImmediate); } })();
   for (let t = 0; t < 5; t++) for (let k = 0; k < 8; k++) await link.ask(12, [t, k, 0, 0, ...w16(16), 0]);
   const none = await facts(mod, { project: await fm.read(NOW) }); check(none.stems.length === 0 && none.bars === 0, "an empty project: nothing to export");

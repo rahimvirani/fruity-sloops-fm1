@@ -40,6 +40,10 @@ export async function level(l, breathe = null) {
   for (const { data: d } of l) { await breathe?.(); for (let i = 0; i < d.length; i += 3) { let v = Math.round(((d[i] | d[i + 1] << 8 | d[i + 2] << 16) << 8 >> 8) * ROOM * g); v = v > 8388607 ? 8388607 : v < -8388608 ? -8388608 : v; d[i] = v; d[i + 1] = v >> 8; d[i + 2] = v >> 16; } }
   return -20 * Math.log10(g);
 }
+/* stems, all as long as the longest: each ends when its own echo has died away, and silence is put after the others */
+export async function even(l, breathe = null) {
+  const n = Math.max(...l.map(s => s.data.length)); for (const s of l) if (s.data.length < n) { const d = s.data; s.data = d.byteOffset + n <= d.buffer.byteLength ? new Uint8Array(d.buffer, d.byteOffset, n).fill(0, d.length) : new Uint8Array(n); if (s.data.buffer !== d.buffer) s.data.set(d); s.frames = n / 6; await breathe?.(); }
+}
 export function wavHead(bytes) {
   const h = new Uint8Array(44), v = new DataView(h.buffer), s = (o, t) => { for (let i = 0; i < 4; i++) h[o + i] = t.charCodeAt(i); };
   s(0, "RIFF"); v.setUint32(4, 36 + bytes, true); s(8, "WAVE"); s(12, "fmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 2, true);

@@ -30,7 +30,8 @@ under **On My iPhone > Fruity Sloops**.
 
     Projects/NAME/2026-12-30 14.05.12 1a2b3c4d.s3p    a project, as SLOOP's web editor saves one
     Sounds/2026-12-30 14.05.12 1a2b3c4d.s3b           your sounds, FM patches and drum kits
+    Samples/NAME 1a2b3c4d.fsmp                        a sample, as the FM-1 keeps it in a slot
     Export/NAME/NAME.wav, Export/NAME stems/...       the WAV files you made
 
-The files are all there is: one renamed or added in the Files app shows up in the app. Your samples are not backed up yet
-(docs/BACKLOG.md, 15).
+The files are all there is: one renamed or added in the Files app shows up in the app. Samples are
+read back from Fruity Sloops only: SLOOP 3's own firmware cannot send them.

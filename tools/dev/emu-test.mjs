@@ -6,6 +6,7 @@ import { spawn } from "node:child_process";
 import { mkdirSync, rmSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
+import pace from "./pace.cjs";
 const root = fileURLToPath(new URL("../../", import.meta.url)), EMU = path.join(root, ".dev/fm1-emu/target/release/fm1-live");
 const OUT = path.join(root, "build/emu"), LIVE = 15, TEMPO = 1333;
 let fails = 0; const check = (c, w) => { console.log((c ? "ok   " : "FAIL ") + w); if (!c) fails++; };
@@ -22,11 +23,11 @@ function run(dir, chip, mode, ms, keys, usb) {
 }
 async function chip(name, id) {
   const dir = path.join(OUT, id); for (const d of [dir, dir + "-sound"]) rmSync(d, { recursive: true, force: true });
-  const c_ = run(dir + "-sound", id, "--bench", 8000, "5000:PLAY,5100:PLAY^", []);
+  const sound = () => run(dir + "-sound", id, "--bench", 8000, "5000:PLAY,5100:PLAY^", []), c_ = pace.JOBS >= 4 ? sound() : null;
   /* SAVE (the song), SAVE (the project), KNOB 1: as host/twin.c proj_save_keys */
   const a = await run(dir, id, "--shot", 9000, "5500:SAVE,5580:SAVE^,5760:SAVE,5840:SAVE^,6000:e2:+1", [[5200, 13, TEMPO & 255, TEMPO >> 8, 255]]);
   const b = await run(dir, id, "--shot", 6500, "5000:PLAY,5100:PLAY^", [[6000, 0]]);
-  const c = await c_;
+  const c = await (c_ || sound());
   const j = JSON.parse(readFileSync(path.join(dir + "-sound", "bench.json"))), raw = readFileSync(path.join(dir + "-sound", "sound.raw"));
   let pk = 0; for (let i = 0; i + 1 < raw.length; i += 2) pk = Math.max(pk, Math.abs(raw.readInt16LE(i)));
   const bpm = l => l && l[2] | l[3] << 8;
@@ -37,5 +38,5 @@ async function chip(name, id) {
   check(pk > 1000, name + ": it sounds (peak " + pk + " of 32767)");
   check(c.code === 0 && j.starvedHalves === 0, name + ": no late sound at 360 MHz (" + j.starvedHalves + ")");
 }
-await Promise.all([chip("older chip (P25Q80)", "p25q80"), chip("newer chip (UC25HQ80)", "uc25hq80")]);
+await pace.each([["older chip (P25Q80)", "p25q80"], ["newer chip (UC25HQ80)", "uc25hq80"]].filter(([n]) => pace.wanted(n)), a => chip(...a));
 console.log("emulator test: " + fails + " failed"); process.exit(fails ? 1 : 0);
