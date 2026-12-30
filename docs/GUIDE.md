@@ -1,18 +1,19 @@
-# SLOOP 3: the guide
+# Fruity Sloops: the guide
 
-> **SLOOP 3 is a public beta.** It was rewritten from scratch: a new sound engine, a new sequencer and a new
-> interface. It is being tested on real FM-1s now. Expect bugs, keep backups, and please
-> [report what you find](https://github.com/isod89/sloop3-fm1/issues). Prefer the tried and tested version?
-> SLOOP 2.8 stays at [github.com/isod89/sloop-fm1](https://github.com/isod89/sloop-fm1).
+> **Not released yet. Please don't install it:** it has not been tried on a real FM-1.
+> Found something wrong? [Tell us here](https://github.com/rahimvirani/fruity-sloops-fm1/issues), not SLOOP's author.
 
-SLOOP 3 plays like SLOOP 2.8.5: the same buttons, the same layers, the same sounds. This guide says how to install
-it, what it takes over from SLOOP 2.8, and what is new or has moved. The screen is in English.
+Fruity Sloops is a fork of [SLOOP 3](https://github.com/isod89/sloop3-fm1) by isod89, and this is SLOOP 3's guide with
+our changes in it. Where it says SLOOP 3, the same is true here. The buttons and layers are those of SLOOP 3 and
+SLOOP 2.8.5. The guide says how to install it, what it takes over from SLOOP 2.8, and what is new or has moved. The
+screen is in English.
 
 ## Installing
 
-Open **[isod89.github.io/sloop3-fm1](https://isod89.github.io/sloop3-fm1/)** in Chrome or Edge (or the
-`installer-sloop3-*.html` of a [release](https://github.com/isod89/sloop3-fm1/releases), opened from your disk). It
-is a guided page, in English or French, that takes you through five steps, one at a time:
+Once it is released, our installer page will be at `rahimvirani.github.io/fruity-sloops-fm1`, for Chrome or Edge.
+([SLOOP's own installer](https://isod89.github.io/sloop3-fm1/) puts SLOOP 3 on the FM-1, not this.) If your FM-1 has the
+newer flash chip (UC25HQ80), wait: step 2 is not known to be safe there. The page takes you through five steps, in
+English or French, one at a time:
 
 1. **Before you start.** What a beta means, and what you need: the FM-1, a USB data cable, Chrome or Edge.
 2. **The safety net: m-bootloader, once.** SLOOP 3 is installed only through
@@ -34,7 +35,7 @@ is a guided page, in English or French, that takes you through five steps, one a
    version and chip key.
 4. **Back up.** The whole flash, 1 MB, as a file in your downloads (`fm1-backup-….bin`). Nothing is written. Already
    have a full backup from M-Flasher? Tick the box and go on.
-5. **Install SLOOP 3.** About a minute: the FM-1 checks the whole package, then writes it. It restarts on SLOOP 3.
+5. **Install.** About a minute: the FM-1 checks the whole package, then writes it. It restarts on Fruity Sloops.
    Turn MASTER up gently.
 
 Nothing is erased until the whole package has been read and checked. If an install stops while writing, the FM-1
@@ -299,8 +300,8 @@ another set's sound: fixed in 3.3.1.
 
 ## The web editor
 
-Open **[isod89.github.io/sloop3-fm1/editor.html](https://isod89.github.io/sloop3-fm1/editor.html)** (or
-`editor-sloop3.html` from a release) in Chrome or Edge, connect the FM-1 running SLOOP 3 by USB, **Connect**. The
+Open **[SLOOP 3's web editor](https://isod89.github.io/sloop3-fm1/editor.html)**, which works with this firmware too (or
+`web/editor.html` from this repository), in Chrome or Edge, connect the FM-1 running SLOOP 3 by USB, **Connect**. The
 tabs on the left, FR / EN, **view: essentials / all**, **full screen** at the top; a **?** on each card explains it.
 
 - **LIVE**: the FM-1 played from here, like SLOOP 2.8.5's editor LIVE.

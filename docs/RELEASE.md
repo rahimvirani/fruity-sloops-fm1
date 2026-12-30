@@ -42,7 +42,7 @@ Everything so far ran on an emulated FM-1. Do these in order, and stop at the fi
 
 ## 2. Decide
 
-- [ ] The final name. It is in `web/brand.json`, the start picture, the apps and the docs
+- [x] The final name: **Fruity Sloops** (2026-12-30)
 - [ ] SLOOP's author knows about the fork and is happy with how it is credited. The App Store also needs their written
       permission, since Apple's terms and GPL-3.0 do not fit together
 - [ ] Where every sound comes from ([credits](../assets/CREDITS-SAMPLES.txt)), confirmed by the maker for the hub's card
@@ -50,13 +50,12 @@ Everything so far ran on an emulated FM-1. Do these in order, and stop at the fi
 ## 3. Make the release
 
 1. `web/brand.json`: the version, and `"released": true`. The yellow "test build" bar goes away.
-2. The README: the "In development" box and "Please don't install" out, the install link in.
+2. The README and `docs/GUIDE.md`: the "In development" and "Not released yet" boxes out, the install and editor links in.
 3. Build everything: `sh fw/build.sh`. It runs the installer's and the editor's tests too.
 4. All of GitHub's checks green on `main`: tests, iPhone app, Android app.
 5. A **pre-release** on GitHub, tag `v1.0-beta.1`, with `installer-fm1.html`, `fw.area`, `editor.html`, the signed Android
    APK and their SHA-256 sums. Notes: below.
-6. Settings > Pages > Source: **GitHub Actions**. Never "Deploy from a branch": the `index.html` at the top of this
-   repository is still SLOOP 3's own installer.
+6. Settings > Pages > Source: **GitHub Actions**, not "Deploy from a branch": the pages are built, not kept in the repository.
 7. Actions > **Web site** > Run workflow. It refuses while `released` is false.
 8. Open the three pages on another computer, and install from the public page once.
 
