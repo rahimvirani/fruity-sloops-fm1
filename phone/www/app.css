@@ -50,4 +50,18 @@
 .fs dialog::backdrop{background:#0b0e10aa}
 .fs dialog form{display:grid;gap:14px}
 .fs input[type=text]{font:600 17px Inter,-apple-system,system-ui,sans-serif;color:var(--ink);background:var(--well);border:0;border-radius:7px;padding:12px;width:100%}
+.fs .pick{display:flex;gap:3px;background:var(--well);border-radius:8px;padding:3px}
+.fs .pick button{flex:1;background:none;box-shadow:none;color:var(--dim);border-radius:6px;min-height:44px}
+.fs .pick button[aria-checked=true]{background:var(--key);color:var(--ink);box-shadow:inset 0 2px 0 rgba(255,255,255,.14),inset 0 -2px 0 rgba(0,0,0,.35)}
+.fs .stems{display:grid;gap:6px}
+.fs .stems button{display:flex;align-items:center;gap:12px;text-align:left;background:var(--row);box-shadow:none;color:var(--c)}
+.fs .stems i{width:14px;height:14px;border-radius:50%;background:var(--well);flex:none}
+.fs .stems [aria-checked=true] i{background:var(--gr);box-shadow:0 0 7px #a5e65a99}
+.fs .stems [aria-checked=false]{color:var(--dim)}
+.fs .big{min-height:54px;font-size:18px}
+.fs .wavs{list-style:none;display:grid;gap:6px}
+.fs .wavs li{display:flex;align-items:center;gap:12px;margin:0;font-size:15px;overflow-wrap:anywhere}
+.fs .wavs button{flex:none;width:46px;padding:0;display:grid;place-items:center}
+.fs select{font:700 18px Inter,-apple-system,system-ui,sans-serif;color:var(--ink);background:var(--key);border:0;border-radius:7px;min-height:46px;padding:0 10px;flex:1;min-width:0;text-overflow:ellipsis}
+.fs select:focus-visible{outline:3px solid var(--gr);outline-offset:2px}
 @media(min-width:700px){.fs .view{padding-inline:max(12px,calc(50% - 320px))}}

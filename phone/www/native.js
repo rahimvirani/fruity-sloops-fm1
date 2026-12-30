@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Fruity Sloops: the iPhone app's side of the page (phone/ios). Safari has no Web MIDI: the app's own USB is given to the
 // page as Web MIDI, so the rest is the same everywhere. Its files are real ones, which the Files app shows. Elsewhere: nothing.
-//   to the app:   webkit.messageHandlers.fs.postMessage({ op, ... }) -> a promise (FSBridge.swift)
+//   to the app:   webkit.messageHandlers.fs.postMessage({ op, ... }) -> a promise (Bridge.swift)
 //   from the app: fsNative.ports([{ id, name, dir }]), fsNative.midi(id, base64)
-const h = globalThis.webkit?.messageHandlers?.fs;
+const h = globalThis.webkit?.messageHandlers?.fs, BIT = 3 << 20;   /* (a long file goes over in pieces) */
 export const b64 = d => { let s = ""; for (let i = 0; i < d.length; i += 8192) s += String.fromCharCode(...d.subarray(i, i + 8192)); return btoa(s); };
 export const un64 = t => Uint8Array.from(atob(t), c => c.charCodeAt(0));
 /* CoreMIDI gives a long message in pieces: put together again, and other messages let through whole */
@@ -29,8 +29,9 @@ if (h && !globalThis.fsNative) {
     access.onstatechange?.({});
   };
   globalThis.fsNative = {
-    ports: set, midi: (id, t) => inputs.get(id)?.(un64(t)), share: (path, name) => call("share", { path, name }), awake: on => { call("awake", { on }).catch(() => {}); },
-    store: { kind: "files", list: () => call("list"), read: async path => un64(await call("read", { path })), write: (path, d) => call("write", { path, data: b64(d) }), remove: path => call("remove", { path }), move: (from, to) => call("move", { from, to }) },
+    ports: set, midi: (id, t) => inputs.get(id)?.(un64(t)), share: l => call("share", { files: l }),          /* [{ path, name }]: the share sheet, with all of them */
+     awake: on => { call("awake", { on }).catch(() => {}); },
+    store: { kind: "files", list: () => call("list"), read: async path => un64(await call("read", { path })), write: async (path, d) => { for (let o = 0; !o || o < d.length; o += BIT) await call("write", { path, data: b64(d.subarray(o, o + BIT)), more: o > 0 }); }, remove: path => call("remove", { path }), move: (from, to) => call("move", { from, to }) },
   };
   navigator.requestMIDIAccess = async () => { set(await call("midi")); return access; };
 }

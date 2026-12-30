@@ -31,14 +31,20 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply, WKURLSchemeHandle
             case "write":
                 let to = try place(text(q, "path"))
                 try files.createDirectory(at: to.deletingLastPathComponent(), withIntermediateDirectories: true)
-                try bytes(q).write(to: to, options: .atomic); replyHandler(true, nil)
+                if q["more"] as? Bool == true {                          // (a long file, the pieces after its first)
+                    let f = try FileHandle(forWritingTo: to); defer { try? f.close() }
+                    try f.seekToEnd(); try f.write(contentsOf: bytes(q))
+                } else { try bytes(q).write(to: to, options: .atomic) }
+                replyHandler(true, nil)
             case "remove":
                 let at = try place(text(q, "path")); try files.removeItem(at: at); tidy(at); replyHandler(true, nil)
             case "move":
                 let from = try place(text(q, "from")), to = try place(text(q, "to"))
                 try files.createDirectory(at: to.deletingLastPathComponent(), withIntermediateDirectories: true)
                 try files.moveItem(at: from, to: to); tidy(from); replyHandler(true, nil)
-            case "share": try share(place(text(q, "path")), as: text(q, "name")) { replyHandler(true, nil) }
+            case "share":
+                guard let l = q["files"] as? [[String: Any]] else { throw Failure("Nothing to share") }
+                try share(l.map { (try place(text($0, "path")), try text($0, "name")) }) { replyHandler(true, nil) }
             default: replyHandler(nil, "Not understood: " + op)
             }
         } catch { replyHandler(nil, error.localizedDescription) }
@@ -51,7 +57,7 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply, WKURLSchemeHandle
     /* a path of the library, never outside it */
     private func place(_ path: String) throws -> URL {
         let p = path.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
-        guard path == ".library.json" || (p.count > 1 && ["Projects", "Sounds"].contains(p[0]) && !p.contains { $0.isEmpty || $0 == "." || $0 == ".." }) else { throw Failure("Not a file of the library: " + path) }
+        guard path == ".library.json" || (p.count > 1 && ["Projects", "Sounds", "Export"].contains(p[0]) && !p.contains { $0.isEmpty || $0 == "." || $0 == ".." }) else { throw Failure("Not a file of the library: " + path) }
         return p.reduce(home) { $0.appendingPathComponent($1) }
     }
     private func list() throws -> [[String: Any]] {
@@ -60,18 +66,18 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply, WKURLSchemeHandle
             return a?[.type] as? FileAttributeType == .typeRegular ? ["path": p, "size": a?[.size] as? Int ?? 0] : nil
         }
     }
-    /* a project's folder goes with its last file */
+    /* a project's folder goes with its last file, and an export's */
     private func tidy(_ gone: URL) {
         let d = gone.deletingLastPathComponent()
-        guard d.deletingLastPathComponent().lastPathComponent == "Projects", let l = try? files.contentsOfDirectory(atPath: d.path), l.allSatisfy({ $0 == ".DS_Store" }) else { return }
+        guard ["Projects", "Export"].contains(d.deletingLastPathComponent().lastPathComponent), let l = try? files.contentsOfDirectory(atPath: d.path), l.allSatisfy({ $0 == ".DS_Store" }) else { return }
         try? files.removeItem(at: d)
     }
-    private func share(_ file: URL, as name: String, done: @escaping () -> Void) throws {
+    private func share(_ l: [(URL, String)], done: @escaping () -> Void) throws {
         guard var on = web?.window?.rootViewController else { throw Failure("Try again in a moment") }
         while let up = on.presentedViewController { on = up }
-        let dir = files.temporaryDirectory.appendingPathComponent(UUID().uuidString), copy = dir.appendingPathComponent(name.replacingOccurrences(of: "/", with: " "))
-        try files.createDirectory(at: dir, withIntermediateDirectories: true); try files.copyItem(at: file, to: copy)
-        let s = UIActivityViewController(activityItems: [copy], applicationActivities: nil)
+        let dir = files.temporaryDirectory.appendingPathComponent(UUID().uuidString); try files.createDirectory(at: dir, withIntermediateDirectories: true)
+        let copies = try l.map { file, name in let to = dir.appendingPathComponent(name.replacingOccurrences(of: "/", with: " ")); try files.copyItem(at: file, to: to); return to }
+        let s = UIActivityViewController(activityItems: copies, applicationActivities: nil)
         s.completionWithItemsHandler = { [files] _, _, _, _ in try? files.removeItem(at: dir); done() }
         if let v = web { s.popoverPresentationController?.sourceView = v; s.popoverPresentationController?.sourceRect = CGRect(x: v.bounds.midX, y: v.bounds.maxY - 80, width: 1, height: 1) }   // (an iPad asks where)
         on.present(s, animated: true)

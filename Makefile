@@ -65,7 +65,7 @@ build/demo: host/demo.c app/demo_song.c app/demo_song.h $(ENGINE) engine/engine.
 clean:
 	rm -rf build
 # Fruity Sloops (2026-12-29): the firmware with no FM-1 (docs/EMULATOR.md)
-.PHONY: dev-setup emu emu-test emu-web-test app-test
+.PHONY: dev-setup emu emu-test emu-web-test app-test render
 dev-setup:
 	sh tools/dev/setup.sh
 emu:
@@ -79,6 +79,9 @@ emu-test:
 emu-web-test:
 	node tools/dev/web-test.cjs
 # the phone app (phone/www) against the emulated FM-1, both chips: its code alone, then in a phone-sized browser
+render:
+	sh tools/dev/render.sh
 app-test:
 	node tools/dev/app-test.mjs
 	node tools/dev/app-web-test.cjs
+	node tools/dev/export-test.mjs

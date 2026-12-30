@@ -31,10 +31,12 @@ spare. The page shows its speed. Under 100 %, the sound breaks up: that is the c
 |---|---|
 | `make emu-test` | The firmware at the real 360 MHz, on both flash chips: starts, USB, saves, restarts with the save, plays with no late sound; chords, the Playlist, then every page and layer opened as it plays |
 | `make emu-web-test` | The browser FM-1 with the web editor, on both chips (needs Playwright with Chromium) |
-| `make app-test` | The phone app (`phone/www`): its code against the emulated FM-1, then the app itself in a phone-sized browser, on both chips |
+| `make app-test` | The phone app (`phone/www`): its code against the emulated FM-1, then the app itself in a phone-sized browser, then its WAV files against what the emulated FM-1 plays, on both chips |
 | `make test`, `make twin` | SLOOP's own PC tests |
 
-After a change to the firmware: `PI32V2_LLVM=$PWD/.dev/toolchain/bin sh fw/build.sh`, then `make emu-test`.
+After a change to the firmware: `PI32V2_LLVM=$PWD/.dev/toolchain/bin sh fw/build.sh`, then `make emu-test`. The phone app's
+WAVs come from a copy of the firmware (`phone/www/sloop.wasm`): `make render` makes it again (clang and wasm-ld needed), and
+`make app-test` fails while it is old.
 
 ## What it cannot tell
 

@@ -4,6 +4,7 @@ It does what the FM-1 cannot: keeps its projects and sounds safe, and moves them
 
 - `www/` is the app: a web page, plain JavaScript modules, no build step, no library. Chrome on Android and on a computer
   gives it USB by itself (Web MIDI).
+- `render/` makes the WAV files' sound: the firmware itself, compiled to WebAssembly (`www/sloop.wasm`, `make render`).
 - `ios/` is the iPhone app around it. Safari has no Web MIDI, so three Swift files give the page the FM-1 over USB, real
   files and the share sheet.
 
@@ -29,6 +30,7 @@ under **On My iPhone > Fruity Sloops**.
 
     Projects/NAME/2026-12-30 14.05.12 1a2b3c4d.s3p    a project, as SLOOP's web editor saves one
     Sounds/2026-12-30 14.05.12 1a2b3c4d.s3b           your sounds, FM patches and drum kits
+    Export/NAME/NAME.wav, Export/NAME stems/...       the WAV files you made
 
 The files are all there is: one renamed or added in the Files app shows up in the app. Your samples are not backed up yet
 (docs/BACKLOG.md, 15).

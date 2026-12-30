@@ -27,6 +27,7 @@ struct Page: UIViewRepresentable {
         w.backgroundColor = .clear
         #if DEBUG
         w.isInspectable = true                                  // (Safari on the Mac: Develop > the iPhone)
+        if let js = ProcessInfo.processInfo.environment["FS_RUN"] { DispatchQueue.main.asyncAfter(deadline: .now() + 5) { w.evaluateJavaScript(js) } }   // (the Mac build's test)
         #endif
         context.coordinator.web = w
         w.load(URLRequest(url: URL(string: Bridge.scheme + "://app/index.html")!))

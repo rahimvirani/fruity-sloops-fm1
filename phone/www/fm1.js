@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Fruity Sloops: what the phone app asks of an FM-1: its project, its sounds, read and written.
 import { ED, NONE, BUSY, u16, u32, w16, w32, str, crc32, sleep } from "./midi.js";
-export const SAVED = 0, SOUNDS = 1, NOW = 2;             /* the files of READ */
+export const SAVED = 0, SOUNDS = 1, NOW = 2, SAMPLE = 3; /* the files of READ (SAMPLE: 4 slots, Fruity Sloops's) */
 const FM6 = 16 + 27 * 128, KIT = 4 + 16 * 22, SYN = 16 + 4 * KIT;   /* app/xbank.h */
 export const TRACKS = [0, 1, 2, 4, 3], DRUMS = 3;       /* the tracks in the order the FM-1 shows them: synths 1-4, drums 5 */
 
@@ -14,16 +14,16 @@ export class FM1 {
   }
   stop() { return this.live(5, 0); }
   /* a file's length and CRC alone; null: there is none */
-  async mark(kind) { try { const b = await this.link.busy(ED.READ, [kind, 0, ...w32(0), ...w16(0)]); return { len: u32(b, 6), crc: u32(b, 10) }; } catch (e) { if (e.code === NONE) return null; throw e; } }
-  async read(kind, part) {
+  async mark(kind, slot = 0) { try { const b = await this.link.busy(ED.READ, [kind, slot, ...w32(0), ...w16(0)]); return { len: u32(b, 6), crc: u32(b, 10) }; } catch (e) { if (e.code === NONE) return null; throw e; } }
+  async read(kind, part, slot = 0) {
     for (let tries = 3; ; ) {
       let off = 0, total = 1, crc = 0, buf = null;
       while (off < total) {
-        const b = await this.link.busy(ED.READ, [kind, 0, ...w32(off), ...w16(384)]), d = b.slice(14);
+        const b = await this.link.busy(ED.READ, [kind, slot, ...w32(off), ...w16(384)]), d = b.slice(14);
         total = u32(b, 6); crc = u32(b, 10); if (!buf || buf.length !== total) { if (buf) break; buf = new Uint8Array(total); }
         if (!d.length) break; buf.set(d.slice(0, total - off), off); off += d.length; part?.(Math.min(1, off / total));
       }
-      if (buf && off >= total && crc32(buf) === crc) return buf;
+      if (buf && off >= total && crc32(kind === SAMPLE ? buf.subarray(512) : buf) === crc) return buf;
       if (!--tries) throw Object.assign(new Error("The FM-1 changed while it was read"), { moved: true });   /* (someone plays it) */
     }
   }
