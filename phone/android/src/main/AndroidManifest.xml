@@ -16,7 +16,7 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-        <!-- "Save to Downloads" in the share sheet, which Android does not have by itself -->
+        <!-- "Downloads" in the share sheet, which Android does not have by itself -->
         <activity android:name=".SaveActivity" android:exported="false" android:label="@string/save" android:icon="@drawable/save" android:theme="@android:style/Theme.NoDisplay" android:excludeFromRecents="true" android:taskAffinity="" />
         <!-- the files being shared, for the app they are given to -->
         <provider android:name=".Shared" android:authorities="${applicationId}.shared" android:exported="false" android:grantUriPermissions="true" />

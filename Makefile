@@ -83,6 +83,7 @@ emu-web-test:
 render:
 	sh tools/dev/render.sh
 app-test:
+	node tools/dev/ports-test.mjs
 	node tools/dev/app-test.mjs
 	node tools/dev/app-web-test.cjs
 	node tools/dev/samples-web-test.cjs

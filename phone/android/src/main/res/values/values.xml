@@ -2,7 +2,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <resources>
     <string name="app">Fruity Sloops</string>
-    <string name="save">Save to Downloads</string>
+    <string name="save">Downloads</string>
     <color name="panel">#2d353b</color>
     <style name="App" parent="@android:style/Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/panel</item>

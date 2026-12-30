@@ -16,18 +16,18 @@ export async function watch({ up, down, other }) {
     try { do { again = false;
       if (cur && !ports(midi.outputs).some(p => p.id === cur.out.id)) { const c = cur; cur = null; c.inp.onmidimessage = null; c.link.close(); down(); }
       if (cur) continue;
-      let why = null;
+      let why = null, mute = [];
       for (const out of ports(midi.outputs)) {
-        const inp = ports(midi.inputs).find(p => p.name === out.name) || ports(midi.inputs)[0]; if (!inp) continue;
+        const like = m => ports(m).filter(p => p.name === out.name), inp = like(midi.inputs)[like(midi.outputs).indexOf(out)] || ports(midi.inputs)[0]; if (!inp) continue;   /* (two of one name: each its own) */
         const link = new Link(d => out.send(d)), fm = new FM1(link); inp.onmidimessage = e => link.heard(e.data);
         try {
           await out.open?.(); await inp.open?.(); const info = await fm.info().catch(() => fm.info());
           if (info.proto < 2) { why = "This FM-1 has an older SLOOP 3 (" + info.ver + "). Update it, then plug it in again."; throw 0; }
           cur = { out, inp, link }; why = null; up({ fm, info }); break;
-        } catch { inp.onmidimessage = null; link.close(); why ||= "An FM-1 is plugged in, but it does not answer. It needs SLOOP 3 or Fruity Sloops."; }
+        } catch { inp.onmidimessage = null; link.close(); mute.push(out.id); why ||= "An FM-1 is plugged in, but it does not answer. It needs SLOOP 3 or Fruity Sloops."; }
       }
       if (why !== told) { told = why; if (why || !cur) other(why); }
-      if (why) { clearTimeout(later); later = setTimeout(look, 3000); }          /* (still starting, perhaps: asked again) */
+      if (why) { clearTimeout(later); later = setTimeout(async () => { for (const id of mute) await window.fsNative?.afresh?.(id); look(); }, 3000); }          /* (still starting, perhaps: asked again) */
     } while (again); } finally { looking = false; }
   }
   midi.onstatechange = look; await look(); return look;

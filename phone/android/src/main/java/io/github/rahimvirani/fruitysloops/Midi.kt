@@ -12,6 +12,7 @@ import android.media.midi.MidiManager
 import android.media.midi.MidiOutputPort
 import android.media.midi.MidiReceiver
 import android.os.Handler
+import android.util.Log
 
 class Failure(text: String) : Exception(text)
 
@@ -21,12 +22,13 @@ class Midi(context: Context, private val main: Handler, private val changed: () 
     private class Open(val device: MidiDevice, val from: List<MidiOutputPort>)
     private val midi = context.getSystemService(MidiManager::class.java)
     private val there = LinkedHashMap<Int, Open>()
+    private val plugged = HashSet<Int>()                            // (opening one takes a while: it may be gone by then)
     private val to = HashMap<String, MidiInputPort>()               // (used by send too: locked)
     private var started = false
 
     private val watch = object : MidiManager.DeviceCallback() {
         override fun onDeviceAdded(d: MidiDeviceInfo) = open(d)
-        override fun onDeviceRemoved(d: MidiDeviceInfo) { close(d.id); changed() }
+        override fun onDeviceRemoved(d: MidiDeviceInfo) { Log.i(TAG, "${d.id} gone"); plugged.remove(d.id); close(d.id); changed() }
     }
 
     @Suppress("DEPRECATION")                                        // (the ones that took their place are Android 13's)
@@ -41,7 +43,14 @@ class Midi(context: Context, private val main: Handler, private val changed: () 
     fun stop() {
         if (started) midi?.unregisterDeviceCallback(watch)
         started = false
+        plugged.clear()
         there.keys.toList().forEach(::close)
+    }
+
+    /* one that does not answer: opened again from the start */
+    fun afresh(id: String) {
+        val d = there[id.substringBefore(':').toInt()]?.device?.info ?: return
+        Log.i(TAG, "${d.id} opened again"); close(d.id); open(d)
     }
 
     fun ports() = there.values.flatMap { o -> o.device.info.ports.map { Port(id(o.device.info, it), name(o.device.info, it), it.type == PortInfo.TYPE_INPUT) } }
@@ -55,9 +64,10 @@ class Midi(context: Context, private val main: Handler, private val changed: () 
     /* what is plugged in is listened to; which one is the FM-1, the page finds out. (Other apps' instruments: only the tests') */
     private fun open(d: MidiDeviceInfo) {
         if (d.type != MidiDeviceInfo.TYPE_USB && !BuildConfig.DEBUG) return
+        plugged.add(d.id)
         midi?.openDevice(d, { device ->
-            if (device == null) return@openDevice
-            if (!started || there.containsKey(d.id)) { device.close(); return@openDevice }
+            if (device == null) { Log.w(TAG, "${d.id} cannot be opened"); return@openDevice }
+            if (!started || d.id !in plugged || there.containsKey(d.id)) { device.close(); return@openDevice }
             val from = d.ports.filter { it.type == PortInfo.TYPE_OUTPUT }.mapNotNull { p ->
                 device.openOutputPort(p.portNumber)?.also { o ->
                     o.connect(object : MidiReceiver() {
@@ -70,6 +80,7 @@ class Midi(context: Context, private val main: Handler, private val changed: () 
             }
             there[d.id] = Open(device, from)
             for (p in d.ports) if (p.type == PortInfo.TYPE_INPUT) device.openInputPort(p.portNumber)?.let { synchronized(to) { to[id(d, p)] = it } }
+            Log.i(TAG, "${d.id} open: ${from.size} of ${d.outputPortCount} heard, ${synchronized(to) { to.keys.count { it.startsWith("${d.id}:") } }} of ${d.inputPortCount} to send to")
             changed()
         }, main)
     }
@@ -92,4 +103,5 @@ class Midi(context: Context, private val main: Handler, private val changed: () 
         val n = d.properties.getString(MidiDeviceInfo.PROPERTY_NAME) ?: d.properties.getString(MidiDeviceInfo.PROPERTY_PRODUCT) ?: ""
         return if (p.portNumber == 0) n else "$n ${p.portNumber + 1}"
     }
+    private companion object { const val TAG = "FruityMidi" }
 }

@@ -26,6 +26,7 @@ class Bridge(private val on: MainActivity, private val web: WebView, private val
         val q = JSONObject(question)
         when (val op = q.getString("op")) {
             "send" -> wire.execute { answer(n) { midi.send(bytes(q), q.getString("id")); true } }
+            "afresh" -> main.post { answer(n) { midi.afresh(q.getString("id")); true } }
             "midi" -> main.post { answer(n) { midi.start(); ports() } }
             "awake" -> main.post { answer(n) { val f = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON; if (q.optBoolean("on")) on.window.addFlags(f) else on.window.clearFlags(f); true } }
             else -> disk.execute { answer(n) { when (op) {

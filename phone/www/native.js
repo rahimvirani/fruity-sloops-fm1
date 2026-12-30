@@ -36,6 +36,7 @@ if (h && !globalThis.fsNative) {
   globalThis.fsNative = {
     answer: (k, v, wrong) => { const [ok, no] = asked.get(k) || []; asked.delete(k); if (wrong === undefined) ok?.(v); else no?.(new Error(wrong)); },
     ports: set, midi: (id, t) => inputs.get(id)?.(un64(t)), share: l => call("share", { files: l }),          /* [{ path, name }]: the share sheet, with all of them */
+    ...(droid && { afresh: id => call("afresh", { id }).catch(() => {}) }),                                  /* one that does not answer: opened again */
     awake: on => { call("awake", { on }).catch(() => {}); },
     store: { kind: "files", list: () => call("list"), read: async path => {
       if (!droid) return un64(await call("read", { path }));

@@ -60,7 +60,7 @@ const pic = n => fs.writeFileSync(path.join(OUT, n + '.png'), adb('exec-out', 's
     const card = n => app.getByRole('region', { name: n, exact: true }); await card('Acid night').getByRole('button', { name: /^Play / }).click(); await card('Acid night').getByRole('button', { name: /^Stop / }).waitFor(); await wait(1500); check(await card('Acid night').getByRole('button', { name: /^Stop / }).count() === 1 && await app.locator('.hint.bad').count() === 0, name + ': it plays here'); await card('Acid night').getByRole('button', { name: /^Stop / }).click();
 
     /* the share sheet, and Save to Downloads in it: one file, then several */
-    for (const [n, l] of [['Acid night', 1], ['Acid night stems', 5]]) { await card(n).getByRole('button', { name: 'Save or share' }).click(); await until(() => seen().some(n => /Save to Downloads/.test(n.text))); pic(chip + '-5-share-' + l); await touch(/Save to Downloads/);
+    for (const [n, l] of [['Acid night', 1], ['Acid night stems', 5]]) { await card(n).getByRole('button', { name: 'Save or share' }).click(); await until(() => seen().some(n => /^Downloads$/.test(n.text))); pic(chip + '-5-share-' + l); await touch(/^Downloads$/);
       const saved = await until(() => { const s = sh('ls "/sdcard/Download/Fruity Sloops" 2>/dev/null').split('\n').filter(s => /\.wav\s*$/.test(s)); return s.length === (l === 1 ? 1 : 6) && s; }); check(!!saved, name + ': ' + l + ' saved to Downloads: ' + (saved || []).map(s => s.trim()).join(', ')); await wait(1000); }
     check(Buffer.compare(adb('exec-out', 'cat "/sdcard/Download/Fruity Sloops/Acid night.wav"'), wav) === 0, name + ': whole');
 
@@ -79,10 +79,10 @@ const pic = n => fs.writeFileSync(path.join(OUT, n + '.png'), adb('exec-out', 's
     await btn('Sounds').click(); await btn(/^Record/).first().click(); await wait(500); await btn('Start recording').click(); await touch(/^(While using the app|Only this time)$/); await wait(2500); pic(chip + '-7-record'); check(await app.locator('.hint.bad').count() === 0 && /0:0[1-9]/.test(await app.locator('.lcd.big').textContent()), name + ': the microphone records: ' + await app.locator('.lcd.big').textContent()); await back(); await btn('Projects', { exact: true }).last().click();
 
     /* unplugged, plugged in again, then closed and opened */
-    adb('uninstall', FM1); await app.getByText('No FM-1 connected').waitFor(); check(!/KEEP_SCREEN_ON/.test(sh(`dumpsys window windows | grep -A30 "${APP}/"`)), name + ': unplugged: it says so, and the screen may go off');
+    adb('uninstall', FM1); await app.getByText('No FM-1 connected').waitFor(); const lit = () => sh(`dumpsys window windows | grep -A30 "${APP}/"`).split('\n').filter(l => /KEEP_SCREEN_ON/.test(l)); check(await until(() => !lit().length, 5000), name + ': unplugged: it says so, and the screen may go off ' + lit().map(l => l.trim()).join(' | '));
     adb('install', path.join(root, 'tools/dev/android-fm1/build/outputs/apk/debug/fm1-debug.apk')); await app.getByText(/On the FM.1 now/).waitFor(); check(true, name + ': plugged in again, found');
-    sh(`am force-stop ${APP}`); sh(`am start -W -n ${APP}/.MainActivity`); await open(); await app.getByText(/On the FM.1 now/).waitFor(); await hint('Its project and sounds are backed up'); check(await app.locator('.item').count() === 2, name + ': closed and opened: its projects, and the FM-1 plugged in already'); pic(chip + '-8-again');
+    await device.close(); sh(`am force-stop ${APP}`); await wait(1000); sh(`am start -W -n ${APP}/.MainActivity`); await wait(1500); [device] = await _android.devices(); device.setDefaultTimeout(LONG); await open(); await app.getByText(/On the FM.1 now/).waitFor(); await hint('Its project and sounds are backed up'); check(await app.locator('.item').count() === 2, name + ': closed and opened: its projects, and the FM-1 plugged in already'); pic(chip + '-8-again');
     check(!errors.length, name + ': no error in the page ' + errors.slice(0, 3).join(' | '));
-  } catch (e) { check(false, name + ': ' + String(e.stack || e).split('\n').slice(0, 6).join(' ')); try { pic(chip + '-failed'); } catch {} }
+  } catch (e) { check(false, name + ': ' + String(e.stack || e).split('\n').slice(0, 6).join(' ')); try { pic(chip + '-failed'); console.log(sh('logcat -d -v time -s FruityMidi:* MidiService:* MidiManager:* MidiDeviceServer:* AndroidRuntime:E | tail -60')); } catch {} }
   await device?.close().catch(() => {}); await fm.terminate();
 } console.log('Android app: ' + fails + ' failed'); process.exit(fails ? 1 : 0); })();
