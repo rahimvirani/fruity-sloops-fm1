@@ -52,6 +52,7 @@ run midiimp midiimp -                    # 3.4.0, Sam: notes from the editor (a 
 run arpall arpall -                      # 3.4.2, issue #22: ARP on every synth track, stopped and playing
 run chordrec chordrec -                  # 3.4.2, issues #28, #30: a SEL chord recorded whole, STRUM both ways
 run chordbtn chordbtn -                  # Fruity Sloops: the chord buttons under the fingers, held, locked, saved
+run playlist playlist -                  # Fruity Sloops: a song made on the Playlist, edited as it plays, saved
 run songeng songeng -                    # 3.4.2, issue #24: a song changing a track's engine: step 1 heard each bar
 run midi2 midi2 -                        # 3.4.2, Sam: every track's channel (CCs, bend, pedal, programs), MIDI LEARN of CC 1 / 11, the pressure, notes out, REMOTE, FX channel
 TWIN_BYTE_NS=500 TWIN_HALF_US=3000 TWIN_DRAW_US=1500 run savecrackle savecrackle -   # 3.4.3, Sam: no half late (a crackle) saving, opening, NEW, the pages, playing; a save that must erase waits for the stop

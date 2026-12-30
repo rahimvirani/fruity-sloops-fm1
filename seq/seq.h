@@ -90,6 +90,7 @@ typedef struct seq {
     seq_song_ev song[SEQ_SONG];
     uint16_t song_n, song_len;           /* entries; bars (0: no song) */
     uint8_t song_rec, song_play;
+    uint8_t song_re;                     /* (Fruity Sloops) edited: heard from the next bar */
     uint32_t song_start;                 /* the bar the song (or its recording) started on */
     uint16_t song_from;                  /* (3.4.2, issue #27) the song's bar it starts from (a LINE's first) */
     uint8_t swing;                       /* every track's swing, 0 (straight) .. 100 (a pair played 75 / 25) */
@@ -185,6 +186,11 @@ int seq_song_set_len(seq_t *s, int i, int bars);
 void seq_song_set_pat(seq_t *s, int i, int trk, int pat);
 void seq_song_set_count(seq_t *s, int n);
 int seq_song_at(const seq_t *s);
+/* (Fruity Sloops) the Playlist: a section put in at i, bars long (those from i on move right; 0: no room); section i out;
+ * a track's clip in it on or off (trk < 0: every track's) */
+int seq_song_insert(seq_t *s, int i, const seq_song_ev *e, int bars);
+void seq_song_delete(seq_t *s, int i);
+void seq_song_clip(seq_t *s, int i, int trk, int on);
 /* history */
 int seq_undo(seq_t *s);                                  /* 1 if something was undone */
 int seq_redo(seq_t *s);

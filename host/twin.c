@@ -1878,6 +1878,46 @@ static void sc_chordbtn(void)
     int left = 0; wait_ms(100); for (int k = 0; k < 27; k++) left += key_nn[k]; EXPECT(!left && !rk_n && !chh.held, "%d notes, %d roots, buttons %x left", left, rk_n, chh.held);
     harm[0].chord = CH_OFF; chs[0].lay = 0;
 }
+/* (Fruity Sloops) the Playlist: a song built with its keys and knobs, edited while it plays, saved and back */
+static const char *song_is(void)                      /* "4:11111 2:-2---": each section's bars, each track's pattern (as shown), - OFF */
+{
+    static char b[2][1024]; static int w; char *p = b[w ^= 1]; *p = 0;
+    for (int i = 0; i < Q.song_n && i < 12; i++) { p += sprintf(p, "%s%d:", i ? " " : "", seq_song_len_of(&Q, i)); for (int r = 0; r < NTRK; r++) *p++ = Q.song[i].mute >> POS[r] & 1 ? '-' : (char)('1' + Q.song[i].pat[POS[r]]); *p = 0; }
+    return b[w];
+}
+#define SONG_IS(want, what) do { wait_ms(60); const char *g_ = song_is(); printf("[%8.3f]    %-44s %s\n", tw_s(), what, g_); EXPECT(!strcmp(g_, want), "%s: %s, not %s", what, g_, want); } while (0)
+static void sc_playlist(void)
+{
+    enum { kINS = 14, kSPL = 16, kDUP = 18, kDEL = 19, kSONG = 21, kSCOPE = 24, kC1 = 13, kC4 = 20 };   /* white 9 10 11 12 13 15; black F#4, C#5 */
+    #define KEY_(k) do { keydown(k); wait_ms(60); keyup(k); wait_ms(60); } while (0)
+    boot_wait(); wait_ms(800); if (Q.playing) tap(B_PLAY); seq_song_set_count(&Q, 0); for (int t = 0; t < NTRK; t++) { Q.t[t].mute = 0; Q.t[t].cur = 0; } scope_one = 0;
+    select_track(1); tap(B_HOME); wait_ms(100); tap(B_SAVE); wait_ms(200); EXPECT(sticky == PG_SONG2, "SAVE: page %d", sticky); shot("playlist-empty");
+    turn(ENC_KNOB4, 2); SONG_IS("4:11111 4:11111", "LINES: two");
+    turn(ENC_KNOB2, 1); SONG_IS("4:11111 4:22222", "PAT: the second, every track");
+    KEY_(kSCOPE); turn(ENC_KNOB2, 2); SONG_IS("4:11111 4:24222", "THIS TRACK: track 2's alone");
+    turn(ENC_KNOB2, -4); SONG_IS("4:11111 4:2-222", "below P1: OFF"); turn(ENC_KNOB2, 1); SONG_IS("4:11111 4:21222", "up again: P1");
+    KEY_(kSCOPE); KEY_(kC1); KEY_(kC4); SONG_IS("4:11111 4:-12-2", "the black keys: clips 1 and 4 off"); KEY_(kC4);
+    turn(ENC_KNOB3, 3); SONG_IS("4:11111 7:-1222", "BARS");
+    KEY_(kSPL); SONG_IS("4:11111 3:-1222 4:-1222", "SPLIT"); EXPECT(sg_cur == 2, "SPLIT: on line %d", sg_cur + 1);
+    KEY_(kDUP); SONG_IS("4:11111 3:-1222 4:-1222 4:-1222", "DUPLICATE");
+    turn(ENC_KNOB1, -3); KEY_(kINS); SONG_IS("4:----- 4:11111 3:-1222 4:-1222 4:-1222", "INSERT, first");
+    turn(ENC_KNOB2, 1); SONG_IS("4:11111 4:11111 3:-1222 4:-1222 4:-1222", "PAT from OFF: on");
+    KEY_(kDEL); SONG_IS("4:11111 4:11111 3:-1222 4:-1222 4:-1222", "DELETE asks"); wait_ms(1800);
+    KEY_(kDEL); SONG_IS("4:11111 4:11111 3:-1222 4:-1222 4:-1222", "DELETE, too late: asks again"); KEY_(kDEL); SONG_IS("4:11111 3:-1222 4:-1222 4:-1222", "DELETE");
+    for (int z = 0; z < 5; z++) turn(ENC_PRESETS, 1); EXPECT(pl_zoom == 3, "the zoom %d", pl_zoom); wait_ms(1700); shot("playlist-64"); turn(ENC_PRESETS, -2); EXPECT(pl_zoom < 3, "the zoom back"); wait_ms(1700); shot("playlist");
+    save_project(0); wait_ms(1500); seq_song_set_count(&Q, 0); load_project(0); wait_ms(700); SONG_IS("4:11111 3:-1222 4:-1222 4:-1222", "saved, opened again");
+    /* it plays; edited while it does */
+    sticky = PG_SONG2; sg_cur = 0; Q.bpm = 200; wait_ms(60); if (!Q.song_play) KEY_(kSONG); tap(B_PLAY); wait_ms(1300);   /* 1.2 s a bar: in its second (line 1: 4 bars) */
+    EXPECT(seq_song_at(&Q) == 0, "it plays line %d", seq_song_at(&Q) + 1); shot("playlist-playing");
+    KEY_(kC1); wait_ms(1200); EXPECT(Q.t[POS[0]].mute, "the clip playing off: heard on the bar"); KEY_(kC1); wait_ms(1200); EXPECT(!Q.t[POS[0]].mute, "on again");
+    turn(ENC_KNOB3, -9); SONG_IS("1:11111 3:-1222 4:-1222 4:-1222", "shortened as it plays"); wait_ms(3000);
+    for (int i = 0; i < 40; i++) { static const uint8_t R[] = { kINS, kSPL, kDUP, kDEL, kDEL, kC1, kC4, kDUP }; KEY_(R[tw_rnd() & 7u]); turn(ENC_KNOB1 + (int)(tw_rnd() & 3u), (int)(tw_rnd() % 5u) - 2); }
+    int bad = !Q.song_n ? 0 : Q.song[0].bar != 0; for (int i = 1; i < Q.song_n; i++) if (Q.song[i].bar <= Q.song[i - 1].bar || Q.song[i].bar >= Q.song_len) bad++;
+    EXPECT(!bad && Q.song_n <= SEQ_SONG && sg_cur <= (Q.song_n ? Q.song_n - 1 : 0), "40 edits as it plays: %d out of order, %d lines, on %d", bad, Q.song_n, sg_cur);
+    if (Q.playing) tap(B_PLAY);
+    /* SAVE held on this page: its layer, no edit */
+    int n = Q.song_n; press(B_SAVE); wait_ms(80); KEY_(kDUP); release(B_SAVE); wait_ms(100); EXPECT(Q.song_n == n, "SAVE held + key 11 changed the song");
+}
 /* (3.4.0, Sam: "a MIDI file imported in the editor shows in the FM-1's sequencer, but PLAY gives no sound") what
  * midiImport + patWrite send (ED_NOTES2: cond 0, ratchet 1, the playing pattern), then each track alone, playing */
 static double solo_peak(int t, double ms) { for (int u = 0; u < NTRK; u++) solo[u] = u == t; wait_ms(200); double pk = peak_over(ms); for (int u = 0; u < NTRK; u++) solo[u] = 0; return pk; }
@@ -3156,7 +3196,7 @@ static const struct { const char *name; void (*fn)(void); } SC[] = {
     { "freetake", sc_freetake }, { "drums285", sc_drums285 }, { "savestutter", sc_savestutter }, { "savepat", sc_savepat }, { "oversave", sc_oversave }, { "recsave", sc_recsave }, { "sections", sc_sections },
     { "boot", sc_boot }, { "reboot", sc_reboot }, { "sounds", sc_sounds }, { "ukit", sc_ukit }, { "pages", sc_pages }, { "record", sc_record },
     { "powercut", sc_powercut }, { "aftercut", sc_after_cut }, { "sample", sc_sample }, { "editor", sc_editor },
-    { "monkey", sc_monkey }, { "import", sc_import }, { "midi", sc_midi }, { "rescue", sc_rescue }, { "calib", sc_calib }, { "settings", sc_settings }, { "play", sc_play }, { "slice345", sc_slice345 }, { "slice345-back", sc_slice345_back }, { "levels", sc_levels }, { "mixui", sc_mixui }, { "fx", sc_fx }, { "editor2", sc_editor2 }, { "serve", sc_serve }, { "vis", sc_vis }, { "banksave", sc_banksave }, { "punch", sc_punch }, { "film", sc_film }, { "inst", sc_inst }, { "lowend", sc_lowend }, { "tour", sc_tour }, { "saveproj", sc_saveproj }, { "selwalk", sc_selwalk }, { "punchsnd", sc_punchsnd }, { "midiimp", sc_midiimp }, { "arpall", sc_arpall }, { "chordrec", sc_chordrec }, { "chordbtn", sc_chordbtn }, { "songeng", sc_songeng }, { "midi2", sc_midi2 }, { "savecrackle", sc_savecrackle }, { "pagecost", sc_pagecost }, { "punchbig", sc_punchbig }, { "film2", sc_film2 }, { "bigproj", sc_bigproj }, { "bigcut", sc_bigcut }, { "punch2", sc_punch2 }, { "crumb", sc_crumb }, { "core2", sc_core2 }, { "issues345", sc_issues345 }, { "mix345", sc_mix345 }, { "saveload", sc_saveload }, { "nan", sc_nan } };
+    { "monkey", sc_monkey }, { "import", sc_import }, { "midi", sc_midi }, { "rescue", sc_rescue }, { "calib", sc_calib }, { "settings", sc_settings }, { "play", sc_play }, { "slice345", sc_slice345 }, { "slice345-back", sc_slice345_back }, { "levels", sc_levels }, { "mixui", sc_mixui }, { "fx", sc_fx }, { "editor2", sc_editor2 }, { "serve", sc_serve }, { "vis", sc_vis }, { "banksave", sc_banksave }, { "punch", sc_punch }, { "film", sc_film }, { "inst", sc_inst }, { "lowend", sc_lowend }, { "tour", sc_tour }, { "saveproj", sc_saveproj }, { "selwalk", sc_selwalk }, { "punchsnd", sc_punchsnd }, { "midiimp", sc_midiimp }, { "arpall", sc_arpall }, { "chordrec", sc_chordrec }, { "chordbtn", sc_chordbtn }, { "playlist", sc_playlist }, { "songeng", sc_songeng }, { "midi2", sc_midi2 }, { "savecrackle", sc_savecrackle }, { "pagecost", sc_pagecost }, { "punchbig", sc_punchbig }, { "film2", sc_film2 }, { "bigproj", sc_bigproj }, { "bigcut", sc_bigcut }, { "punch2", sc_punch2 }, { "crumb", sc_crumb }, { "core2", sc_core2 }, { "issues345", sc_issues345 }, { "mix345", sc_mix345 }, { "saveload", sc_saveload }, { "nan", sc_nan } };
 static void (*tw_sc)(void);
 static void *tw_script(void *arg)
 {

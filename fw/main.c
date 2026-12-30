@@ -97,6 +97,7 @@ static seq_hist HIST __attribute__((section(".lowbss")));         /* (seq_init c
 static int16_t pmem[GB_PUNCH_MEM] __attribute__((section(".lowbss")));   /* the master bus's lines (master_init clears) */
 static float base[NTRK][GB_NPARAM];          /* each sound's own values (a step's locks change the live ones) */
 static int scope_one;                       /* SAVE + key: 0 every track, 1 the current track alone */
+static uint8_t pl_zoom = 1, pl_del;         /* the Playlist: 8 16 32 64 bars shown; the section DELETE asks about, + 1 */
 static int sg_cur;                          /* SONG 2/2: the entry the knobs edit */
 /* RESCUE: OCT- alone held at power-on, before anything is read from the flash (as SLOOP's USB RESCUE): PLAY starts
  * with an empty project, nothing of the flash read but the settings (a project that would not open stays as it is,
@@ -897,6 +898,7 @@ COLD static void pg_title(char *b, int pg)
     if (k && m > 1) { *p++ = ' '; p = put_u(p, (uint32_t)k); *p++ = '/'; p = put_u(p, (uint32_t)m); }
     *p = 0;
 }
+COLD static int pl_pat(void);
 /* a page's four values (SP_*, -1 none) */
 static int is_va(int t) { return S.trk[t].patch.engine == ENG_VA; }
 COLD static const int8_t *params_of(int pg, int t)
@@ -1393,29 +1395,30 @@ COLD static void fill_view(ui_view *v)
         knob(v, 3, "QUANT", b, qv, 0);
         if (countin) for (int i = 0; i < 4; i++) v->knob[i].label = 0;
     } else if (layer < 0 && pg == PG_SONG2) {              /* SONG 2/2: the song's entries (as SLOOP's SONG screen) */
-        v->page = UI_SONG; v->title_col = RGB(80, 220, 255);
-        put_s(v->title, "SONG")[0] = 0;
-        p = put_s(v->sub, Q.song_rec ? "2/3 · SONG REC" : Q.song_play ? "2/3 · SONG" : "2/3 · LOOP");
-        p = put_s(p, scope_one ? " · THIS TRACK" : " · ALL"); *p = 0;
-        int n = Q.song_n;
+        v->page = UI_SONG;
+        p = put_s(v->sub, Q.song_rec ? "SONG REC" : Q.song_play ? "SONG" : "LOOP");
+        p = put_s(p, scope_one ? " · TRACK " : " · ALL"); if (scope_one) *p++ = (char)('1' + POS[trk]); *p = 0;
+        int n = Q.song_n, z = 8 << pl_zoom, rec = Q.song_rec && Q.playing && seq_bar(&Q) >= Q.song_start;
         if (sg_cur >= n) sg_cur = n ? n - 1 : 0;
-        int first = sg_cur > 2 ? sg_cur - 2 : 0, at = seq_song_at(&Q);
-        if (first + 5 > n) first = n > 5 ? n - 5 : 0;
-        v->sg_n = 0;
-        for (int i = first; i < n && v->sg_n < 5; i++) {
-            ui_songrow *r = &v->sg[v->sg_n++];
+        ui_list *l = &v->list; memset(l, 0, sizeof *l);
+        int tot = rec ? (int)seq_song_bar(&Q) + 1 : Q.song_len, at = rec ? tot - 1 : n ? Q.song[sg_cur].bar : 0;
+        if (n && tot <= Q.song[n - 1].bar) tot = Q.song[n - 1].bar + 1;
+        int first = tot <= z ? 0 : clampi(at - z / 4, 0, tot - z + 3) & ~3;   /* (the section edited in sight; recording: the end) */
+        l->first = (uint16_t)first; l->total = (uint16_t)tot; l->zoom = (uint8_t)z; l->one = scope_one; l->sel = 255;
+        l->play = rec || seq_song_at(&Q) >= 0 ? (uint16_t)(4u * seq_song_bar(&Q) + v->beat - 1u) : 0xFFFFu;
+        for (int i = 0; i < n && l->n < UI_SECS; i++) {
             const seq_song_ev *e = &Q.song[i];
-            r->num = (uint8_t)(i + 1); r->pat = e->pat[trk]; r->bars = (uint16_t)seq_song_len_of(&Q, i); r->flags = 0; r->at = 0;
-            if (i == sg_cur) r->flags |= SR_SEL;
-            for (int t = 0; t < NTRK; t++) if (e->pat[t] != e->pat[trk]) r->flags |= SR_MIX;
-            if (!k->pat[e->pat[trk]].n) r->flags |= SR_EMPTY;
-            if ((e->mute >> trk) & 1u) r->flags |= SR_MUTE;
-            if (i == at) { r->flags |= SR_PLAY; r->at = (uint8_t)(seq_song_bar(&Q) - e->bar); }
+            if ((i + 1 < n ? Q.song[i + 1].bar : tot) <= first || e->bar >= first + z) continue;
+            uint32_t s = e->bar > first ? (uint32_t)(e->bar - first) : 0u;
+            for (int t = 0; t < NTRK; t++) s |= (uint32_t)(e->pat[t] & 7u) << (6 + 3 * POS[t]) | (uint32_t)(e->mute >> t & 1u) << (21 + POS[t]);
+            if (i == sg_cur) l->sel = l->n;
+            v->ps[l->n++] = s;
         }
+        for (int t = 0; t < NTRK; t++) for (int i = 0; i < SEQ_NPAT; i++) if (Q.t[t].pat[i].n) l->has[POS[t]] |= (uint8_t)(1u << i);
         if (n) { p = put_u(b, (uint32_t)sg_cur + 1u); *p++ = '/'; p = put_u(p, (uint32_t)n); *p = 0; } else put_s(b, "-")[0] = 0;
         knob(v, 0, "LINE", b, n > 1 ? sg_cur * 100 / (n - 1) : 0, 0);
-        if (n) { const seq_song_ev *e = &Q.song[sg_cur]; *put_u(put_s(b, "P"), (uint32_t)e->pat[trk] + 1u) = 0;
-                 knob(v, 1, "PAT", b, e->pat[trk] * 100 / (SEQ_NPAT - 1), 0);
+        if (n) { int pp = pl_pat(); if (pp < 0) put_s(b, "OFF")[0] = 0; else *put_u(put_s(b, "P"), (uint32_t)pp + 1u) = 0;
+                 knob(v, 1, "PAT", b, (pp + 1) * 100 / SEQ_NPAT, 0);
                  int bl = seq_song_len_of(&Q, sg_cur); *put_u(b, (uint32_t)bl) = 0; knob(v, 2, "BARS", b, (bl > 64 ? 64 : bl) * 100 / 64, 0); }
         else { v->knob[1].label = 0; v->knob[2].label = 0; }
         *put_u(b, (uint32_t)n) = 0; knob(v, 3, "LINES", b, n * 100 / SEQ_SONG, 0);
@@ -3424,6 +3427,10 @@ COLD static void leds(void)
             for (int w = 0; w < SEQ_NPAT && w < 8; w++) panel_level(14 + white_key[w], w == cur ? ((bl >> 1) & 1u ? 4 : 0) : 1 + (w & 3));
             if (pat_key >= 0 && !pat_done && pat_w < 8) panel_level(14 + white_key[pat_w], 4);   /* (3.3.8) held: lit */
             for (int w = 12; w < 16; w++) panel_glow(14 + white_key[w]);
+            if (!lay() && sticky == PG_SONG2 && Q.song_n) {   /* the Playlist: its edits faint, the section's clips lit */
+                for (int w = 8; w < 12; w++) panel_glow(14 + white_key[w]);
+                for (int i = 0; i < NTRK; i++) led_(14 + (i < 3 ? 13 + 2 * i : 14 + 2 * i), !(Q.song[sg_cur < Q.song_n ? sg_cur : 0].mute >> POS[i] & 1u));
+            }
         } else for (int w = 0; w < 16; w += 4) panel_glow(14 + white_key[w]);
     } else {
         uint32_t keys = (panel_keys() | ek_held);
@@ -3612,6 +3619,37 @@ COLD static void home_do(int w)
     if (!again) { home_arm = HK_NEW + 1; home_arm_t = now; say_imp("AGAIN FOR A NEW ONE"); return; }   /* NEW */
     new_project(0); recording_armed = 0; say("NEW PROJECT");
 }
+/* (Fruity Sloops) the Playlist's own keys. PAT as the knob has it: -1 OFF (ALL: every track's clip) */
+COLD static int pl_pat(void)
+{
+    const seq_song_ev *e = &Q.song[sg_cur]; uint8_t m = (uint8_t)(scope_one ? 1u << trk : (1u << NTRK) - 1u);
+    return (e->mute & m) == m ? -1 : e->pat[trk];
+}
+COLD static int pl_key(int k, int w)                                 /* 1: it was one */
+{
+    static const uint8_t BK[NTRK] = { 13, 15, 17, 20, 22 };          /* F#4 G#4 A#4 C#5 D#5: the tracks' clips */
+    int t = -1; for (int i = 0; i < NTRK; i++) if (BK[i] == k) t = POS[i];
+    if (t < 0 && (w < 8 || w > 11)) return 0;
+    if (Q.song_rec) { say_bad("SONG REC RUNNING"); return 1; }
+    if (!Q.song_n) { if (w == 8) { seq_song_set_count(&Q, 1); sg_cur = 0; } else say_bad("KNOB 4: ADD LINES"); return 1; }
+    seq_song_ev e = Q.song[sg_cur]; int len = seq_song_len_of(&Q, sg_cur), ok = 1;
+    if (t >= 0) seq_song_clip(&Q, sg_cur, t, (e.mute >> t) & 1);
+    else if (w == 8) { e.mute = (uint8_t)((1u << NTRK) - 1u); ok = seq_song_insert(&Q, sg_cur, &e, 4); if (ok) say("INSERTED: 4 BARS, ALL OFF"); }
+    else if (w == 9) {                                               /* SPLIT: where it plays, else in half */
+        int at = seq_song_at(&Q) == sg_cur ? (int)seq_song_bar(&Q) - e.bar : 0;
+        if (len < 2) { say_bad("ONE BAR: NO SPLIT"); return 1; }
+        if (at < 1) at = len / 2;
+        if (Q.song_n < SEQ_SONG) { seq_song_set_len(&Q, sg_cur, at); ok = seq_song_insert(&Q, ++sg_cur, &e, len - at); say("SPLIT"); } else ok = 0;
+    } else if (w == 10) { ok = seq_song_insert(&Q, sg_cur + 1, &e, len); if (ok) { sg_cur++; say("DUPLICATED"); } }
+    else {                                                           /* DELETE: asked once */
+        if (pl_del != sg_cur + 1 || !msg_live) { pl_del = (uint8_t)(sg_cur + 1); char b[32]; *put_u(put_s(b, "AGAIN: DELETE LINE "), pl_del) = 0; say_imp(b); return 1; }
+        seq_song_delete(&Q, sg_cur); if (sg_cur && sg_cur >= Q.song_n) sg_cur--;
+        say("DELETED");
+    }
+    if (!ok) say_bad("96 LINES: FULL");
+    pl_del = 0;
+    return 1;
+}
 COLD static void keys(void)
 {
     uint32_t rel, pr = panel_key_edges(&rel);
@@ -3683,6 +3721,7 @@ COLD static void keys(void)
         }
         if (L & (1u << BTN_SAVE)) {                          /* SONG */
             layer_used = 1;
+            if (!lay() && sticky == PG_SONG2 && pl_key(k, w)) continue;
             if (w == 12 || k == 3) {
                 /* (3.4.2, issue #27) on the SONG pages: from the LINE shown (to hear an edit), then round to line 1 */
                 int from = (sticky == PG_SONG || sticky == PG_SONG2) ? sg_cur : 0;
@@ -4406,7 +4445,10 @@ COLD static void encoders(void)
         }
         if (!L && sticky == PG_SONG2) {                      /* SONG 2/2: LINE, PAT, BARS, LINES (as SLOOP's entry, section, bars, length) */
             if (e == ENC_SELECT) { sticky = d < 0 ? PG_SONG : PG_PROJ; continue; }
-            if (e == ENC_PRESETS) { choose_preset(d); continue; }
+            if (e == ENC_PRESETS) {                          /* (Fruity Sloops) the zoom, as NOTES */
+                pl_zoom = (uint8_t)clampi(pl_zoom + (d > 0 ? 1 : -1), 0, 3);
+                char zb[16]; *put_s(put_u(put_s(zb, "ZOOM "), 8u << pl_zoom), " BARS") = 0; say(zb); continue;
+            }
             if (kn == 0) { int c = sg_cur + d, n = Q.song_n; sg_cur = c < 0 || !n ? 0 : c > n - 1 ? n - 1 : c; continue; }
             if (kn < 1 || kn > 3) continue;
             if (Q.song_rec) { say_bad("SONG REC RUNNING"); continue; }
@@ -4417,8 +4459,9 @@ COLD static void encoders(void)
                 if (!Q.song_n) say("NO SONG NOW");
             } else if (!Q.song_n) say_bad("KNOB 4: ADD LINES");
             else if (kn == 1) {
-                int pp = Q.song[sg_cur].pat[trk] + d; pp = pp < 0 ? 0 : pp > SEQ_NPAT - 1 ? SEQ_NPAT - 1 : pp;
-                seq_song_set_pat(&Q, sg_cur, scope_one ? trk : -1, pp);
+                int was = pl_pat(), pp = clampi(was + d, -1, SEQ_NPAT - 1), t = scope_one ? trk : -1;
+                if (pp >= 0) seq_song_set_pat(&Q, sg_cur, t, pp);
+                if ((pp < 0) != (was < 0)) seq_song_clip(&Q, sg_cur, t, pp >= 0);
             } else seq_song_set_len(&Q, sg_cur, seq_song_len_of(&Q, sg_cur) + d);
             continue;
         }

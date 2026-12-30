@@ -74,5 +74,6 @@ emu-test:
 	node tools/dev/emu-test.mjs
 	node tools/dev/cable-test.mjs
 	node tools/dev/chord-test.mjs
+	node tools/dev/playlist-test.mjs
 emu-web-test:
 	node tools/dev/web-test.cjs

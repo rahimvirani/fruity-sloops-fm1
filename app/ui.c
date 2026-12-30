@@ -748,31 +748,6 @@ static void punch_tiles(const ui_view *v)
     }
 }
 
-/* ---------------------------------------------------------------- SONG: the song, line by line */
-static void page_song(const ui_view *v)
-{
-    layer_title(v);
-    if (gfx_visible(0, 40, GFX_W, 144)) {
-        char b[24];
-        for (int i = 0; i < v->sg_n; i++) {
-            const ui_songrow *r = &v->sg[i];
-            int y = 44 + i * 27, sel = r->flags & SR_SEL;
-            rect(2, y, 236, 24, sel ? G2 : G1);
-            if (sel) rect(2, y, 3, 24, WHITE);
-            *put_u(b, r->num) = 0; ts(10, y + 4, b, sel ? WHITE : G3);
-            b[0] = (char)('1' + r->pat); b[1] = 0;
-            rect(50, y + 3, 22, 18, r->flags & SR_EMPTY ? G1 : tcol(v)); tsc(61, y + 4, b, r->flags & SR_EMPTY ? G3 : RGB(0, 0, 0));
-            char *p = put_u(b, r->bars); const char *u = r->bars == 1 ? " BAR" : " BARS"; while (*u) *p++ = *u++; *p = 0;
-            ts(84, y + 4, b, sel ? WHITE : G4);
-            if (r->flags & SR_MIX) ts(170, y + 4, "MIX", G3);
-            if (r->flags & SR_MUTE) ts(200, y + 4, "OFF", TE_RED);
-            if (r->flags & SR_PLAY) { rect(2, y + 22, 236, 2, WHITE); }
-        }
-        if (!v->sg_n) tsc(120, 100, "EMPTY: SAVE + 14, PLAY", G3);
-    }
-    dials(v, 184, 0, 0);
-}
-
 /* ---------------------------------------------------------------- the menu (HOME held), SLOOP 2.8.5's */
 static void page_menu(const ui_view *v)
 {
@@ -923,6 +898,51 @@ static void page_chord(const ui_view *v)
         capk(&v->btile[k], x, 93, w, 36); x += w + 1 + (k == 2 || k == 4 || k == 7 || k == 9 ? 3 : 0);
     }
     for (int k = 0; k < 16; k++) capk(&v->tile[k], k * 15, 133, 14, 44);
+}
+
+/* PLAYLIST (Fruity Sloops, in place of the song's list): the time to the right, a lane a track, a clip a section: its
+ * pattern's number, faint when it has no notes, none when OFF. The section the knobs edit framed (its track's clip alone:
+ * THIS TRACK); above, the bars, and the whole song with the part shown */
+static int plx(const ui_view *v, int bar) { return 16 + bar * 224 / v->list.zoom; }
+static void page_song(const ui_view *v)
+{
+    const ui_list *l = &v->list;
+    char b[12];
+    head3("PLAYLIST", v->sub, 208, v->toast ? v->toast : v->info);
+    if (!v->toast && !v->info) battery(v, 236, 5);
+    int shown = l->total - l->first; if (shown > l->zoom) shown = l->zoom;
+    int xe = plx(v, shown), sel = l->sel < l->n;
+    int s0 = sel ? plx(v, PS_AT(v->ps[l->sel])) : 0, s1 = sel ? l->sel + 1 < l->n ? plx(v, PS_AT(v->ps[l->sel + 1])) : xe : 0;
+    if (gfx_visible(0, H3, GFX_W, 18) && l->total) {
+        int px = 240 * l->first / l->total, pw = 240 * shown / l->total;
+        rect(0, H3 + 1, 240, 3, F_PANEL); rect(px, H3 + 1, pw < 2 ? 2 : pw, 3, F_DIM);
+        if (l->play != 0xFFFF) rect((int)(240u * l->play / (4u * l->total)), H3 + 1, 2, 3, F_GRN);
+        if (sel) rect(s0, 43, s1 - s0 - 1, 2, F_ORG);
+        for (int k = 0, st = l->zoom / 8; k < shown; k += st * 2) { *put_u(b, (uint32_t)(l->first + k) + 1u) = 0; tt(plx(v, k) + 1, 33, b, F_DIM); }
+    }
+    for (int r = 0; r < 5; r++) {
+        int y = 46 + r * 27, me = r == v->trk;
+        if (!gfx_visible(0, y, GFX_W, 26)) continue;
+        uint16_t col = v->col[r], pn = me ? F_LIT : F_PANEL;
+        b[0] = (char)('1' + r); b[1] = 0;
+        rect(0, y, 14, 26, me ? col : F_RAISE); ttc(7, y + 8, b, 14, me ? RGB(0, 0, 0) : col);
+        rect(16, y, 224, 26, pn);
+        if (sel && (me || !l->one)) rect(s0, y, s1 - s0 - 1, 26, F_RAISE);
+        for (int k = 1; k < 16; k++) rect(16 + k * 14 - 1, y, 1, 26, k & 3 ? gfx_mix(pn, 0, 5) : F_WELL);
+        for (int i = 0; i < l->n; i++) {
+            uint32_t s = v->ps[i]; int x = plx(v, PS_AT(s)), w = (i + 1 < l->n ? plx(v, PS_AT(v->ps[i + 1])) : xe) - x - 1, p = PS_PAT(s, r);
+            if (PS_OFF(s, r)) continue;
+            uint16_t c = l->has[r] >> p & 1 ? col : gfx_mix(pn, col, 9);
+            rect(x, y + 1, w, 24, gfx_mix(c, 0, 13)); rect(x, y + 1, w, w < 8 ? 24 : 12, c);
+            b[0] = (char)('1' + p);
+            if (w >= 8) tt(x + (w < 14 ? (w - wt(b)) / 2 : 3), y + 2, b, l->has[r] >> p & 1 ? RGB(0, 0, 0) : F_DIM);
+        }
+        if (sel && l->one && me) frame1(s0 - 1, y, s1 - s0 + 1, 26, WHITE);
+    }
+    if (sel && !l->one) frame1(s0 - 1, 46, s1 - s0 + 1, 134, WHITE);
+    int pb = l->play == 0xFFFF ? -1 : (int)l->play - 4 * l->first;
+    if (pb >= 0 && pb < 4 * l->zoom) rect(16 + pb * 56 / l->zoom, 43, 2, 138, F_GRN);
+    if (!l->n) { fitt(128, 100, "KNOB 4 ADDS A LINE", -220, WHITE); fitt(128, 127, "KEY 14 RECORDS A SONG", -220, F_DIM); }
 }
 
 /* MIX (GLO held): a strip a track (keys 1-5 mute, 6-10 solo), its meter and its fader; MASTER, its two meters, CLIP
@@ -1094,7 +1114,7 @@ void ui_draw(const ui_view *v)
     case UI_NOTES: page_notes3(v); dials(v, 184, 0, 0); break;
     case UI_KIT: if (is_drum_v(v)) page_drums(v); else page_frame(v); break;
     case UI_REC: page_rec(v); break;
-    case UI_SONG: page_song(v); break;
+    case UI_SONG: page_song(v); dials(v, 184, 0, 0); break;
     case UI_MENU: page_menu(v); break;
     default: page_frame(v); break;
     }

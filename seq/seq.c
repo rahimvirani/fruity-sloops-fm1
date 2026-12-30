@@ -788,13 +788,37 @@ SEQ_COLD int seq_song_set_len(seq_t *s, int i, int bars)
     int d = bars - seq_song_len_of(s, i);
     if (!d || (int)s->song_len + d > 65535) return 0;
     for (int j = i + 1; j < s->song_n; j++) s->song[j].bar = (uint16_t)(s->song[j].bar + d);
-    s->song_len = (uint16_t)(s->song_len + d);
+    s->song_len = (uint16_t)(s->song_len + d); s->song_re = 1;
     return 1;
+}
+SEQ_COLD int seq_song_insert(seq_t *s, int i, const seq_song_ev *e, int bars)
+{
+    seq_song_ev x = *e;                                   /* (e may be one of those that move) */
+    if (i < 0 || i > s->song_n || s->song_n >= SEQ_SONG || (int)s->song_len + bars > 65535) return 0;
+    x.bar = i < s->song_n ? s->song[i].bar : s->song_len;
+    for (int j = s->song_n; j > i; j--) { s->song[j] = s->song[j - 1]; s->song[j].bar = (uint16_t)(s->song[j].bar + bars); }
+    s->song[i] = x; s->song_n++; s->song_len = (uint16_t)(s->song_len + bars); s->song_re = 1;
+    return 1;
+}
+SEQ_COLD void seq_song_delete(seq_t *s, int i)
+{
+    int bars = seq_song_len_of(s, i);
+    if (!bars) return;
+    if (s->song_n == 1) { seq_song_set_count(s, 0); return; }
+    s->song_n--; s->song_len = (uint16_t)(s->song_len - bars); s->song_re = 1;
+    for (int j = i; j < s->song_n; j++) { s->song[j] = s->song[j + 1]; s->song[j].bar = (uint16_t)(s->song[j].bar - bars); }
+}
+SEQ_COLD void seq_song_clip(seq_t *s, int i, int trk, int on)
+{
+    if (i < 0 || i >= s->song_n) return;
+    uint8_t m = (uint8_t)(trk < 0 ? (1u << SEQ_NTRK) - 1u : 1u << trk);
+    s->song[i].mute = (uint8_t)(on ? s->song[i].mute & ~m : s->song[i].mute | m); s->song_re = 1;
 }
 void seq_song_set_pat(seq_t *s, int i, int trk, int pat)
 {
     if (i < 0 || i >= s->song_n || pat < 0 || pat >= SEQ_NPAT) return;
     for (int t = 0; t < SEQ_NTRK; t++) if (trk < 0 || t == trk) s->song[i].pat[t] = (uint8_t)pat;
+    s->song_re = 1;
 }
 /* n entries: more, each a copy of the last for 4 bars (the first: what plays now); fewer, the last ones dropped */
 SEQ_COLD void seq_song_set_count(seq_t *s, int n)
@@ -830,7 +854,8 @@ static void song_bar(seq_t *s, uint32_t bar)
     if (s->song_rec && bar >= s->song_start) song_capture(s, bar);
     if (s->song_play && s->song_len && bar >= s->song_start) {
         uint32_t sb = (bar - s->song_start + s->song_from) % s->song_len;
-        for (int i = 0; i < s->song_n; i++) if (s->song[i].bar == sb) {
+        int at = 0; while (at + 1 < s->song_n && s->song[at + 1].bar <= sb) at++;
+        for (int i = 0; i < s->song_n; i++) if (s->song[i].bar == sb || (s->song_re && i == at)) {
             int any = 0; for (int t = 0; t < SEQ_NTRK; t++) if (s->song[i].pat[t] != s->t[t].cur) any = 1;
             for (int t = 0; t < SEQ_NTRK; t++) {
                 seq_track *k = &s->t[t];
@@ -838,6 +863,7 @@ static void song_bar(seq_t *s, uint32_t bar)
                 k->mute = (uint8_t)((s->song[i].mute >> t) & 1u);
             }
         }
+        s->song_re = 0;
     }
 }
 

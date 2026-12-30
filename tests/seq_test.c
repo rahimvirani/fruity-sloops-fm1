@@ -271,6 +271,25 @@ static void song_hand_test(void)
     seq_song_play(&S, 0);
     seq_song_set_count(&S, 2); CHECK(S.song_n == 2 && S.song_len == 3, "2 entries: %d bars", S.song_len);
     seq_song_set_count(&S, 0); CHECK(!S.song_n && !S.song_len && !S.song_play, "no song");
+    /* (Fruity Sloops) the Playlist's edits: put in, out, clips; 4 + 4 + 4 bars of patterns 1 2 3 */
+    seq_song_set_count(&S, 3); for (int i = 0; i < 3; i++) seq_song_set_pat(&S, i, 0, i);
+    seq_song_ev e = S.song[1]; e.pat[0] = 5;
+    CHECK(seq_song_insert(&S, 1, &e, 2) && S.song_n == 4 && S.song_len == 14 && S.song[1].bar == 4 && S.song[1].pat[0] == 5 && S.song[2].bar == 6 && S.song[2].pat[0] == 1 && S.song[3].bar == 10, "put in at 2");
+    CHECK(seq_song_insert(&S, 4, &S.song[0], 3) && S.song[4].bar == 14 && S.song[4].pat[0] == 0 && S.song_len == 17, "put in at the end");
+    CHECK(seq_song_insert(&S, 0, &S.song[4], 1) && S.song[0].bar == 0 && S.song[0].pat[0] == 0 && S.song[1].bar == 1 && S.song_len == 18, "put in at the start");
+    seq_song_delete(&S, 0); seq_song_delete(&S, 1); seq_song_delete(&S, 3);
+    CHECK(S.song_n == 3 && S.song_len == 12 && S.song[1].bar == 4 && S.song[2].bar == 8 && S.song[1].pat[0] == 1 && S.song[2].pat[0] == 2, "taken out: %d, %d bars", S.song_n, S.song_len);
+    CHECK(!seq_song_insert(&S, 4, &e, 1) && !seq_song_insert(&S, -1, &e, 1), "put in out of range");
+    while (S.song_n < SEQ_SONG) if (!seq_song_insert(&S, 2, &e, 1)) break;
+    CHECK(S.song_n == SEQ_SONG && !seq_song_insert(&S, 2, &e, 1) && S.song_len == 12 + SEQ_SONG - 3, "full at %d", S.song_n);
+    { int bad_ = 0; for (int i = 1; i < S.song_n; i++) if (S.song[i].bar <= S.song[i - 1].bar) bad_++; CHECK(!bad_, "%d sections out of order", bad_); }
+    seq_song_set_count(&S, 0); seq_song_set_count(&S, 1); seq_song_set_pat(&S, 0, 0, 0); seq_song_set_len(&S, 0, 8);
+    seq_song_play(&S, 1); seq_play(&S, 1); run_to(SEQ_BAR + 10);   /* a section playing: its edits are heard from the next bar */
+    seq_song_set_pat(&S, 0, 0, 2); nlog = 0; run_to(3 * SEQ_BAR - 10); CHECK(ons(0, 42) == 1 && !ons(0, 40), "the section playing changed: not heard on the bar");
+    seq_song_clip(&S, 0, 0, 0); run_to(3 * SEQ_BAR + 10); nlog = 0; run_to(5 * SEQ_BAR - 10); CHECK(!ons(0, 42) && S.t[0].mute, "its clip off: still heard");
+    seq_song_clip(&S, 0, -1, 1); run_to(6 * SEQ_BAR - 10); CHECK(!S.t[0].mute, "its clips on again");
+    seq_song_delete(&S, 0); CHECK(!S.song_n && !S.song_len && !S.song_play, "the last one taken out: no song");
+    seq_play(&S, 0);
 }
 
 static void move_test(void)

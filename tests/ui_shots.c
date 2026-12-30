@@ -300,12 +300,22 @@ int main(void)
     /* 3.3.8: DIV 16T (24 steps a bar): a line every 6 steps (a beat), the bar darker */
     v.nr_bar = 24; snprintf(v.page_name, sizeof v.page_name, "NOTES 1-16"); shoot(&v, "45c-notes-16t"); v.nr_bar = 0;
     /* SONG 2/2: the song by hand */
-    v.page = UI_SONG; v.trk = 1; v.title_col = 0x07FF; snprintf(v.title, sizeof v.title, "SONG"); snprintf(v.sub, sizeof v.sub, "2/2 · SONG · ALL");
-    { static const uint8_t P[] = { 0, 0, 1, 2, 1 }, F[] = { SR_PLAY, 0, SR_SEL | SR_MIX, SR_EMPTY, SR_MUTE }; static const uint16_t B[] = { 4, 8, 2, 64, 16 };
-      v.sg_n = 5; for (int i = 0; i < 5; i++) { v.sg[i].num = (uint8_t)(i + 1); v.sg[i].pat = P[i]; v.sg[i].flags = F[i]; v.sg[i].bars = B[i]; v.sg[i].at = 1; } }
-    knob(&v, 0, "LINE", "3/5", 50, 0); knob(&v, 1, "PAT", "P2", 14, 0); knob(&v, 2, "BARS", "2", 3, 0); knob(&v, 3, "LINES", "5", 5, 0);
-    shoot(&v, "46-song");
-    v.sg_n = 0; knob(&v, 3, "LINES", "0", 0, 0); v.knob[0].label = v.knob[1].label = v.knob[2].label = 0; shoot(&v, "47-song-vide");
+    v.page = UI_SONG; v.trk = 1; snprintf(v.sub, sizeof v.sub, "SONG · ALL");
+    {   /* the Playlist: five sections; their patterns, their clips off (a bit a track) */
+        static const uint8_t AT[] = { 0, 4, 8, 10, 14 }, P[5][5] = { { 0, 0, 0, 0, 0 }, { 0, 1, 0, 0, 1 }, { 2, 1, 1, 3, 1 }, { 1, 1, 1, 1, 1 }, { 0, 0, 0, 0, 7 } }, OFF[] = { 0x1A, 0x08, 0, 0x11, 0x0E };
+        memset(&v.list, 0, sizeof v.list); v.list.total = 20; v.list.zoom = 16; v.list.n = 5; v.list.sel = 2; v.list.play = 4 * 5 + 2; memset(v.list.has, 0x0F, 5);
+        for (int i = 0; i < 5; i++) { uint32_t s = AT[i]; for (int r = 0; r < 5; r++) s |= (uint32_t)P[i][r] << (6 + 3 * r) | (uint32_t)(OFF[i] >> r & 1) << (21 + r); v.ps[i] = s; }
+        knob(&v, 0, "LINE", "3/5", 50, 0); knob(&v, 1, "PAT", "P2", 25, 0); knob(&v, 2, "BARS", "2", 3, 0); knob(&v, 3, "LINES", "5", 5, 0);
+        shoot(&v, "46-song");
+        snprintf(v.sub, sizeof v.sub, "SONG · TRACK 2"); v.list.one = 1; v.list.zoom = 8; v.list.first = 4; v.list.n = 3; v.list.sel = 1; v.list.play = 4 * 9;
+        for (int i = 0; i < 3; i++) v.ps[i] = (v.ps[i + 1] & ~63u) | (uint32_t)(AT[i + 1] - 4);
+        shoot(&v, "46b-song-one");
+        v.list.zoom = 64; v.list.first = 128; v.list.total = 384; v.list.n = 40; v.list.sel = 9; v.list.play = 4 * 150; v.info = "ZOOM 64 BARS";
+        for (int i = 0; i < 40; i++) v.ps[i] = (uint32_t)(i < 24 ? i * 2 : 48 + i - 24) | (uint32_t)(i * 7919 & 0x7FFF) << 6 | (uint32_t)(i * 5 & 31) << 21;
+        shoot(&v, "46c-song-64"); v.info = 0;
+        memset(&v.list, 0, sizeof v.list); v.list.zoom = 16; v.list.sel = 255; v.list.play = 0xFFFF; snprintf(v.sub, sizeof v.sub, "LOOP · ALL");
+    }
+    knob(&v, 3, "LINES", "0", 0, 0); v.knob[0].label = v.knob[1].label = v.knob[2].label = 0; shoot(&v, "47-song-vide");
     gb_tables_init(); vis_shots(); splash_shots();
     printf("ui: %d checks, %d failed\n", checks, fails);
     return fails != 0;

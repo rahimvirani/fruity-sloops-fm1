@@ -154,7 +154,7 @@ power-on (SPEAKER LOWCUT ON: HOME > AUDIO).
 | ARP tapped / held | ARP, ARP 2 / the roll: RATE |
 | GLO tapped | GLOBAL (BPM SWING CLICK), MASTER, SYSTEM, DRUMS, TEXTURE, TEXTURE 2, MIDI, MIDI 2, REC (TRACK: STOP or KEEP when you change track while recording; START: NOTE or CLICK); GLO + F#3: MIDI LEARN (CC 1, the mod wheel, and CC 11 can be learnt too; the keys' pressure acts as CC 1; CC 11 alone is the track's level) |
 | GLO held: MIX | one strip a track (its meter, its fader), then the output, left and right: keys 1–5 mute, 6–10 solo, then FILL, BAR, TAP 16 and the tempo; ALGORITHM the track, KNOB 1–4 its LVL, PAN, DLY, REV. **CLIP** lights when the mix goes past full scale: turn tracks down |
-| SAVE tapped, on the main screen | **SONG 1/3** (the patterns on the keys), **SONG 2/3** (the song line by line), **PROJECT 3/3**: KNOB 1 **SAVE**, KNOB 2 **NEW**, KNOB 3 **LOAD** (the saved project); NEW and LOAD ask for one more turn when something would be lost. SELECT goes from one page to the next, SAVE from SONG to PROJECT and back, HOME leaves |
+| SAVE tapped, on the main screen | **SONG 1/3** (the patterns on the keys), **SONG 2/3** (the PLAYLIST, below), **PROJECT 3/3**: KNOB 1 **SAVE**, KNOB 2 **NEW**, KNOB 3 **LOAD** (the saved project); NEW and LOAD ask for one more turn when something would be lost. SELECT goes from one page to the next, SAVE from SONG to PROJECT and back, HOME leaves |
 | SAVE tapped, on a sound's page | PRESETS, USER (SLOT LOAD ERASE SAVE: your 32 sounds), PATTERNS (PAT ERASE LOAD SAVE), TOOLS (CLRSQ INIT NEW) |
 | SAVE held | 1–8 **tapped**: that pattern, as it was saved, on the bar (stopped: at once); the one playing comes back as saved; several tapped without letting go of SAVE: a **chain** (each pattern plays whole, to the end of its longest track that has notes; one tapped twice plays twice; PLAY starts it from its first). **Held 1.5 s** (its tile fills): what plays is saved into that pattern, and the project with it; a pattern already used asks once more (AGAIN: SAVE INTO n). A big green **✓ SAVED** says it is done. 13 LOOP / SONG (on the SONG pages: from the LINE shown, then round to line 1), 14 SONG REC, 15 this track / all, 16 the SONG screen |
 | HOME | **tapped**: the main screen (there: the visualiser). **Held 0.7 s: the menu** (SCREEN, LIGHTS, AUDIO, SEQ, SYSTEM), which stays open when you let go; SELECT the sections, KNOB 1–4 their settings, HOME closes it. SYSTEM, KNOB 4: the **VERSION**. While HOME is held, white key 1 **OPEN**, key 3 **NEW**, key 5 **SAVE** |
@@ -184,6 +184,27 @@ SLOOP. NOTES plays single notes until a chord button is on. The buttons take the
 - QNT: BASIC keeps the roots in the scale, FULL the chord's notes too, OFF gives a semitone a key.
 
 The settings are each track's own, saved with the project. SLOOP 3 still opens such a project, without the buttons.
+
+## The Playlist (Fruity Sloops)
+
+SAVE on the main screen: the song as a timeline, in place of SLOOP's list. A lane a track; each LINE of the song is a
+section, with a clip for each track: its pattern's number, faint when that pattern has no notes, no clip when the track is
+off there. The thin line at the top is the whole song.
+
+| | |
+|---|---|
+| KNOB 1 to 4 | as SLOOP's list: LINE (the section), PAT, BARS, LINES (adds or drops at the end). PAT below P1: OFF |
+| PRESETS | the zoom: 8, 16, 32 or 64 bars |
+| Keys 1 to 8 | as in SLOOP: that pattern now; held, what plays is saved into it |
+| Key 9 | INSERT: 4 silent bars before this section |
+| Key 10 | SPLIT: where it is playing, else in half |
+| Key 11 | DUPLICATE |
+| Key 12 | DELETE (press twice) |
+| Keys 13, 14 | as in SLOOP: SONG or LOOP, from this section; SONG REC |
+| Key 15 | what PAT changes: every track, or the chosen one |
+| F#4 G#4 A#4 C#5 D#5 | the clips of tracks 1 to 5 in this section: off, on |
+
+An edit to the section playing is heard from the next bar. There is no undo for the song: save first.
 
 ## The start and the visualiser
 

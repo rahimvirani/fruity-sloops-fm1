@@ -48,9 +48,14 @@ typedef struct { char text[11]; uint8_t style, flags; uint16_t col; uint8_t lvl;
 typedef struct { uint8_t x, len, pitch, flags; } ui_note;
 enum { NR_SEL = 1, NR_ACC = 2, NR_SLIDE = 4, NR_SOFT = 8, NR_GHOST = 16 };
 #define UI_NOTES_MAX 64
-/* a row of SONG 2/2: the entry's number, its pattern (the track's), its bars, SR_*; at: the bar playing in it */
-typedef struct { uint8_t num, pat, flags, at; uint16_t bars; } ui_songrow;
-enum { SR_SEL = 1, SR_MIX = 2, SR_EMPTY = 4, SR_PLAY = 8, SR_MUTE = 16 };
+/* (Fruity Sloops) UI_SONG, the Playlist: the first bar shown, the song's bars, the beat playing (0xFFFF none); the sections
+ * shown (ps), the bars shown (8 16 32 64), the section the knobs edit (255: not shown), one: its track alone; has: each
+ * track's patterns with notes. A section, ps: PS_AT its first bar from the first shown, PS_PAT each track's pattern, PS_OFF */
+typedef struct { uint16_t first, total, play; uint8_t n, zoom, sel, one, has[5]; } ui_list;
+#define PS_AT(s) ((int)((s) & 63u))
+#define PS_PAT(s, r) ((int)((s) >> (6 + 3 * (r)) & 7u))
+#define PS_OFF(s, r) ((int)((s) >> (21 + (r)) & 1u))
+#define UI_SECS 64
 typedef struct {
     uint8_t page, ntrk, trk, blink;
     /* top bar */
@@ -82,11 +87,11 @@ typedef struct {
                                                    the sheet open (page_name its title) */
     const char *const *pad_names;
     uint16_t pad_mute;                             /* the drum sounds muted (bit = pad) */
-    ui_note nr[UI_NOTES_MAX]; uint8_t nr_n, nr_lo, nr_hi, nr_cur, nr_play, nr_cols, nr_bar;   /* UI_NOTES: the notes (x, len
+    union { ui_note nr[UI_NOTES_MAX]; uint32_t ps[UI_SECS]; }; uint8_t nr_n, nr_lo, nr_hi, nr_cur, nr_play, nr_cols, nr_bar;   /* UI_NOTES: the notes (x, len
                                                    in 64ths of the steps shown), the pitches shown, the step edited (0 .. nr_cols
                                                    - 1), the playhead (64ths; 255 none), the steps shown (0: 16), the steps in a
                                                    bar (the track's DIV, 3.3.8; 0: 16) */
-    ui_songrow sg[5]; uint8_t sg_n;                /* UI_SONG: the rows shown */
+    ui_list list;                                  /* UI_SONG */
     /* the dials */
     ui_knob knob[4];
     /* a message over the page */
