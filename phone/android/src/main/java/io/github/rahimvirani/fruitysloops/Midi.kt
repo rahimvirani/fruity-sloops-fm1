@@ -73,28 +73,32 @@ class Midi(context: Context, private val main: Handler, private val changed: () 
     private fun ask(d: MidiDeviceInfo) {
         midi?.openDevice(d, { device ->
             if (device == null) { Log.w(TAG, "${d.id} cannot be opened yet"); return@openDevice }
-            if (!started || d.id !in plugged || there.containsKey(d.id)) { device.close(); return@openDevice }
-            val from = d.ports.filter { it.type == PortInfo.TYPE_OUTPUT }.mapNotNull { p ->
-                device.openOutputPort(p.portNumber)?.also { o ->
-                    o.connect(object : MidiReceiver() {
-                        override fun onSend(msg: ByteArray, offset: Int, count: Int, timestamp: Long) {
-                            val b = msg.copyOfRange(offset, offset + count)
-                            main.post { if (there.containsKey(d.id)) heard(id(d, p), b) }
-                        }
-                    })
-                }
-            }
-            there[d.id] = Open(device, from)
-            for (p in d.ports) if (p.type == PortInfo.TYPE_INPUT) device.openInputPort(p.portNumber)?.let { synchronized(to) { to[id(d, p)] = it } }
-            Log.i(TAG, "${d.id} open: ${from.size} of ${d.outputPortCount} heard, ${synchronized(to) { to.keys.count { it.startsWith("${d.id}:") } }} of ${d.inputPortCount} to send to")
+            if (!started || d.id !in plugged || there.containsKey(d.id)) { runCatching { device.close() }; return@openDevice }
+            /* (its ports throw too, when it is only just there or no longer: closed again, and tried again by open) */
+            try { join(d, device) } catch (e: RuntimeException) { Log.w(TAG, "${d.id} has no ports yet: ${e.message?.take(60)}"); if (there.containsKey(d.id)) close(d.id) else runCatching { device.close() }; return@openDevice }
             changed()
         }, main)
+    }
+    private fun join(d: MidiDeviceInfo, device: MidiDevice) {
+        val from = d.ports.filter { it.type == PortInfo.TYPE_OUTPUT }.mapNotNull { p ->
+            device.openOutputPort(p.portNumber)?.also { o ->
+                o.connect(object : MidiReceiver() {
+                    override fun onSend(msg: ByteArray, offset: Int, count: Int, timestamp: Long) {
+                        val b = msg.copyOfRange(offset, offset + count)
+                        main.post { if (there.containsKey(d.id)) heard(id(d, p), b) }
+                    }
+                })
+            }
+        }
+        there[d.id] = Open(device, from)
+        for (p in d.ports) if (p.type == PortInfo.TYPE_INPUT) device.openInputPort(p.portNumber)?.let { synchronized(to) { to[id(d, p)] = it } }
+        Log.i(TAG, "${d.id} open: ${from.size} of ${d.outputPortCount} heard, ${synchronized(to) { to.keys.count { it.startsWith("${d.id}:") } }} of ${d.inputPortCount} to send to")
     }
 
     /* a port another app had: free by now? */
     private fun again(id: String): MidiInputPort? = synchronized(to) {
         val l = id.split(":")
-        there[l[0].toInt()]?.device?.openInputPort(l[2].toInt())?.also { to[id] = it }
+        there[l[0].toInt()]?.device?.let { runCatching { it.openInputPort(l[2].toInt()) }.getOrNull() }?.also { to[id] = it }
     }
 
     private fun close(n: Int) {
