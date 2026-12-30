@@ -16,6 +16,8 @@ if (!isMainThread) return void (async () => {
 const { _android } = require('playwright'), { execFileSync } = require('child_process'), pace = require('./pace.cjs');
 const OUT = path.join(root, 'build/android'), APP = 'io.github.rahimvirani.fruitysloops', FM1 = APP + '.fm1', LONG = pace.patience(20000); fs.mkdirSync(OUT, { recursive: true });
 const ADB = process.env.ADB || (process.env.ANDROID_HOME ? process.env.ANDROID_HOME + '/platform-tools/adb' : 'adb'), adb = (...a) => execFileSync(ADB, a, { maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'pipe'] }), sh = c => adb('shell', c).toString();
+/* the cable: the tests' FM-1 switched on or off as an app. (Not installed anew each time: Android then tells of it twice, and may never answer who opens the first) */
+const cable = on => sh(on ? `pm enable ${FM1}` : `pm disable-user --user 0 ${FM1}`);
 const q = s => "'" + s.replace(/'/g, "'\\''") + "'", wait = ms => new Promise(r => setTimeout(r, ms * pace.SLOW)), SONG = path.join(__dirname, 'song.s3p');
 let fails = 0; const check = (c, w) => { console.log((c ? 'ok   ' : 'FAIL ') + w); if (!c) fails++; };
 const until = async (f, ms = LONG) => { const end = Date.now() + ms; let e; do { try { const r = await f(); if (r) return r; } catch (x) { e = x; } await wait(300); } while (Date.now() < end); return e ? Promise.reject(e) : null; };
@@ -30,7 +32,7 @@ const pic = n => fs.writeFileSync(path.join(OUT, n + '.png'), adb('exec-out', 's
   const fm = new Worker(__filename, { workerData: { chip, fw: path.join(root, 'build/fw/fw.area') } }); fm.on('error', e => check(false, name + ': the FM-1: ' + e)); await new Promise(r => fm.once('message', r)); const turn = (e, n) => fm.postMessage([e, n]);
   let device = null; try {
     adb('reverse', 'tcp:8643', 'tcp:8643'); for (const p of [APP, FM1]) try { adb('uninstall', p); } catch {} sh('rm -rf "/sdcard/Download/Fruity Sloops" /sdcard/Download/Acid*');
-    adb('install', '-r', path.join(root, 'phone/android/build/outputs/apk/debug/FruitySloops-debug.apk')); sh(`am start -W -n ${APP}/.MainActivity`);
+    adb('install', path.join(root, 'tools/dev/android-fm1/build/outputs/apk/debug/fm1-debug.apk')); cable(false); await wait(1500); adb('install', '-r', path.join(root, 'phone/android/build/outputs/apk/debug/FruitySloops-debug.apk')); sh(`am start -W -n ${APP}/.MainActivity`);
     [device] = await _android.devices(); device.setDefaultTimeout(LONG); const errors = [];
     let app; const open = async () => { app = await (await device.webView({ pkg: APP }, { timeout: LONG })).page(); app.setDefaultTimeout(LONG); app.on('pageerror', e => errors.push(String(e))); app.on('console', m => m.type() === 'error' && errors.push(m.text() + ' ' + (m.location().url || ''))); }; await open();
     /* away from the page and back: joined to it, Playwright keeps it visible and Chromium keeps the screen on, whatever the app wants */
@@ -40,7 +42,7 @@ const pic = n => fs.writeFileSync(path.join(OUT, n + '.png'), adb('exec-out', 's
     const box = await app.evaluate(() => [innerWidth, innerHeight, document.documentElement.scrollWidth]); check(box[2] <= box[0], name + ': it fits: ' + box.slice(0, 2).join(' x '));
 
     /* plugged in */
-    adb('install', path.join(root, 'tools/dev/android-fm1/build/outputs/apk/debug/fm1-debug.apk')); await app.getByText(/On the FM.1 now/).waitFor(); await hint('Its project and sounds are backed up'); await wait(500); pic(chip + '-2-backed-up');
+    cable(true); await app.getByText(/On the FM.1 now/).waitFor(); await hint('Its project and sounds are backed up'); await wait(500); pic(chip + '-2-backed-up');
     check(await app.locator('.card.now h2').textContent() === 'Song 1' && files().filter(p => /^Projects\/Song 1\/[\d-]+ [\d.]+ [0-9a-f]{8}\.s3p$/.test(p)).length === 1, name + ': plugged in, backed up by itself: ' + files().join(', '));
     check(await alone(lit), name + ': the screen stays on meanwhile');
     await app.locator('.item').first().click(); await btn('Rename').click(); await app.locator('dialog input').fill('Night/shift'); await dialog('Rename'); await app.locator('.card h2', { hasText: 'Night shift' }).waitFor(); check(files().every(p => !p.startsWith('Projects/Song 1/')) && files().some(p => p.startsWith('Projects/Night shift/')), name + ': renamed, its folder too');
@@ -80,11 +82,13 @@ const pic = n => fs.writeFileSync(path.join(OUT, n + '.png'), adb('exec-out', 's
     await btn('Sounds').click(); await btn(/^Record/).first().click(); await wait(500); await btn('Start recording').click(); await touch(/^(While using the app|Only this time)$/); await wait(2500); pic(chip + '-7-record'); check(await app.locator('.hint.bad').count() === 0 && /0:0[1-9]/.test(await app.locator('.lcd.big').textContent()), name + ': the microphone records: ' + await app.locator('.lcd.big').textContent()); await back(); await btn('Projects', { exact: true }).last().click();
 
     /* unplugged, plugged in again, then closed and opened */
-    adb('uninstall', FM1); await app.getByText('No FM-1 connected').waitFor(); check(!await alone(lit), name + ': unplugged: it says so, and the screen may go off');
-    adb('install', path.join(root, 'tools/dev/android-fm1/build/outputs/apk/debug/fm1-debug.apk')); await app.getByText(/On the FM.1 now/).waitFor(); check(true, name + ': plugged in again, found');
+    cable(false); await app.getByText('No FM-1 connected').waitFor(); check(!await alone(lit), name + ': unplugged: it says so, and the screen may go off');
+    cable(true); await app.getByText(/On the FM.1 now/).waitFor(); check(true, name + ': plugged in again, found');
+    /* a loose cable: it comes and goes faster than it is opened */
+    await app.evaluate(() => { window.same = 2; }); for (let i = 0; i < 8; i++) { cable(false); cable(true); } cable(false); await wait(2500); check(await app.evaluate(() => window.same) === 2 && await app.getByText('No FM-1 connected').count() === 1, name + ': a loose cable: the app goes on'); cable(true); await app.getByText(/On the FM.1 now/).waitFor(); check(true, name + ': then plugged in well: found');
     /* (several times: the FM-1 may be found before, while or after the page asks) */
     for (let i = 0; i < 12; i++) { await alone(async () => { sh(`am force-stop ${APP}`); await wait(500); sh(`am start -W -n ${APP}/.MainActivity`); await wait(1500); }); await app.getByText(/On the FM.1 now/).waitFor(); } await hint('Its project and sounds are backed up'); check(await app.locator('.item').count() === 2, name + ': closed and opened twelve times: its projects, and the FM-1 plugged in already'); pic(chip + '-8-again');
     check(!errors.length, name + ': no error in the page ' + errors.slice(0, 3).join(' | '));
-  } catch (e) { check(false, name + ': ' + String(e.stack || e).split('\n').slice(0, 6).join(' ')); try { pic(chip + '-failed'); console.log(sh('logcat -d -v time -s FruityMidi:* MidiService:* MidiManager:* MidiDeviceServer:* AndroidRuntime:E | tail -60')); } catch {} }
+  } catch (e) { check(false, name + ': ' + String(e.stack || e).split('\n').slice(0, 6).join(' ')); try { pic(chip + '-failed'); console.log(sh('logcat -d -v time -s FruityMidi:* MidiService:* MidiManager:* MidiDeviceServer:* AndroidRuntime:E | tail -90')); } catch {} }
   await device?.close().catch(() => {}); await fm.terminate();
 } console.log('Android app: ' + fails + ' failed'); process.exit(fails ? 1 : 0); })();

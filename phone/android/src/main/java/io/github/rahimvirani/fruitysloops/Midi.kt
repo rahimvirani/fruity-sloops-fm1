@@ -65,9 +65,14 @@ class Midi(context: Context, private val main: Handler, private val changed: () 
     private fun open(d: MidiDeviceInfo) {
         if (d.type != MidiDeviceInfo.TYPE_USB && !BuildConfig.DEBUG) return
         plugged.add(d.id)
+        /* (Android throws when it is gone already, as with a loose cable, or in use. It may also say no, or nothing, while it
+         * still lets go of it for this app as it was closed: tried until it is open or unplugged) */
+        try { ask(d) } catch (e: RuntimeException) { Log.w(TAG, "${d.id} cannot be opened: ${e.message?.take(60)}") }
+        main.postDelayed({ if (started && d.id in plugged && d.id !in there) open(d) }, 1500)
+    }
+    private fun ask(d: MidiDeviceInfo) {
         midi?.openDevice(d, { device ->
-            /* (Android may still be letting go of it, for this app as it was closed or for another one: tried until it is unplugged) */
-            if (device == null) { Log.w(TAG, "${d.id} cannot be opened yet"); main.postDelayed({ if (started && d.id in plugged && d.id !in there) open(d) }, 1000); return@openDevice }
+            if (device == null) { Log.w(TAG, "${d.id} cannot be opened yet"); return@openDevice }
             if (!started || d.id !in plugged || there.containsKey(d.id)) { device.close(); return@openDevice }
             val from = d.ports.filter { it.type == PortInfo.TYPE_OUTPUT }.mapNotNull { p ->
                 device.openOutputPort(p.portNumber)?.also { o ->
