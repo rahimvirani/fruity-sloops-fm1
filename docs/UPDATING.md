@@ -28,9 +28,18 @@ SLOOP 3 is alive, and its fixes should reach our users too. The version we are b
 
 ## Our versions
 
-Our number is our own: `1.0-beta.1`, `1.0`, `1.1`. The number is in three places, and the build stops if they differ:
-`version` in `web/brand.json`, `FRUITY` in `fw/main.c`, and `phone/www/version.js`.
+**One whole number: 1, 2, 3...** It goes up by one with every merge to `main`, whatever is in it. What was there before
+2026-12-31 counts as 0. A release is whichever number is ready, so released numbers have gaps.
 
+- We always name the SLOOP version it is built on with it: "Fruity Sloops 12, based on SLOOP 3.4.7". SLOOP's number alone on
+  ours would look like SLOOP's own release, and leave our fixes without one.
+- The number does not say how big a change is: the release's notes do. They begin with a warning if old projects no longer
+  open, or if what a SLOOP user knows by hand has moved.
+- **Before a merge to `main`:** `python3 tools/bump.py`, then build. It writes the number in `web/brand.json`, `fw/main.c`,
+  `phone/www/version.js`, and the Android and Xcode projects. The build and `make app-test` stop if they differ, and
+  GitHub's check on `main` fails if a merge came without it.
+- **A serious fix does not wait.** When SLOOP (or we) fix lost projects, a crash or an FM-1 that does not start, it is
+  released as soon as it has passed every test, without waiting for other work.
 - The FM-1 shows it in the menu: HOME held, SYSTEM, KNOB 4, with SLOOP's beside it. It also gives it over USB, after
   SLOOP's own, so SLOOP's web editor still works.
 - The firmware and the phone apps are released together, with one number.

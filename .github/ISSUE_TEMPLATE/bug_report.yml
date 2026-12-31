@@ -1,6 +1,5 @@
 name: Bug report
 description: Something in Fruity Sloops doesn't work as it should.
-title: "[1.0-beta] "
 labels: ["bug"]
 body:
   - type: markdown
@@ -12,8 +11,8 @@ body:
     id: version
     attributes:
       label: Version
-      description: The version you installed, as the installer page or the release showed it.
-      placeholder: "1.0-beta.1"
+      description: A number, on the FM-1 itself: hold HOME, SELECT to SYSTEM, KNOB 4.
+      placeholder: "12"
     validations:
       required: true
   - type: dropdown

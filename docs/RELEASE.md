@@ -2,6 +2,9 @@
 
 Nothing has been released. This is what has to be true first, and how it is then done.
 
+The version is one number, one up with each merge to `main` ([how we number](UPDATING.md)). A few testers get one first,
+as a pre-release; the first public release is whichever number is ready then.
+
 ## 1. Try it on a real FM-1
 
 Everything so far ran on an emulated FM-1. Do these in order, and stop at the first one that fails.
@@ -56,11 +59,13 @@ ROM, and how a real UC25HQ80 behaves.
 ## 3. Make the release
 
 1. Is there a newer SLOOP 3? If so, take it in first ([UPDATING.md](UPDATING.md)).
-2. `web/brand.json`: the version (also in `fw/main.c` and `phone/www/version.js`, the build checks), and `"released": true`. The yellow "test build" bar goes away.
+2. `"released": true` in `web/brand.json`, then `python3 tools/bump.py`: the release has its own number. The yellow
+   "test build" bar goes away. For the first public one, take "Public beta" and "is a beta" off the installer page too
+   (`web/installer.tmpl.html`, English and French).
 3. The README and `docs/GUIDE.md`: the "In development" and "Not released yet" boxes out, the install and editor links in.
 4. Build everything: `sh fw/build.sh`. It runs the installer's and the editor's tests too.
 5. All of GitHub's checks green on `main`: tests, iPhone app, Android app.
-6. A **pre-release** on GitHub, tag `v1.0-beta.1`, with `installer-fm1.html`, `fw.area`, `editor.html`, the signed Android
+6. A release on GitHub, its tag the number (`v12`), marked **pre-release** when it is for the testers, with `installer-fm1.html`, `fw.area`, `editor.html`, the signed Android
    APK and their SHA-256 sums. Notes: below.
 7. Settings > Pages > Source: **GitHub Actions**, not "Deploy from a branch": the pages are built, not kept in the repository.
 8. Actions > **Web site** > Run workflow. It refuses while `released` is false.
@@ -79,9 +84,9 @@ submitted there. It still lacks `sounds` and `verify`.
 
 ## 4. The first release's notes (draft)
 
-> **Fruity Sloops 1.0 beta 1**
+> **Fruity Sloops** *(number)*
 >
-> A fork of SLOOP 3, built on its version 3.4.7, for the M-VAVE FM-1. This is a beta: back up your FM-1 first, and don't rely on it on stage.
+> A fork of SLOOP 3, built on its version 3.4.7, for the M-VAVE FM-1. Back up your FM-1 first: the installer does it with you.
 >
 > **On the FM-1**
 > - Chord buttons, after CoralFlower: 6th, 7th, 9th, sus2 and sus4, with LOCK, HOLD, inversions and a bass note

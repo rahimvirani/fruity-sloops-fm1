@@ -6,8 +6,8 @@
 set -eu
 cd "$(dirname "$0")/../.."
 OUT=${1:-phone/www/sloop.wasm}
-# what it is made from, in one number, kept beside it: is it this firmware's?
-NOW=$(cat engine/*.[ch] seq/*.[ch] app/*.[ch] core/*.[ch] hal/fm1/*.h fw/main.c phone/render/*.[ch] assets/samples.bin tools/dev/render.sh | sha256sum | cut -c1-16)
+# what it is made from, in one number, kept beside it: is it this firmware's? (our version's number is not in it)
+NOW=$(cat engine/*.[ch] seq/*.[ch] app/*.[ch] core/*.[ch] hal/fm1/*.h fw/main.c phone/render/*.[ch] assets/samples.bin tools/dev/render.sh | grep -av '^#define FRUITY ' | sha256sum | cut -c1-16)
 if [ "$OUT" = --check ]; then [ "$NOW" = "$(cat phone/render/made-from.txt)" ]; exit; fi
 mkdir -p build/render
 python3 -c "

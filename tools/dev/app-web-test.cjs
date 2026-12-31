@@ -54,7 +54,7 @@ const { iphone, fakeShell } = require('./fake-iphone.cjs');
     if (ios) { const l = [...files.keys()]; check(l.filter(p => /^Projects\/Night shift\/[\d-]+ [\d.]+ [0-9a-f]{8}\.s3p$/.test(p)).length === 2 && !l.some(p => p.startsWith('Projects/Song 1/')), name + ': its files, as the Files app shows them: ' + l.filter(p => p[0] !== '.').join(', ')); }
     /* the app one version ahead of the FM-1's firmware, or (newer chip) one behind: it says which to update */
     const old = chip && !ios, title = old ? 'Update this app' : 'Update your FM-1';
-    await app.route('**/version.js', async r => { const a = await r.fetch(); await r.fulfill({ response: a, body: (await a.text()).replace(/VERSION = "[^"]+"/, 'VERSION = "' + (old ? '0.9' : '9.0') + '"') }); });
+    await app.route('**/version.js', async r => { const a = await r.fetch(); await r.fulfill({ response: a, body: (await a.text()).replace(/VERSION = "[^"]+"/, 'VERSION = "' + (old ? '0' : '9999') + '"') }); });
     await app.reload(); if (!ios) await app.getByRole('button', { name: 'Connect' }).click(); await app.getByRole('note', { name: title }).waitFor(); check(await wide(), name + ': another version than the FM-1\'s: "' + title + '"'); await pic('13-update');
     check(!errors.length, name + ': no error in the pages ' + errors.slice(0, 3).join(' | ')); await cx.close();
   } catch (e) { check(false, name + ': ' + String(e).split('\n').slice(0, 3).join(' ') + ' at line ' + (/app-web-test\.cjs:(\d+:\d+)/.exec(e.stack || '') || [])[1] + '; the pages: ' + JSON.stringify(await Promise.all(br.contexts().flatMap(c => c.pages()).map(p => p.evaluate(() => document.querySelector('.hint')?.textContent || document.title).catch(() => '?'))))); } }, pace.WINDOWS);

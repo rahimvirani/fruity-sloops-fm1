@@ -108,7 +108,7 @@ rarely used code from RAM to flash).
 
 | 39 | SLOOP 3.4.6 and 3.4.7 taken in | FM-1 | **Done** (2026-12-31) | All of it: a mute ends with its pattern (MUTE HOLD keeps it), REC goes on when the track changes, a MIDI channel for each track, KEYS sounds 5 dB louder, the output 6 dB down under 10 % of battery, SONG said while stopped. 580 bytes of flash. How the next ones come in: [UPDATING.md](UPDATING.md) |
 | 40 | The menu's settings kept as it closes | FM-1 | **Done** (2026-12-31) | Half a second after the menu closes, or after the stop if it plays; they waited for the autosave (at most every 20 s), and a quick power-off lost them. `tools/dev/menu-test.mjs`. A Simple mode (fewer pages, off at first) had this number for a day and was taken out: too little use for what it cost. It is in the history, at 0a9d707 |
-| 41 | Our own version number, and a word when it is time to update | Both | **Done** (2026-12-31) | In the FM-1's menu (SYSTEM, KNOB 4) and over USB, where only SLOOP's was. The app compares it with its own and says which of the two to update, without the internet |
+| 41 | Our own version number, and a word when it is time to update | Both | **Done** (2026-12-31) | In the FM-1's menu (SYSTEM, KNOB 4) and over USB, where only SLOOP's was. The app compares it with its own and says which of the two to update, without the internet One whole number, one up with every merge to `main` (`tools/bump.py`, [UPDATING.md](UPDATING.md)) |
 
 Every firmware item is in; what is left on the FM-1 is the test on the real one (35).
 

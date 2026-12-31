@@ -5,6 +5,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: One version up from what main was (tools/bump.py)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env: { WAS: "${{ github.event.before }}" }
+        run: git fetch -q --depth 1 origin "$WAS" && python3 tools/bump.py --check "$WAS"
       - name: The PC tests (sound, sequencer, saves, import, MIDI, screens)
         run: make test
       - name: The PC twin builds with GCC 14 too (it takes as errors what older ones let pass)
