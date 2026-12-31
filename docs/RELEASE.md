@@ -30,7 +30,7 @@ ROM, and how a real UC25HQ80 behaves.
 - [ ] Sound on all five tracks, no crackles; HOME's CPU, PEAK and LATE with a full song and effects
 - [ ] USB unplugged while playing: no drop-outs
 - [ ] Every button, knob, key and light; the screen's colours and speed
-- [ ] Simple mode on, off, and still on after a power-off
+- [ ] A colour changed in the menu, the menu closed, PROJECT SAVED (AUTO) read, power off, on: still there
 - [ ] Chords, with LOCK and HOLD; the Playlist, with undo; drum grid; piano roll; mixer
 - [ ] Save, power off, power on: all there. Pull the power while it saves: the last save is there
 - [ ] OCT- at power-on: RESCUE
@@ -87,7 +87,7 @@ submitted there. It still lacks `sounds` and `verify`.
 > - Chord buttons, after CoralFlower: 6th, 7th, 9th, sus2 and sus4, with LOCK, HOLD, inversions and a bass note
 > - A Playlist in place of the song list: insert, split, duplicate, delete and switch off clips, with undo
 > - Redrawn screens: drum grid, piano roll, mixer with meters. SLOOP's colour themes are still there
-> - Simple mode, off at first: each button keeps its main page or two
+> - The menu's settings are kept as you close it
 > - Automatic fills, ghost hits, and your samples can be read back
 >
 > **With a phone** (iPhone and Android)

@@ -159,7 +159,7 @@ power-on (SPEAKER LOWCUT ON: HOME > AUDIO).
 | SAVE tapped, on the main screen | **SONG 1/3** (the patterns on the keys), **SONG 2/3** (the PLAYLIST, below), **PROJECT 3/3**: KNOB 1 **SAVE**, KNOB 2 **NEW**, KNOB 3 **LOAD** (the saved project); NEW and LOAD ask for one more turn when something would be lost. SELECT goes from one page to the next, SAVE from SONG to PROJECT and back, HOME leaves |
 | SAVE tapped, on a sound's page | PRESETS, USER (SLOT LOAD ERASE SAVE: your 32 sounds), PATTERNS (PAT ERASE LOAD SAVE), TOOLS (CLRSQ INIT NEW) |
 | SAVE held | 1–8 **tapped**: that pattern, as it was saved, on the bar (stopped: at once); the one playing comes back as saved; several tapped without letting go of SAVE: a **chain** (each pattern plays whole, to the end of its longest track that has notes; one tapped twice plays twice; PLAY starts it from its first). **Held 1.5 s** (its tile fills): what plays is saved into that pattern, and the project with it; a pattern already used asks once more (AGAIN: SAVE INTO n). A big green **✓ SAVED** says it is done. 13 LOOP / SONG (on the SONG pages: from the LINE shown, then round to line 1), 14 SONG REC, 15 this track / all, 16 the SONG screen |
-| HOME | **tapped**: the main screen (there: the visualiser). **Held 0.7 s: the menu** (SCREEN, LIGHTS, AUDIO, SEQ, SYSTEM), which stays open when you let go; SELECT the sections, KNOB 1–4 their settings, HOME closes it. SCREEN, KNOB 3: **SIMPLE MODE** (below); SYSTEM, KNOB 4: the **VERSION**, ours large and SLOOP's beside its name. While HOME is held, white key 1 **OPEN**, key 3 **NEW**, key 5 **SAVE** |
+| HOME | **tapped**: the main screen (there: the visualiser). **Held 0.7 s: the menu** (SCREEN, LIGHTS, AUDIO, SEQ, SYSTEM), which stays open when you let go; SELECT the sections, KNOB 1–4 their settings, HOME closes it. What you change is kept as the menu closes, or at the stop if it plays (Fruity Sloops). SYSTEM, KNOB 4: the **VERSION**, ours large and SLOOP's beside its name. While HOME is held, white key 1 **OPEN**, key 3 **NEW**, key 5 **SAVE** |
 | FX held + a key | a punch-in effect while the key is held (27, white and black keys); KNOB FILTER, DUST, DUCK, TRK FILT; FADE shown top left; **FX held + HOME** locks the layer |
 | EDIT held | a key erases its notes (on the drums: its sound); KNOB SHIFT, LENGTH, TRANSPOSE; EDIT held + a black key (drums): **MUTE** mode, the white keys mute their sound (not saved) |
 | DRUMS grid | the **black keys** pick the sound, the **white keys** are the 16 steps of the page for that sound (silently). KNOB 1 SOUND, KNOB 2 STEP, KNOB 3 HIT, KNOB 4 LEVEL; OCT- / OCT+ tapped the page; **OCT- held + a step: a ghost hit** (soft, drawn small; a full hit turns into a ghost, a ghost is cleared); **OCT+ held** the hit's sheet: RATCHET, NUDGE, FILL, MOVE, COPY, DELETE. The screen shows 8 of the 16 sounds, those around the one picked; the marks at the right are all 16, lit where a sound plays |
@@ -207,27 +207,6 @@ off there. The thin line at the top is the whole song.
 | F#4 G#4 A#4 C#5 D#5 | the clips of tracks 1 to 5 in this section: off, on |
 
 An edit to the section playing is heard from the next bar. EDIT held + OCT- takes it back, as for notes. Opening another project empties the undo.
-
-## Simple mode (Fruity Sloops)
-
-**HOME held, SELECT to SCREEN, KNOB 3 right: SIMPLE MODE.** Each button then opens its main page or two, and the others are
-passed over: 15 pages on a synth track instead of 40. It is off at first and is kept with the settings (a few seconds after
-you stop). KNOB 3 left brings every page back.
-
-| Button | Its pages in Simple mode |
-|---|---|
-| EDIT | the sound's first four knobs, SOUNDS |
-| FX | FX (DST CHO DLY REV), FILTER |
-| LFO, ENV, ARP | one each |
-| SEL | SEL (ROOT SCL QNT CHORD), CHORDS |
-| SEQ | NOTES, PATTERN, SONG |
-| EDIT or SEQ on the drums | GRID, KIT; SEQ also PATTERN, SONG |
-| GLO | BPM SWING CLICK |
-| SAVE on a sound's page | PRESETS, PATTERNS |
-
-Everything else is as before: the main screen, SAVE's Playlist and PROJECT pages, MIX, the punch-in effects and the other
-held layers, REC. A hidden page's values stay as you set them and still play. For MIDI, USB or your own sounds (USER),
-turn Simple mode off, set them, and turn it on again.
 
 ## The start and the visualiser
 

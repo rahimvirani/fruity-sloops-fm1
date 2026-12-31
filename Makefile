@@ -77,7 +77,7 @@ emu-test:
 	node tools/dev/chord-test.mjs
 	node tools/dev/playlist-test.mjs
 	node tools/dev/screens-test.mjs
-	node tools/dev/simple-test.mjs
+	node tools/dev/menu-test.mjs
 emu-web-test:
 	node tools/dev/web-test.cjs
 # the phone app (phone/www) against the emulated FM-1, both chips: its code alone, then in a phone-sized browser

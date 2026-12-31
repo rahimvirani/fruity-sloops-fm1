@@ -972,13 +972,8 @@ static void sc_settings(void)
     for (int pg = 0; pg < 5; pg++) { for (int e = ENC_KNOB1; e <= (pg >= 3 ? ENC_KNOB1 : ENC_KNOB4); e++) turn(e, 1); char nm[32];   /* (SYSTEM: not CALIBRATION, LEARN) */ snprintf(nm, sizeof nm, "settings-%d", pg + 1); shot(nm); turn(ENC_SELECT, 1); wait_ms(200); }
     tap(B_HOME); wait_ms(300);                          /* (3.3.8: HOME closes it) */
     EXPECT(!menu_on, "HOME: the menu not closed");
-    /* (Fruity Sloops) SIMPLE MODE, turned on above with the rest: SAVE has PRESETS and PATTERNS only; then off again */
-    EXPECT(simple_on, "SCREEN, KNOB 3: SIMPLE MODE not on");
-    tap(B_EDIT); wait_ms(150); tap(B_SAVE); wait_ms(150); tap(B_SAVE); wait_ms(300);
-    EXPECT(sticky == PG_SAVEPAT, "SIMPLE MODE, SAVE twice: not PATTERNS (%d)", sticky);
-    tap(B_SAVE); wait_ms(300); EXPECT(sticky == PG_PRESETS, "SIMPLE MODE, SAVE again: not PRESETS (%d)", sticky);
-    tap(B_HOME); wait_ms(150); hold(B_HOME, 900); turn(ENC_SELECT, -6); wait_ms(100); turn(ENC_KNOB3, -1); wait_ms(100); tap(B_HOME); wait_ms(300);
-    EXPECT(!simple_on, "SCREEN, KNOB 3 left: SIMPLE MODE not off");
+    /* (Fruity Sloops) the menu closed: its settings kept at once, long before the autosave */
+    { uint32_t c0 = saved_crc; EXPECT(menu_set, "a setting changed: not noted"); wait_ms(1500); EXPECT(!menu_set && saved_crc != c0 && proj_used, "the menu closed: its settings not kept"); }
     /* a sound of yours: track 1's into place 3 (4.0, as SLOOP 2.8.5: SAVE > USER, KNOB 1 the place, KNOB 4 SAVE) */
     tap(B_EDIT); wait_ms(150); tap(B_SAVE); wait_ms(150);
     EXPECT(sticky == PG_PRESETS, "SAVE tapped on a page: not SAVE > PRESETS (%d)", sticky);

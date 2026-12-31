@@ -21,9 +21,8 @@ comes around it:
 2. **Arranging** a song by looking at it.
 3. **Getting music out**, as a finished song, or as stems and MIDI for a DAW.
 4. **Getting sounds in**, and keeping everything backed up.
-5. **Less to get lost in**, when you want it: a Simple mode.
 
-All five work today, on the emulator. The real FM-1 comes next.
+All four work today, on the emulator. The real FM-1 comes next.
 
 ## What is different from SLOOP 3
 
@@ -33,7 +32,6 @@ Compared with SLOOP 3.4.7, the version we are built on. Its new features and fix
 
 | | SLOOP 3.4.7 | Fruity Sloops |
 |---|---|---|
-| **Simple mode** | Every page, always | A setting, off at first, that leaves each button its main page or two: 40 pages become 15. The Playlist, the mixer and the punch-in effects stay, and hidden pages keep their values |
 | **Chords** | Five chord types; five black keys alter them (major/minor, 7th, sus4, 9th, inversion) | The same five types, with CoralFlower's chord buttons in place of those black keys: 6th, 7th and 9th, major and minor, sus2, sus4 |
 | **Playing chords** | A black key counts while it is held | Also LOCK (a button stays on), HOLD (the chord rings on) and a second key layout |
 | **Inversions and bass** | Voice leading on or off, and one inversion | Automatic, 1st, 2nd or 3rd inversion, set and kept, and an optional bass note one or two octaves down |
@@ -106,7 +104,7 @@ The [full backlog](docs/BACKLOG.md) has every item, what was checked, and what i
 | | Status |
 |---|---|
 | **Firmware**: chords, Playlist, new look, meters, automatic fills, ghost hits | Done, on the emulator |
-| **Simple mode**; SLOOP 3.4.6 and 3.4.7 taken in | Done, on the emulator |
+| SLOOP 3.4.6 and 3.4.7 taken in | Done, on the emulator |
 | **App**: connect, back up, restore | Done, on the emulator |
 | **App**: song and stems to WAV | Done, on the emulator |
 | **App**: the whole song as MIDI; stems, MIDI and tempo in one zip for FL Studio | Done, on the emulator; not yet tried in FL Studio |

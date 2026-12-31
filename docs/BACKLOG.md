@@ -39,14 +39,14 @@ for feasibility on 2026-12-29, with no FM-1 at hand.
 Measured with `sh tools/dev/size.sh`, on the unmodified 3.4.5 build and now, with BREAK out (16: 16,376 bytes
 free then), the new screens (22, 25), the start picture (4)
 the chords (17-21), the Playlist (23, 24) with its undo, the automatic fills (26), the ghost hits (27),
-the other screens (28), the samples read back (15), SLOOP 3.4.7 (39) and Simple mode (40) in:
+the other screens (28), the samples read back (15), SLOOP 3.4.7 (39) and the menu's saving (40) in:
 
 | | Free in 3.4.5 | Free now |
 |---|---|---|
-| Flash for firmware, before the sample bank | 32 bytes | 2,064 bytes |
+| Flash for firmware, before the sample bank | 32 bytes | 2,028 bytes |
 | Flash after the sample bank | 118 bytes | 246 bytes |
-| Flash window (address room for code run from flash) | 72,796 bytes | 58,788 bytes |
-| RAM, in three areas | 812 bytes (476 + 184 + 152) | 684 bytes (164 + 184 + 336) |
+| Flash window (address room for code run from flash) | 72,796 bytes | 58,756 bytes |
+| RAM, in three areas | 812 bytes (476 + 184 + 152) | 636 bytes (116 + 184 + 336) |
 
 **RAM is the tightest limit**: every firmware item must reuse memory SLOOP already has, or free some first (moving
 rarely used code from RAM to flash).
@@ -107,7 +107,7 @@ rarely used code from RAM to flash).
 | 28 | Repaint the remaining screens | FM-1 | **Done** (2026-12-30) | Every page now has the main screen's keys, dials and track row: the sound's pages, ENV, LFO, FX, ARP, SLICER, KIT, SOUND, STEPS, SOUNDS, KEY, FX held, REC, the menu. SLOOP's pages, buttons and knobs are where they were. Shared parts took less room than SLOOP's: no factory sound had to go |
 
 | 39 | SLOOP 3.4.6 and 3.4.7 taken in | FM-1 | **Done** (2026-12-31) | All of it: a mute ends with its pattern (MUTE HOLD keeps it), REC goes on when the track changes, a MIDI channel for each track, KEYS sounds 5 dB louder, the output 6 dB down under 10 % of battery, SONG said while stopped. 580 bytes of flash. How the next ones come in: [UPDATING.md](UPDATING.md) |
-| 40 | Simple mode | FM-1 | **Done** (2026-12-31) | HOME held > SCREEN, KNOB 3; off at first. On a synth track 40 pages become 15, each button's main page or two. The main screen, the held layers, the Playlist, MIX and the punch-in effects are as before; hidden pages keep their values. 260 bytes of flash. SLOOP 3 passes over the setting. `tools/dev/simple-test.mjs` |
+| 40 | The menu's settings kept as it closes | FM-1 | **Done** (2026-12-31) | Half a second after the menu closes, or after the stop if it plays; they waited for the autosave (at most every 20 s), and a quick power-off lost them. `tools/dev/menu-test.mjs`. A Simple mode (fewer pages, off at first) had this number for a day and was taken out: too little use for what it cost. It is in the history, at 0a9d707 |
 | 41 | Our own version number, and a word when it is time to update | Both | **Done** (2026-12-31) | In the FM-1's menu (SYSTEM, KNOB 4) and over USB, where only SLOOP's was. The app compares it with its own and says which of the two to update, without the internet |
 
 Every firmware item is in; what is left on the FM-1 is the test on the real one (35).

@@ -147,6 +147,7 @@ static void ay_mark(void)
 #endif
 static int proj, flash_ok, saving, saving_shown, save_said, saving_snd, save_soon;   /* save_soon: SAVE + a key asked for one */
 static int save_nocommit;                       /* (4.0) the next save writes the patterns as they are (SAVE + another key) */
+static uint8_t menu_set;                        /* (Fruity Sloops) the menu's settings changed: kept as it closes, not at the next autosave */
 static uint8_t save_at_stop;                    /* (3.4.3) a save waiting for the stop (1 the autosave's, 2 asked for) */
 static int pat_arm = -1; static uint32_t t_pat_arm;      /* (4.0) a save over another saved pattern asked: the key again */
 static int sp_sel;                                       /* (4.0) SAVE > PATTERNS: the pattern KNOB 1 picked */
@@ -862,16 +863,8 @@ static int shown_after(void)
     if ((held_btn & HOME_BIT) && !(held_btn & LAYER_BITS) && !locked) return layer_used;   /* (HOME: no flash of its page) */
     return locked || layer_used || (uint32_t)(time_ticks() - t_btn_down) > 350000u * lsb;
 }
-/* (Fruity Sloops) SIMPLE MODE (HOME held > SCREEN, KNOB 3; OFF at first; kept with the settings, midi[5] bit 3): a button
- * opens its main page or two. The others are only passed over: their values stay, and play */
-static uint8_t simple_on;
-#define PB(p) (1ull << (p))
-_Static_assert(PG_NPG <= 64, "SIMPLE_PG has a bit a page");
-static const uint64_t SIMPLE_PG = PB(PG_OSC) | PB(PG_SND) | PB(PG_FX) | PB(PG_TFLT) | PB(PG_LFO) | PB(PG_ENV) | PB(PG_SEL) | PB(PG_CHORD) | PB(PG_ARP)
-    | PB(PG_GLOBAL) | PB(PG_PRESETS) | PB(PG_SAVEPAT) | PB(PG_NOTES) | PB(PG_PAT) | PB(PG_SONG2) | PB(PG_STEPS) | PB(PG_KIT);
 COLD static int pg_shown(int pg)            /* (4.0) a page this track has (ANALOG's FILTER only on ANALOG) */
 {
-    if (simple_on && !((SIMPLE_PG >> pg) & 1)) return 0;
     return pg != PG_AFLT || S.trk[trk].patch.engine == ENG_VA;
 }
 static int grp_of(int b, const uint8_t **l)  /* (4.0) a button's pages */
@@ -1161,8 +1154,8 @@ static const char *const FORCE[5] = { "GHOST", "SOFT", "NORM", "HARD", "ACC" };
 /* (4.0) SLOOP 2.8.5's menu: SCREEN, LIGHTS, AUDIO, SEQ, SYSTEM (0: the project, HOME held: its keys OPEN NEW SAVE) */
 #define HOME_NSEC 6
 static const char *const HOME_SEC[HOME_NSEC] = { "PROJECT", "SCREEN", "LIGHTS", "AUDIO", "SEQ", "SYSTEM" };
-static const int8_t HOME_ROW[HOME_NSEC][4] = { { -1, -1, -1, -1 }, { -4, HS_ACCEL, -6, -1 }, { HS_LIGHTS, HS_KEYS, HS_NOTES, -1 },
-                                       { HS_LOWCUT, HS_USB, HS_RATE, HS_RESO }, { HS_DPREV, HS_MHOLD, -1, -1 }, { HS_CORE2, -3, -2, -5 } };   /* (-5: the version, 3.4.0; -6: SIMPLE MODE) */
+static const int8_t HOME_ROW[HOME_NSEC][4] = { { -1, -1, -1, -1 }, { -4, HS_ACCEL, -1, -1 }, { HS_LIGHTS, HS_KEYS, HS_NOTES, -1 },
+                                       { HS_LOWCUT, HS_USB, HS_RATE, HS_RESO }, { HS_DPREV, HS_MHOLD, -1, -1 }, { HS_CORE2, -3, -2, -5 } };   /* (-5: the version, 3.4.0) */
 static const char *const HS_LABEL[HS_N] = { "KNOB ACCEL", "LIGHTS", "KEYS", "NOTES", "SPEAKER LOWCUT", "USB AUDIO", "USB RATE", "FILTER RESO", "DRUM PREVIEW", "2ND CORE", "MUTE HOLD" };
 COLD static const char *home_value(int i, char *b)
 {
@@ -1218,7 +1211,7 @@ COLD static void cal_tick(void)
 COLD static void home_do(int w);
 COLD static void home_knob(int sec, int kn, int d)
 {
-    int i = HOME_ROW[sec][kn];
+    int i = HOME_ROW[sec][kn]; menu_set = 1;
     if (i == -2) {                                       /* LEARN CLEAR */
         if (d <= 0) return;
         int n = ml_count(); for (int j = 0; j < ML_N; j++) ml_tab[j] = 0;
@@ -1231,7 +1224,6 @@ COLD static void home_knob(int sec, int kn, int d)
         c = c < 0 ? 0 : c > n ? n : c;
         scr_color = (uint8_t)(c == 0 ? 0 : c == 1 ? UI_NTHEMES - 1 : c - 1); color_apply(); return;
     }
-    if (i == -6) { if ((d > 0) != simple_on) { simple_on = d > 0; sticky = PG_TRACKS; } say(simple_on ? "SIMPLE: THE MAIN PAGES" : "ALL THE PAGES"); return; }
     if (i < 0) return;
     int v = hs[i] + d; hs[i] = (uint8_t)(v < 0 ? 0 : v > HS_MAX[i] ? HS_MAX[i] : v);
     home_apply();
@@ -1595,7 +1587,6 @@ COLD static void fill_view(ui_view *v)
                 if (r == -5) { knob(v, i, "VERSION · SLOOP " VERSION, FRUITY, -1, 0);
                     for (char *c = v->knob[i].value; *c; c++) if (*c >= 'a') *c -= 32;   /* (capitals: the large size has no small b) */
                     continue; }
-                if (r == -6) { knob(v, i, "SIMPLE MODE", simple_on ? "ON" : "OFF", simple_on * 100, 0); continue; }
                 if (r == -1) { v->knob[i].label = 0; continue; }
                 knob(v, i, HS_LABEL[r], home_value(r, b), hs[r] * 100 / HS_MAX[r], 0);
             }
@@ -2067,7 +2058,7 @@ COLD static void proj_extra(project_extra *xp)
     }
     x.midi[0] = MC.in; x.midi[1] = MC.sync; x.midi[2] = MC.out; x.midi[3] = MC.clk_out; x.midi[4] = MC.dmap;
     for (int t = 0; t < 5; t++) x.midi[t] |= (uint8_t)((MC.ch[t] ^ midi_ch_of_track(t)) << 4);   /* (3.4.7: the channels, against where they start: 0 in an older file) */
-    x.midi[5] = (uint8_t)(rec_mode | rec_keep << 1 | 4u | simple_on << 3);   /* (bit 2, 3.4.7: chosen since REC follows the track) */ x.midi[6] = rec_bars; x.midi[7] = rec_count;   /* (the REC screen's, kept with them; 3.3.6: bit 1 REC KEEP) */
+    x.midi[5] = (uint8_t)(rec_mode | rec_keep << 1 | 4u);   /* (bit 2, 3.4.7: chosen since REC follows the track) */ x.midi[6] = rec_bars; x.midi[7] = rec_count;   /* (the REC screen's, kept with them; 3.3.6: bit 1 REC KEEP) */
     memset(x.home, 0xFF, sizeof x.home);
     for (int i = 0; i < HS_MHOLD; i++) x.home[i] = hs[i];
     x.home[79] = hs[HS_MHOLD];                            /* (3.4.6) */
@@ -2217,7 +2208,7 @@ COLD static void load_after(project_extra *xp)
         if (!midi_kept && x.midi[0] != 0xFF) {             /* the MIDI settings: the device's, taken at power-on only */
             for (int t = 0; t < 5; t++) { MC.ch[t] = (uint8_t)((x.midi[t] >> 4) ^ midi_ch_of_track(t)); x.midi[t] &= 15u; }
             MC.in = x.midi[0]; MC.sync = x.midi[1]; MC.out = x.midi[2]; MC.clk_out = x.midi[3]; MC.dmap = x.midi[4];
-            rec_mode = (uint8_t)(x.midi[5] & 1u); simple_on = (x.midi[5] >> 3) & 1u; rec_keep = (uint8_t)(!(x.midi[5] & 4u) || (x.midi[5] & 2u)); rec_bars = x.midi[6] == 2 || x.midi[6] == 4 ? x.midi[6] : 1; rec_count = x.midi[7] == 1;
+            rec_mode = (uint8_t)(x.midi[5] & 1u); rec_keep = (uint8_t)(!(x.midi[5] & 4u) || (x.midi[5] & 2u)); rec_bars = x.midi[6] == 2 || x.midi[6] == 4 ? x.midi[6] : 1; rec_count = x.midi[7] == 1;
             midi_cfg_check(&MC);
         }
         if (!midi_kept && x.home[0] != 0xFF) home_from(x.home);   /* the device's settings, as the MIDI's */
@@ -3649,7 +3640,7 @@ COLD static void tools_knob(int kn, int d)
         gb_patch *q = &S.trk[trk].patch; int e = q->engine;
         gb_patch_default(q, e); base_of_track(trk); preset_of[trk] = -1; say("SOUND: INIT");
     }
-    if (kn == 3 && go_again(13, "A NEW PROJECT")) { new_project(0); recording_armed = 0; say("NEW PROJECT"); }
+    if (kn == 3 && go_again(13, "A NEW PROJECT")) { new_project(0); recording_armed = 0; menu_set = 0; say("NEW PROJECT"); }
 }
 /* (3.3.5) the one project: OPEN the saved one, NEW, SAVE; HOME + its key (white 1, 3, 5) or (4.0.3, Sam) the menu's
  * PROJECT section, a knob turned right. What would lose work is asked twice */
@@ -3670,7 +3661,7 @@ COLD static void home_do(int w)
         load_project(0); return;
     }
     if (!again) { home_arm = HK_NEW + 1; home_arm_t = now; say_imp("AGAIN FOR A NEW ONE"); return; }   /* NEW */
-    new_project(0); recording_armed = 0; say("NEW PROJECT");
+    new_project(0); recording_armed = 0; menu_set = 0; say("NEW PROJECT");
 }
 /* (Fruity Sloops) EDIT + OCT- / OCT+: the pattern's edits and the song's, in the order they were made */
 static uint8_t pl_g, pl_gdone; static uint32_t pl_gt;                 /* the knob turned on the Playlist, when: one turn, one undo */
@@ -3907,7 +3898,7 @@ COLD static void open_page(int b)
     }
     if ((b == BTN_EDIT || b == BTN_SEQ) && is_drum(trk)) {   /* the drums: EDIT or SEQ, the DRUMS screen: GRID, KIT, SOUND */
         if (b == BTN_EDIT || sticky == PG_STEPS || sticky == PG_KIT || sticky == PG_DSOUND) {
-            pg = sticky == PG_STEPS ? PG_KIT : sticky == PG_KIT && !simple_on ? PG_DSOUND : sticky == PG_KIT || sticky == PG_DSOUND ? (b == BTN_SEQ ? PG_PAT : PG_STEPS) : PG_STEPS;
+            pg = sticky == PG_STEPS ? PG_KIT : sticky == PG_KIT ? PG_DSOUND : sticky == PG_DSOUND ? (b == BTN_SEQ ? PG_PAT : PG_STEPS) : PG_STEPS;
             sticky = pg; return;
         }
     }
@@ -4301,7 +4292,7 @@ COLD static int pg_walk(int d)                                /* (4.0) SELECT on
 {
     if (is_drum(trk) && (sticky == PG_STEPS || sticky == PG_KIT || sticky == PG_DSOUND)) {   /* the drums' screen: GRID KIT SOUND */
         int i = sticky == PG_STEPS ? 0 : sticky == PG_KIT ? 1 : 2; i += d > 0 ? 1 : -1;
-        if (i >= 0 && i <= 2 - simple_on) sticky = i == 0 ? PG_STEPS : i == 1 ? PG_KIT : PG_DSOUND;
+        if (i >= 0 && i <= 2) sticky = i == 0 ? PG_STEPS : i == 1 ? PG_KIT : PG_DSOUND;
         return 1;
     }
     int b = group_of(sticky); const uint8_t *l; int n = grp_of(b, &l), at = -1;
@@ -4893,9 +4884,12 @@ COLD __attribute__((noinline)) static void ui_round(void)
         ed_wr.on = 0; ed_bk.on = 0;
         if (ed_sm.on) { ed_sm.on = 0; ed_sm.phase = 0; say_bad("SAMPLE: STOPPED"); }
     }
-    /* the autosave: stopped, untouched for 2.5 s, at most every 20 s */
-    if (!Q.playing && !saving && !ed_wr.on && (uint32_t)(now - t_input) > 2500000u * lsb && (uint32_t)(now - t_autosave) > 20000000u * lsb) {
-        t_autosave = now; TWP("autosave", save_project(0));
+    /* the autosave: stopped, untouched for 2.5 s, at most every 20 s; (Fruity Sloops) the menu's settings: 0.5 s after it
+     * closes, or after the stop */
+    if (!Q.playing && !saving && !sbuf_held()) {
+        uint32_t idle = now - t_input;
+        if (menu_set && !menu_on && !(held_btn & HOME_BIT) && cal_step < 0 && idle > 500000u * lsb) { menu_set = 0; TWP("menu kept", save_project(0)); }
+        else if (idle > 2500000u * lsb && (uint32_t)(now - t_autosave) > 20000000u * lsb) { t_autosave = now; TWP("autosave", save_project(0)); }
     }
     if ((uint32_t)(now - t_pot) > 20000u * lsb) {
         t_pot = now;
@@ -5381,6 +5375,7 @@ int app_main(uint32_t arg)
             else if (said == -2 && save_retry < 3) {     /* (3.3.5) changed while it was written: written again, from now */
                 save_retry++; saved_crc = 0;
                 if (saving_shown) { save_soon = 1; t_save_soon = time_ticks() - 1000000u * lsb; say("SAVING AGAIN"); }
+                else menu_set = 1;                       /* (at the next pause, not 20 s later) */
             }
             else { saved_crc = 0; save_retry = 0; say_bad("SAVE FAILED"); saved_kind = 2; t_saved = time_ticks(); }
         }
