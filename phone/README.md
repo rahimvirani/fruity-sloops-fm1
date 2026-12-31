@@ -9,6 +9,9 @@ It does what the FM-1 cannot: keeps its projects and sounds safe, and moves them
   files and the share sheet.
 - `android/` is the Android app around it: five Kotlin files that do the same. It does not ask for the internet.
 
+When the app and the FM-1's firmware are not of the same version, it says which one to update (`www/version.js`,
+[how updates work](../docs/UPDATING.md)).
+
 ## Try it without an FM-1
 
 `make emu`, then open `/app/` in a second tab beside the emulated FM-1's. `make app-test` runs its tests.

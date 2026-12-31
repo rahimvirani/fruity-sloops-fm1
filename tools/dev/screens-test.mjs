@@ -28,7 +28,7 @@ run(6100); for (const k of [0, 7, 12]) key(B.KEY + k, 1); for (const k of [0, 7,
 tap(B.HOME); tap(B.PLAY); run(300); l0 = late();
 const trk = workerData.part; {
   if (trk === "drums") { tap(B.HOME); turn(E.ALGORITHM, 4); }
-  for (const [b, n] of trk === "synth" ? [["EDIT", 6], ["ENV", 2], ["LFO", 3], ["FX", 7], ["ARP", 2], ["SEQ", 3], ["SEL", 3], ["GLO", 9]] : [["EDIT", 3], ["FX", 2], ["ARP", 1], ["SEQ", 4], ["SEL", 1]]) {
+  for (const [b, n] of trk === "synth" ? [["EDIT", 6], ["ENV", 2], ["LFO", 3], ["FX", 7], ["ARP", 2], ["SEQ", 3], ["SEL", 3], ["GLO", 10]] : [["EDIT", 3], ["FX", 2], ["ARP", 1], ["SEQ", 4], ["SEL", 1]]) {
     tap(B.HOME); for (let i = 0; i < n; i++) { tap(BTN[b]); peak = Math.max(peak, run(130)); see(trk + "-" + b + i); }
   }
   tap(B.HOME); for (const b of ["FX", "SEL", "EDIT", "GLO", "SAVE", "ARP", "SEQ"]) {

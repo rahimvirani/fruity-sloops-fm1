@@ -1,7 +1,7 @@
 {
   "name": "Fruity Sloops",
   "version": "1.0-beta.1",
-  "base": "SLOOP 3.4.5",
+  "base": "SLOOP 3.4.7",
   "site": "https://rahimvirani.github.io/fruity-sloops-fm1/",
   "repo": "https://github.com/rahimvirani/fruity-sloops-fm1",
   "released": false

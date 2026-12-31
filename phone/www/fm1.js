@@ -7,7 +7,7 @@ export const TRACKS = [0, 1, 2, 4, 3], DRUMS = 3;       /* the tracks in the ord
 
 export class FM1 {
   constructor(link) { this.link = link; this.names = null; }
-  async info() { const b = await this.link.ask(ED.INFO); return { proto: b[0], saved: !!(u16(b, 4) & 1), sounds: u32(b, 6), ver: str(b, 10, 32) }; }
+  async info() { const b = await this.link.ask(ED.INFO); return { proto: b[0], saved: !!(u16(b, 4) & 1), sounds: u32(b, 6), ver: str(b, 10, 32), fruity: str(b, 11 + str(b, 10, 32).length, 20) || null }; }   /* (fruity: this fork's version; null: SLOOP 3's own firmware) */
   async live(op = 0, a = 0) {
     const o = (await this.link.ask(ED.LIVE, [op, a, 0, 0])).slice(1);
     return { playing: !!(o[0] & 1), rec: !!(o[0] & 6), bpm: u16(o, 1) / 10 };

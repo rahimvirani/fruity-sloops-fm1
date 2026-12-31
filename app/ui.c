@@ -145,11 +145,11 @@ static int hot(const ui_view *v, int k) { return v->knob[k].hot || v->hot_k == k
 /* the battery: three bars, a host there (USB) they fill in turn; x the right edge (4.0.2, Sam: the icon only) */
 static void battery(const ui_view *v, int rx, int y)
 {
-    int bx = rx - 19, lvl = v->batt_usb ? 1 + (v->batt_usb - 1) % 3 : v->batt > 100 ? 0 : v->batt >= 60 ? 3 : v->batt >= 30 ? 2 : v->batt >= 8 ? 1 : 0;
+    int bx = rx - 19, lvl = v->batt_usb ? 1 + (v->batt_usb - 1) % 3 : v->batt > 100 ? 0 : v->batt >= 60 ? 3 : v->batt >= 30 ? 2 : 1;
     uint16_t c = C_GRAY;
     rect(bx, y + 4, 17, 1, c); rect(bx, y + 12, 17, 1, c); rect(bx, y + 4, 1, 9, c); rect(bx + 16, y + 4, 1, 9, c);
     rect(bx + 17, y + 6, 2, 5, c);
-    for (int k = 0; k < lvl; k++) rect(bx + 2 + k * 5, y + 6, 3, 5, !v->batt_usb && v->batt < 15 ? (v->blink ? TE_RED : C_DIM) : C_HI);
+    for (int k = 0; k < lvl; k++) rect(bx + 2 + k * 5, y + 6, 3, 5, !v->batt_usb && v->batt < 15 ? TE_RED : C_HI);   /* (3.4.7: steady: it blinked, a redraw each time) */
 }
 /* a raised key: its top edge catches the light, its foot in shadow */
 static void bev(int x, int y, int w, int h, uint16_t c)
@@ -298,7 +298,7 @@ static void transport(const ui_view *v)
     if (v->playing) gfx_play(83, 12, 12, WHITE); else rect(83, 13, 10, 10, G4);
     gfx_rfill(104, 4, 60, 28, 3, F_WELL);
     if (v->playing) { char *p = put_u(b, v->bar); *p++ = '.'; *put_u(p, v->beat) = 0; ts(110, 6, b, F_ORG); }
-    else ts(110, 6, v->status[0] == 'S' && v->status[1] == ' ' ? "SONG" : "LOOP", F_DIM);
+    else ts(110, 6, v->song ? "SONG" : "LOOP", v->song ? RGB(80, 220, 255) : F_DIM);
     for (int k = 0; k < 4; k++) rect(110 + k * 12, 25, 10, 3, v->playing && v->beat == k + 1 ? (k ? WHITE : TE_RED) : F_RAISE);
     if (v->recording || v->armed) {
         gfx_disc(171, 18, 4, v->recording || v->blink ? TE_RED : dimc(TE_RED));

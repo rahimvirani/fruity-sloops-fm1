@@ -83,11 +83,14 @@ for rel in ["app/store.c", "fw/main.c"]:
 import json, struct
 img = open(elf, "rb").read()
 sh = subprocess.run([f"{tc}/llvm-readelf", "-S", elf], capture_output=True, text=True).stdout
+# (Fruity Sloops) the words the linker filled with an address: four settings (1 0 1 2) can look like one
+rel = {int(l.split()[0], 16) for l in subprocess.run([f"{tc}/llvm-readelf", "-r", elf], capture_output=True, text=True).stdout.splitlines() if re.match(r"[0-9a-f]{8}\s", l)}
+if not rel: bad.append("no relocations in " + elf + " (fw/build.sh: --emit-relocs)")
 for m in re.finditer(r"\]\s+(\.data)\s+PROGBITS\s+([0-9a-f]+)\s+([0-9a-f]+)\s+([0-9a-f]+)", sh):
     a0, off, size = int(m.group(2), 16), int(m.group(3), 16), int(m.group(4), 16)
     for i in range(0, size - 3, 4):
         v = struct.unpack_from("<I", img, off + i)[0]
-        if WIN_LO <= v < WIN_HI:
+        if WIN_LO <= v < WIN_HI and a0 + i in rel:
             bad.append(f"RAM data at {a0 + i:#x} holds a window address {v:#x}")
 # a window table holding RAM code's addresses: what runs while the window is off may be handed it (3.1's SF: the
 # store's flash steps, read during a save)

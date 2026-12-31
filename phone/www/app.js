@@ -9,6 +9,7 @@ import { TRACKS } from "./fm1.js";
 import { openStore } from "./store.js";
 import { canMIDI, allowed, watch } from "./ports.js";
 import { about, make, makeMidi, makeFL, zip, size, stemName, inOrder } from "./export.js";
+import { advice } from "./version.js";
 import "./native.js";
 const COL = ["#5aa9ff", "#4fdc82", "#ffd84a", "#ff87dd", "#ff9d3d"], NS = "http://www.w3.org/2000/svg", GAP = 60000, LOOK = 10000;
 const ICON = { projects: "M3 6h8v4H3zM13 6h8v4h-8zM7 14h10v4H7z", sounds: "M6 4v16M12 4v16M18 4v16M4 9h4M10 14h4M16 7h4", export: "M12 3v11M7 10l5 5 5-5M4 20h16", play: "M8 5v14l11-7z", stop: "M7 6h10v12H7z", go: "M9 5l7 7-7 7", back: "M15 5l-7 7 7 7" };
@@ -96,6 +97,7 @@ export async function mount(root, { share = true, look = LOOK, gap = GAP } = {})
         el("div", { class: "bar" }, el("div", {}, el("p", { class: "dim" }, "On the FM-1 now"), el("h2", {}, on ? on.song.name : t === "empty" ? "Empty project" : "Reading")), on && bpm(L.p)), on && rack(L.p, lib.names(on.v)), on && plays(on.v, A, true),
         on && el("div", { class: "bar" }, el("p", { class: "dim" }, t === "edited" || t === "playing" ? "Last backed up " + when(on.v.at).replace(/^[TY]/, c => c.toLowerCase()) : el("span", { class: "good" }, "Backed up")),
           el("button", { disabled: !!S.busy, onclick: () => work("Backing up", () => K.check(true), "Its project and sounds are backed up") }, "Back up now"))));
+      if (S.advice) out.push(el("section", { class: "card", role: "note", "aria-label": S.advice.title }, el("h2", {}, S.advice.title), el("p", { class: "dim" }, S.advice.text)));
     } else out.push(el("section", { class: "card" }, el("h2", {}, S.wrong ? "FM-1 not ready" : "No FM-1 connected"),
       el("p", { class: "dim" }, S.wrong || (canMIDI() ? "Connect it to this phone with a USB-C cable. Its project and sounds are then backed up by themselves." : "This browser cannot use USB music devices. Use the Android or iPhone app, or Chrome on a computer.")),
       canMIDI() && !S.asked && el("div", { class: "keys" }, el("button", { class: "pri", onclick: connect }, "Connect"))));
@@ -204,8 +206,8 @@ export async function mount(root, { share = true, look = LOOK, gap = GAP } = {})
   async function connect() {
     if (S.asked) return; S.asked = true; draw();
     try { rescan = await watch({
-      up: ({ fm, info }) => { S.wrong = null; S.fm = fm; window.fsNative?.awake(true); let was = ""; S.keeper = new Keeper(fm, lib, st => { S.st = st; if (st.state === "reading") { if (!S.busy) { if (was !== "reading") rest(); bar(st.part); } } else if (!S.busy && st.state !== was) rest(); if (st.state !== was) { was = st.state; draw(); } }, gap); say("FM-1 connected, SLOOP " + info.ver, "good"); draw(); tick(); },
-      down: () => { clearTimeout(timer); window.fsNative?.awake(false); S.fm = S.keeper = S.st = null; draw(); if (!S.busy) rest(); },
+      up: ({ fm, info }) => { S.wrong = null; S.fm = fm; window.fsNative?.awake(true); let was = ""; S.keeper = new Keeper(fm, lib, st => { S.st = st; if (st.state === "reading") { if (!S.busy) { if (was !== "reading") rest(); bar(st.part); } } else if (!S.busy && st.state !== was) rest(); if (st.state !== was) { was = st.state; draw(); } }, gap); S.advice = advice(info.fruity); say("FM-1 connected, " + (info.fruity ? "Fruity Sloops " + info.fruity : "SLOOP " + info.ver), "good"); draw(); tick(); },
+      down: () => { clearTimeout(timer); window.fsNative?.awake(false); S.fm = S.keeper = S.st = S.advice = null; draw(); if (!S.busy) rest(); },
       other: w => { S.wrong = w; draw(); rest(); } }); } catch (e) { S.asked = false; S.wrong = e.name === "SecurityError" || e.name === "NotAllowedError" ? "USB music devices are not allowed for this page. Allow them in the browser's site settings." : String(e.message || e); draw(); rest(); }
   }
   /* Android's back: a question is left, then a screen, then to Projects; false: nothing to go back from, the phone's home */

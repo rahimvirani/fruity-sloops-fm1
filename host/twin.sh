@@ -36,6 +36,12 @@ same core2-fault core2-reboot
 run crumb crumb -
 TWIN_HALF_US=4760 run saveload saveload - # 3.4.5: a save while a heavy sound plays: written, not left at SAVING until STOP
 run mix345 mix345 -                      # 3.4.5: an older project's levels brought to the new balance, once
+run six347 six347 -                      # 3.4.7: REC follows the track, SONG said, the MIDI channels, a battery nearly empty
+run six347-reboot reboot $O/six347/flash.bin
+same six347 six347-reboot
+run mutes346 mutes346 -                  # 3.4.6: a mute ends with its pattern (MUTE HOLD OFF) or stays (ON, kept); a solo stays
+run mutes346-reboot reboot $O/mutes346/flash.bin
+same mutes346 mutes346-reboot
 run issues345 issues345 -                # 3.4.5: the count-in's and the stopped arp's tempo, a chain's patterns whole, CLICK kept
 run issues345-reboot reboot $O/issues345/flash.bin
 same issues345 issues345-reboot

@@ -147,19 +147,19 @@ power-on (SPEAKER LOWCUT ON: HOME > AUDIO).
 | ALGORITHM / PRESETS / SELECT | the track (it stops at track 1 and track 5) / its sound (**PRESETS opens SOUNDS**, above) / the next or previous page of the button you tapped (it stops at the ends) |
 | The main screen (TRACKS) | KNOB 1 **SWING**, KNOB 2 the track's **LEVEL**, KNOB 3 its **STEPS**, KNOB 4 its **PAN**. Top right: the playing pattern's number in a square, in the track's colour (yellow while it waits for the bar), the battery under it |
 | Every other page | its name and its place among its button's pages (ENV 1/2), REC, the tempo (green while it plays), the battery and the track's number; a picture or the four values large; the track's row as on TRACKS (its sound, its steps, the playhead), with the keys' octave (OCT +1) when it is moved; the four knobs |
-| 5 tracks | the synths on 1–4 (the 4th, pink, is one more synth), the drums on 5. In MIDI: the synths on channels 1–4, the drums on 5 or 10 (out: 10) |
+| 5 tracks | the synths on 1–4 (the 4th, pink, is one more synth), the drums on 5. In MIDI: the synths on channels 1–4, the drums on 5 or 10 (out: 10); each can have another channel (GLO > MIDI CH, GLO > DRUMS > CH) |
 | EDIT tapped | EDIT 1, EDIT 2 (the engine's values), FILTER (ANALOG), VOICE (VCE GLD GLMOD PRIO), VOICE 2 (TRIM DTUNE PAN MUTE), SOUNDS. The drums: the DRUMS grid, KIT, SOUND |
 | FX tapped | FX (DST CHO DLY REV), FILTER, SLICER (its 16 steps drawn, the one playing marked), INSERT, INSERT 2, DLY, REV · CHO |
 | LFO, ENV tapped | LFO, LFO 2, LFO DEST · ENV, ENV DEST |
 | SEQ tapped | NOTES (the full-screen piano roll), PATTERN (LEN DIV SWG GATE), SONG. The drums: the DRUMS grid, KIT, SOUND (each sound's TUNE, DEC and LEVEL, from -12 to +6 dB; the kit's level: MIX), PATTERN, SONG |
 | SEL tapped / held | SEL (ROOT SCL QNT CHORD), SEL 2 (TRN STRUM INV HOLD; STRUM in ms, below 0 from the highest note down), CHORDS (LAYOUT CHORD BASS INV) / CHORD, SCALE, KEYS (QNT with chords), TRANSPOSE; a key sets the key |
 | ARP tapped / held | ARP, ARP 2 / the roll: RATE |
-| GLO tapped | GLOBAL (BPM SWING CLICK), MASTER, SYSTEM, DRUMS, TEXTURE, TEXTURE 2, MIDI, MIDI 2, REC (TRACK: STOP or KEEP when you change track while recording; START: NOTE or CLICK); GLO + F#3: MIDI LEARN (CC 1, the mod wheel, and CC 11 can be learnt too; the keys' pressure acts as CC 1; CC 11 alone is the track's level) |
-| GLO held: MIX | one strip a track (its meter, its fader), then the output, left and right: keys 1–5 mute, 6–10 solo, then FILL, BAR, AUTO, TAP 16 and the tempo. **AUTO (key 13)**: a fill by itself on the last bar of every 2, 4 or 8 (AUTO 2, 4, 8; each press the next, then off): your steps marked FILL play, NO FILL ones rest, and a drum track with no such marks plays its last beat's hits twice as fast. It is saved with the project; ALGORITHM the track, KNOB 1–4 its LVL, PAN, DLY, REV. **CLIP** lights when the mix goes past full scale: turn tracks down |
+| GLO tapped | GLOBAL (BPM SWING CLICK), MASTER, SYSTEM, DRUMS, TEXTURE, TEXTURE 2, MIDI, **MIDI CH** (each synth's channel, in and out; the drums' is DRUMS > CH; for MIDI in, MIDI > IN on TRACKS), MIDI 2, REC (TRACK, when you change track while recording: KEEP, the take goes on there, or STOP; START: NOTE or CLICK); GLO + F#3: MIDI LEARN (CC 1, the mod wheel, and CC 11 can be learnt too; the keys' pressure acts as CC 1; CC 11 alone is the track's level) |
+| GLO held: MIX | one strip a track (its meter, its fader), then the output, left and right: keys 1–5 mute, 6–10 solo, then FILL, BAR, AUTO, TAP 16 and the tempo. **AUTO (key 13)**: a fill by itself on the last bar of every 2, 4 or 8 (AUTO 2, 4, 8; each press the next, then off): your steps marked FILL play, NO FILL ones rest, and a drum track with no such marks plays its last beat's hits twice as fast. It is saved with the project; ALGORITHM the track, KNOB 1–4 its LVL, PAN, DLY, REV. A mute ends when the track changes pattern, a solo stays; HOME held > SEQ > **MUTE HOLD** ON: the mutes stay too. **CLIP** lights when the mix goes past full scale: turn tracks down |
 | SAVE tapped, on the main screen | **SONG 1/3** (the patterns on the keys), **SONG 2/3** (the PLAYLIST, below), **PROJECT 3/3**: KNOB 1 **SAVE**, KNOB 2 **NEW**, KNOB 3 **LOAD** (the saved project); NEW and LOAD ask for one more turn when something would be lost. SELECT goes from one page to the next, SAVE from SONG to PROJECT and back, HOME leaves |
 | SAVE tapped, on a sound's page | PRESETS, USER (SLOT LOAD ERASE SAVE: your 32 sounds), PATTERNS (PAT ERASE LOAD SAVE), TOOLS (CLRSQ INIT NEW) |
 | SAVE held | 1–8 **tapped**: that pattern, as it was saved, on the bar (stopped: at once); the one playing comes back as saved; several tapped without letting go of SAVE: a **chain** (each pattern plays whole, to the end of its longest track that has notes; one tapped twice plays twice; PLAY starts it from its first). **Held 1.5 s** (its tile fills): what plays is saved into that pattern, and the project with it; a pattern already used asks once more (AGAIN: SAVE INTO n). A big green **✓ SAVED** says it is done. 13 LOOP / SONG (on the SONG pages: from the LINE shown, then round to line 1), 14 SONG REC, 15 this track / all, 16 the SONG screen |
-| HOME | **tapped**: the main screen (there: the visualiser). **Held 0.7 s: the menu** (SCREEN, LIGHTS, AUDIO, SEQ, SYSTEM), which stays open when you let go; SELECT the sections, KNOB 1–4 their settings, HOME closes it. SYSTEM, KNOB 4: the **VERSION**. While HOME is held, white key 1 **OPEN**, key 3 **NEW**, key 5 **SAVE** |
+| HOME | **tapped**: the main screen (there: the visualiser). **Held 0.7 s: the menu** (SCREEN, LIGHTS, AUDIO, SEQ, SYSTEM), which stays open when you let go; SELECT the sections, KNOB 1–4 their settings, HOME closes it. SCREEN, KNOB 3: **SIMPLE MODE** (below); SYSTEM, KNOB 4: the **VERSION**, ours large and SLOOP's beside its name. While HOME is held, white key 1 **OPEN**, key 3 **NEW**, key 5 **SAVE** |
 | FX held + a key | a punch-in effect while the key is held (27, white and black keys); KNOB FILTER, DUST, DUCK, TRK FILT; FADE shown top left; **FX held + HOME** locks the layer |
 | EDIT held | a key erases its notes (on the drums: its sound); KNOB SHIFT, LENGTH, TRANSPOSE; EDIT held + a black key (drums): **MUTE** mode, the white keys mute their sound (not saved) |
 | DRUMS grid | the **black keys** pick the sound, the **white keys** are the 16 steps of the page for that sound (silently). KNOB 1 SOUND, KNOB 2 STEP, KNOB 3 HIT, KNOB 4 LEVEL; OCT- / OCT+ tapped the page; **OCT- held + a step: a ghost hit** (soft, drawn small; a full hit turns into a ghost, a ghost is cleared); **OCT+ held** the hit's sheet: RATCHET, NUDGE, FILL, MOVE, COPY, DELETE. The screen shows 8 of the 16 sounds, those around the one picked; the marks at the right are all 16, lit where a sound plays |
@@ -208,6 +208,27 @@ off there. The thin line at the top is the whole song.
 
 An edit to the section playing is heard from the next bar. EDIT held + OCT- takes it back, as for notes. Opening another project empties the undo.
 
+## Simple mode (Fruity Sloops)
+
+**HOME held, SELECT to SCREEN, KNOB 3 right: SIMPLE MODE.** Each button then opens its main page or two, and the others are
+passed over: 15 pages on a synth track instead of 40. It is off at first and is kept with the settings (a few seconds after
+you stop). KNOB 3 left brings every page back.
+
+| Button | Its pages in Simple mode |
+|---|---|
+| EDIT | the sound's first four knobs, SOUNDS |
+| FX | FX (DST CHO DLY REV), FILTER |
+| LFO, ENV, ARP | one each |
+| SEL | SEL (ROOT SCL QNT CHORD), CHORDS |
+| SEQ | NOTES, PATTERN, SONG |
+| EDIT or SEQ on the drums | GRID, KIT; SEQ also PATTERN, SONG |
+| GLO | BPM SWING CLICK |
+| SAVE on a sound's page | PRESETS, PATTERNS |
+
+Everything else is as before: the main screen, SAVE's Playlist and PROJECT pages, MIX, the punch-in effects and the other
+held layers, REC. A hidden page's values stay as you set them and still play. For MIDI, USB or your own sounds (USER),
+turn Simple mode off, set them, and turn it on again.
+
 ## The start and the visualiser
 
 At power-on the **start picture** draws itself in (the orange under sail, then the name), about 2.5 s. A button, a key or a knob stops it at once (and does
@@ -241,8 +262,9 @@ is the saves', lent when it is free.
 
 ## The battery
 
-An icon in the **top right corner**, on every page: three bars for the charge left. Under 15 % the last bar blinks red:
-time to plug the FM-1 in. It is worked out from the battery's voltage, so it reads a little lower while the music
+An icon in the **top right corner**, on every page: three bars for the charge left. Under 15 % the last bar is red:
+time to plug the FM-1 in. **Under 10 %** (3.4.7) the screen says LOW BATTERY, the output comes down by 6 dB (not the USB
+audio) and the buttons' glow goes, so that the tired cell sags less; plugged in, or over 14 %, all is as before. It is worked out from the battery's voltage, so it reads a little lower while the music
 plays, and it moves slowly (it is smoothed, once a second).
 
 Plugged into a **computer**, the FM-1 is powered and charged by the USB: the bars fill in turn. Pull the cable and it
@@ -343,7 +365,7 @@ tabs on the left, FR / EN, **view: essentials / all**, **full screen** at the to
   you choose the one that goes on the FM-1). Keep your other projects as files; the **set list** (LIVE) plays them
   one after the other.
 - **Settings**: everything in HOME + SELECT and the MIDI pages (COLOR, ACCEL, LIGHTS, KEYS, NOTES, SPEAKER, USB, RATE,
-  RESO, PREVIEW, CORE 2; MIDI IN, SYNC, OUT, CLOCK OUT, DRUM MAP, REMOTE, FX, BEND; the REC mode, bars and count-in).
+  RESO, PREVIEW, CORE 2, MUTE HOLD; MIDI IN, SYNC, OUT, each track's channel, CLOCK OUT, DRUM MAP, REMOTE, FX, BEND; the REC mode, bars and count-in).
 - **Theme**: your colours, with a preview, then chosen in HOME > SCREEN > COLOR (YOURS; FRUITY is this firmware's own,
   MONO is SLOOP 3's).
 

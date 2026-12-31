@@ -133,6 +133,7 @@ int seq_add(seq_t *s, int trk, uint32_t tick, uint32_t len, int note, int vel); 
 int seq_count(const seq_t *s, int trk);                  /* events in the current pattern */
 /* live */
 void seq_mute(seq_t *s, int trk, int on);
+extern uint8_t seq_mute_hold;                             /* (3.4.6) 0: a track's mute ends when it takes another pattern (SLOOP 2.8.5's sections); 1: it stays */
 void seq_record(seq_t *s, int on, int trk);              /* a take starts (one undo step) / ends */
 void seq_key(seq_t *s, int note, int vel, int down, uint32_t latency_frames);   /* writes it if recording */
 /* per step (the current pattern): locks, condition, ratchet (undoable edits) */

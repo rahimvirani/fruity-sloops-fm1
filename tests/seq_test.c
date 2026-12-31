@@ -65,8 +65,8 @@ static void polymeter_test(void)
 
 static void switch_test(void)
 {
-    printf("a pattern change waits for the bar; mutes stay through it\n");
-    reset(120.0f);
+    printf("a pattern change waits for the bar; mutes stay through it (MUTE HOLD), or end with it\n");
+    reset(120.0f); seq_mute_hold = 1;
     seq_step_toggle(&S, 0, 0, 36, 100);                        /* pattern 0: a kick on 1 */
     seq_queue(&S, 0, 1); seq_step_toggle(&S, 0, 8, 38, 100); seq_queue(&S, 0, 0);   /* pattern 1: a snare on 9 */
     seq_step_toggle(&S, 1, 0, 50, 100); seq_step_toggle(&S, 1, 4, 50, 100); seq_copy(&S, 1, 0, 1);
@@ -85,7 +85,20 @@ static void switch_test(void)
     CHECK(S.t[1].mute == 1 && ons(1, -1) == 0, "the mute was lost (%d notes on a muted track)", ons(1, -1));
     seq_mute(&S, 1, 0); run_to(4 * SEQ_BAR);
     CHECK(ons(1, -1) > 0, "the unmuted track stayed silent");
-    seq_play(&S, 0);
+    /* 3.4.6: as SLOOP 2.8.5's sections: another pattern, and the track is heard from its first note; the same one: muted still */
+    seq_mute_hold = 0; seq_mute(&S, 1, 1); run_to(4 * SEQ_BAR + 10); nlog = 0;
+    seq_queue(&S, -1, 1); run_to(6 * SEQ_BAR);
+    CHECK(S.t[1].mute == 1 && ons(1, -1) == 0, "the same pattern asked for: unmuted");
+    run_to(6 * SEQ_BAR + 10); seq_queue(&S, -1, 0); nlog = 0; run_to(7 * SEQ_BAR - 1);
+    CHECK(S.t[1].cur == 1 && S.t[1].mute == 1 && ons(1, -1) == 0, "unmuted before the change");
+    run_to(8 * SEQ_BAR - 1);
+    CHECK(S.t[1].cur == 0 && S.t[1].mute == 0 && ons(1, -1) == 2, "another pattern: %d notes of 2, mute %d", ons(1, -1), S.t[1].mute);
+    seq_mute(&S, 0, 1); seq_mute(&S, 1, 1); seq_queue(&S, 0, 1); run_to(9 * SEQ_BAR + 1);
+    CHECK(S.t[0].mute == 0 && S.t[1].mute == 1, "one track's pattern changed: %d %d", S.t[0].mute, S.t[1].mute);
+    seq_play(&S, 0); seq_queue(&S, -1, 2);
+    CHECK(S.t[1].mute == 0, "stopped: still muted");
+    seq_mute(&S, 1, 1); seq_play(&S, 1); seq_play(&S, 0);
+    CHECK(S.t[1].mute == 1, "PLAY and STOP lost a mute");
 }
 
 static void record_test(void)

@@ -29,7 +29,7 @@ spare. The page shows its speed. Under 100 %, the sound breaks up: that is the c
 
 | | |
 |---|---|
-| `make emu-test` | The firmware at the real 360 MHz, on both flash chips: starts, USB, saves, restarts with the save, plays with no late sound; chords, the Playlist, then every page and layer opened as it plays |
+| `make emu-test` | The firmware at the real 360 MHz, on both flash chips: starts, USB, saves, restarts with the save, plays with no late sound; chords, the Playlist, then every page and layer opened as it plays; Simple mode |
 | `make emu-web-test` | The browser FM-1 with the web editor, on both chips (needs Playwright with Chromium) |
 | `make app-test` | The phone app (`phone/www`): its code against the emulated FM-1, then the app itself in a phone-sized browser, then its WAV files against what the emulated FM-1 plays, on both chips |
 | `node tools/dev/install-test.mjs FM-1_015.fwsc fm1-uboot-3.1.fwsc` | From an FM-1 as delivered to Fruity Sloops and back, on both chips: started from its flash chip as the real one is, m-bootloader put in by M-VAVE's own updater, our installer page in Chromium, the cable and the power lost on the way, keys and knobs at random. The two files are M-VAVE's and m-bootloader's: get them from their own releases (about 6 minutes) |

@@ -77,12 +77,14 @@ emu-test:
 	node tools/dev/chord-test.mjs
 	node tools/dev/playlist-test.mjs
 	node tools/dev/screens-test.mjs
+	node tools/dev/simple-test.mjs
 emu-web-test:
 	node tools/dev/web-test.cjs
 # the phone app (phone/www) against the emulated FM-1, both chips: its code alone, then in a phone-sized browser
 render:
 	sh tools/dev/render.sh
 app-test:
+	node tools/dev/version-test.mjs
 	node tools/dev/ports-test.mjs
 	node tools/dev/app-test.mjs
 	node tools/dev/app-web-test.cjs

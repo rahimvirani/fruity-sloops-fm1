@@ -255,7 +255,7 @@ static void digest(const char *name)
     FILE *f = fopen(fn, "w"); if (!f) return;
     fprintf(f, "project %d used %X bpm %.2f\nhome", proj + 1, proj_used, Q.bpm);
     for (int i = 0; i < HS_N; i++) fprintf(f, " %d", hs[i]);
-    fprintf(f, "\ncolor %d cal %d midi %d %d %d %d %d remote %d fxch %d bend %d\nsounds", scr_color, cal_ok, MC.in, MC.sync, MC.out, MC.clk_out, MC.dmap, m_rmch, m_fxch, m_bend);
+    fprintf(f, "\ncolor %d cal %d midi %d %d %d %d %d remote %d fxch %d bend %d ch %d %d %d %d %d keep %d\nsounds", scr_color, cal_ok, MC.in, MC.sync, MC.out, MC.clk_out, MC.dmap, m_rmch, m_fxch, m_bend, MC.ch[0], MC.ch[1], MC.ch[2], MC.ch[3], MC.ch[4], rec_keep);
     for (int k = 0; k < US_N; k++) if (us_used(k)) fprintf(f, " %d:%s", k + 1, us_name(k));
     fprintf(f, "\nfavs"); for (int i = 0; i < US_NFAV; i++) fprintf(f, " %d", us_fav[i]);
     fprintf(f, "\ntracks"); for (int t = 0; t < NTRK; t++) fprintf(f, " %d/%d/%d", S.trk[t].patch.engine, preset_of[t], seq_count(&Q, t));
@@ -415,10 +415,10 @@ static void sc_record(void)                   /* REC: notes played go in; SEQ st
         release(B_SAVE); wait_ms(300);
         EXPECT(grad && cmd && blink_on > 10 && blink_off > 10, "SAVE held: the patterns' lights (gradient %d, commands %d, the playing one %d on %d off)", grad, cmd, blink_on, blink_off);
     }
-    /* 3.3.6: a track changed while recording: REC stops (the default); GLO REC 6/6 KEEP REC: the take goes on there */
+    /* 3.3.6: a track changed while recording: STOP: REC stops; KEEP (3.4.7: the default), GLO > REC: the take goes on there */
     {
         int t0 = trk; uint32_t m = msg_mark();
-        EXPECT(!rec_keep, "REC KEEP is not off by default");
+        EXPECT(rec_keep, "REC KEEP is not the default"); rec_keep = 0;
         tap(B_PLAY); wait_ms(300); tap(B_REC); wait_ms(300);
         EXPECT(Q.recording && Q.rec_trk == t0, "REC not on (%d)", Q.recording);
         turn(ENC_ALGORITHM, 1); wait_ms(200);
@@ -430,14 +430,14 @@ static void sc_record(void)                   /* REC: notes played go in; SEQ st
         { float bpm0 = Q.bpm; EXPECT(sticky == PG_GLOBAL, "GLO: not GLOBAL (%d)", sticky);
           turn(ENC_SELECT, 1); wait_ms(150);
           EXPECT(sticky == PG_MASTER && Q.bpm == bpm0, "GLOBAL: SELECT changed the tempo or not the page (page %d, %.1f -> %.1f)", sticky, bpm0, Q.bpm);   /* (4.0: GLOBAL MASTER SYSTEM DRUMS TEXTURE 1-2 MIDI 1-2 REC) */
-          turn(ENC_SELECT, 7); wait_ms(150);
+          turn(ENC_SELECT, 8); wait_ms(150);
           EXPECT(sticky == PG_GREC && Q.bpm == bpm0, "SELECT: not on to REC 9/9 (%d)", sticky);
-          turn(ENC_SELECT, -8); wait_ms(150);
+          turn(ENC_SELECT, -9); wait_ms(150);
           EXPECT(sticky == PG_GLOBAL, "SELECT: not back to GLOBAL (%d)", sticky);
           turn(ENC_KNOB1, 2); wait_ms(150);
           EXPECT(Q.bpm != bpm0, "GLOBAL: KNOB 1 not the tempo"); turn(ENC_KNOB1, -2); wait_ms(150); }
         tap(B_HOME); wait_ms(200);
-        for (int i = 0; i < 10 && sticky != PG_GREC; i++) { tap(B_GLO); wait_ms(150); }
+        for (int i = 0; i < 11 && sticky != PG_GREC; i++) { tap(B_GLO); wait_ms(150); }
         EXPECT(sticky == PG_GREC, "GLO: no REC 6/6 page (%d)", sticky);
         shot("glo-rec");
         turn(ENC_KNOB1, 1); wait_ms(200);
@@ -972,6 +972,13 @@ static void sc_settings(void)
     for (int pg = 0; pg < 5; pg++) { for (int e = ENC_KNOB1; e <= (pg >= 3 ? ENC_KNOB1 : ENC_KNOB4); e++) turn(e, 1); char nm[32];   /* (SYSTEM: not CALIBRATION, LEARN) */ snprintf(nm, sizeof nm, "settings-%d", pg + 1); shot(nm); turn(ENC_SELECT, 1); wait_ms(200); }
     tap(B_HOME); wait_ms(300);                          /* (3.3.8: HOME closes it) */
     EXPECT(!menu_on, "HOME: the menu not closed");
+    /* (Fruity Sloops) SIMPLE MODE, turned on above with the rest: SAVE has PRESETS and PATTERNS only; then off again */
+    EXPECT(simple_on, "SCREEN, KNOB 3: SIMPLE MODE not on");
+    tap(B_EDIT); wait_ms(150); tap(B_SAVE); wait_ms(150); tap(B_SAVE); wait_ms(300);
+    EXPECT(sticky == PG_SAVEPAT, "SIMPLE MODE, SAVE twice: not PATTERNS (%d)", sticky);
+    tap(B_SAVE); wait_ms(300); EXPECT(sticky == PG_PRESETS, "SIMPLE MODE, SAVE again: not PRESETS (%d)", sticky);
+    tap(B_HOME); wait_ms(150); hold(B_HOME, 900); turn(ENC_SELECT, -6); wait_ms(100); turn(ENC_KNOB3, -1); wait_ms(100); tap(B_HOME); wait_ms(300);
+    EXPECT(!simple_on, "SCREEN, KNOB 3 left: SIMPLE MODE not off");
     /* a sound of yours: track 1's into place 3 (4.0, as SLOOP 2.8.5: SAVE > USER, KNOB 1 the place, KNOB 4 SAVE) */
     tap(B_EDIT); wait_ms(150); tap(B_SAVE); wait_ms(150);
     EXPECT(sticky == PG_PRESETS, "SAVE tapped on a page: not SAVE > PRESETS (%d)", sticky);
@@ -1460,6 +1467,76 @@ static void sc_issues345(void)
       trk = 3; sticky = PG_TRACKS; vis_on = 1; wait_ms(300); say("KITS · AMAPIANO · 26/37"); wait_ms(300); shot("vis-kit"); vis_on = 0; (void)k; }
     click_mode = 1; wait_ms(23000);
     EXPECT(proj_used, "not saved");
+}
+/* 3.4.6 (asked for on YouTube): with the FM-1's own keys: GLO + a key mutes or solos, SAVE + a key changes the pattern:
+ * a mute ends with it (MUTE HOLD OFF), a solo stays; ON: the mute stays, kept after a power-off. Heard: the meters */
+static int heard(int t) { S.trk[t].meter = 0.0f; float m = 0.0f; for (int i = 0; i < 40; i++) { wait_ms(25); m = gb_maxf(m, S.trk[t].meter); } return m > 1e-4f; }
+static void go_pat(int p) { press(B_SAVE); wait_ms(60); tapkey(white_key[p]); release(B_SAVE); uint64_t t0 = tw_ns; while (Q.t[0].cur != p && tw_ns - t0 < 9000000000ull) wait_ms(5); EXPECT(Q.t[0].cur == p, "pattern %d not taken", p + 1); wait_ms(1500); }
+static void sc_mutes346(void)
+{
+    boot_wait(); splash_on = 0; new_project(0); scope_one = 0; seq_set_bpm(&Q, 200.0f); wait_ms(200);
+    for (int p = 0; p < 2; p++) { seq_queue(&Q, -1, p); wait_ms(60); for (int t = 0; t < 2; t++) for (int k = 0; k < 16; k += 2) seq_step_toggle(&Q, t, k, 48 + 12 * t, 110); commit_trk(0); commit_trk(1); ps_take(&PS, 0, p, &S.trk[0].patch, base[0], preset_of[0]); ps_take(&PS, 1, p, &S.trk[1].patch, base[1], preset_of[1]); }
+    seq_queue(&Q, -1, 0); wait_ms(100); tap(B_PLAY); wait_ms(600);
+    EXPECT(heard(0) && heard(1), "the tracks are not heard");
+    press(B_GLO); wait_ms(60); tapkey(white_key[0]); release(B_GLO); wait_ms(1500);
+    EXPECT(Q.t[0].mute && !heard(0) && heard(1), "GLO + key 1: not muted");
+    go_pat(1); EXPECT(!Q.t[0].mute && heard(0), "MUTE HOLD OFF: still muted in the other pattern");
+    press(B_GLO); wait_ms(60); tapkey(white_key[NTRK]); release(B_GLO); wait_ms(1500);
+    EXPECT(solo[0] && heard(0) && !heard(1), "GLO + key 6: not soloed");
+    go_pat(0); EXPECT(solo[0] && heard(0) && !heard(1), "the solo ended with the pattern");
+    go_pat(1); EXPECT(solo[0] && heard(0) && !heard(1), "the solo ended with the pattern (2)");
+    press(B_GLO); wait_ms(60); tapkey(white_key[NTRK]); release(B_GLO); wait_ms(300);
+    /* HOME held, SEQ, KNOB 2 */
+    hold(B_HOME, 900); while (home_sec != 4) { turn(ENC_SELECT, home_sec < 4 ? 1 : -1); wait_ms(80); } shot("mute-hold-off"); turn(ENC_KNOB2, 1); wait_ms(100); shot("mute-hold-on");
+    EXPECT(hs[HS_MHOLD] == 1 && seq_mute_hold == 1, "HOME > SEQ, KNOB 2: MUTE HOLD not ON"); tap(B_HOME); wait_ms(300);
+    press(B_GLO); wait_ms(60); tapkey(white_key[0]); release(B_GLO); wait_ms(600);
+    go_pat(0); EXPECT(Q.t[0].mute && !heard(0) && heard(1), "MUTE HOLD ON: the mute was lost");
+    tap(B_PLAY); wait_ms(300); save_project(1); wait_ms(4000); EXPECT(proj_used, "not saved");
+}
+/* 3.4.7: the six points reported: REC follows the track, SONG said while stopped, each track's MIDI channel (in, out, from
+ * the editor, kept), a battery nearly empty, all of it back after a power-off */
+extern int32_t tw_batt; extern int tw_usb_on;
+static int ch_of_note(uint8_t ch) { midi_send((uint8_t)(0x90 | ch), 55, 100); wait_ms(60); int on = -1; for (int v = 0; v < GB_NVOICE; v++) if (S.v[v].state != V_FREE) on = S.v[v].track; midi_send((uint8_t)(0x80 | ch), 55, 0); wait_ms(1200); snd_all_off(&S); wait_ms(100); return on; }
+static void sc_six347(void)
+{
+    boot_wait(); splash_on = 0; new_project(0); wait_ms(200);
+    /* REC: from track 1 to track 2, the take goes on there: both have notes */
+    seq_set_bpm(&Q, 120.0f); select_track(0); seq_step_toggle(&Q, 0, 0, 48, 100); commit_trk(0); tap(B_PLAY); wait_ms(300); tap(B_REC); wait_ms(200); EXPECT(Q.recording, "REC not on");
+    int n0 = seq_count(&Q, 0), n1 = seq_count(&Q, 1); tapkey(white_key[4]); wait_ms(300);
+    turn(ENC_ALGORITHM, 1); wait_ms(200); EXPECT(trk == 1 && Q.recording && Q.rec_trk == 1, "track changed: REC stopped (track %d, rec %d on %d)", trk, Q.recording, Q.rec_trk);
+    tapkey(white_key[6]); wait_ms(300); EXPECT(seq_count(&Q, 0) > n0 && seq_count(&Q, 1) > n1, "a take on two tracks: %d and %d notes", seq_count(&Q, 0), seq_count(&Q, 1));
+    tap(B_REC); tap(B_PLAY); wait_ms(300);
+    /* SONG, stopped, playing */
+    seq_song_set_count(&Q, 2); sticky = PG_TRACKS; wait_ms(300); shot("six-loop"); seq_song_play(&Q, 1); wait_ms(300); shot("six-song"); tap(B_PLAY); wait_ms(700); shot("six-song-play"); tap(B_PLAY); seq_song_play(&Q, 0); wait_ms(300);
+    /* the channels: GLO > MIDI CH; two on one; the editor's id 50 + track */
+    MC.in = MIDI_IN_TRACKS; sticky = PG_MIDICH; page = 0; wait_ms(300); shot("six-midich");
+    turn(ENC_KNOB1, 6); wait_ms(300); shot("six-midich-7"); EXPECT(MC.ch[0] == 6, "KNOB 1: channel %d", MC.ch[0] + 1);
+    EXPECT(ch_of_note(6) == 0, "channel 7 does not play track 1"); select_track(2); EXPECT(ch_of_note(0) == 2, "channel 1, no one's: not the track selected");
+    { uint8_t raw[2] = { 53, 12 }, rep[600]; uint32_t rn = 0; EXPECT(tw_ed(ED_HOME, raw, 2, rep, &rn, 2000) == ED_HOME && MC.ch[3] == 11 && rn == 32 + 20 + HS_N + 1 + 5 && rep[32 + 21 + HS_N + 3] == 12 && rep[32 + 21 + HS_N] == 7, "the editor: the drums' channel %d, %u bytes", MC.ch[3] + 1, rn); }
+    select_track(0); EXPECT(ch_of_note(11) == 3, "channel 12 does not play the drums");
+    MC.out = MIDI_OUT_KEYS; { static uint8_t pk[4096][4]; tw_usb_take_out(pk, 4096); tapkey(white_key[4]); wait_ms(200); uint32_t n = tw_usb_take_out(pk, 4096); int ch = -1; for (uint32_t i = 0; i < n; i++) if ((pk[i][1] & 0xF0) == 0x90 && pk[i][3]) ch = pk[i][1] & 15; EXPECT(ch == 6, "track 1's keys out on channel %d", ch + 1); }
+    /* the battery: 3.90 V, then 3.50 V: 6 dB less, said; then charged */
+    sticky = PG_TRACKS; select_track(0); seq_song_play(&Q, 0); for (int k = 0; k < 16; k++) if (!seq_step_has(&Q, 0, k, -1)) seq_step_toggle(&Q, 0, k, 48, 100); commit_trk(0); tap(B_PLAY); wait_ms(2000);
+    double r0 = rms_over(4000); uint32_t m = msg_mark(); tw_usb_on = 0; int usb = usb_host_live(); tw_batt = 517; wait_ms(40000); double r1 = rms_over(4000);
+    printf("[%8.3f]    six: the battery at 3.50 V (USB %d): %.1f dB, low %d, %d %%\n", tw_s(), usb, 20.0 * log10(r1 / r0), batt_low, batt_pct); shot("six-batt");
+    if (!usb) { EXPECT(batt_low && said_since(m, "LOW BATTERY") && fabs(20.0 * log10(r1 / r0) + 6.0) < 1.5, "the battery nearly empty: nothing done"); }
+    tw_batt = 600; wait_ms(40000); double r2 = rms_over(4000); EXPECT(!batt_low && fabs(20.0 * log10(r2 / r0)) < 1.0, "charged: not as before (%.1f dB)", 20.0 * log10(r2 / r0));
+    tw_usb_on = 1; tap(B_PLAY); wait_ms(300); rec_keep = 0; save_project(1); wait_ms(4000); EXPECT(proj_used, "not saved");
+}
+/* 3.4.7: every page on a synth and on the drums, its values at their longest, every layer held, the menu: looked at */
+static void sc_allpages(void)
+{
+    boot_wait(); splash_on = 0; int hi = getenv("TWIN_HI") ? atoi(getenv("TWIN_HI")) : 0;
+    static const int TR[2] = { 0, 3 }; char nm[40];
+    for (int a = 0; a < 2; a++) {
+        select_track(TR[a]); wait_ms(100);
+        if (hi) for (int i = 0; i < SP_N; i++) { float x = hi == 1 ? 1.0f : 0.0f; if (a && i == SP_E0) continue; base[trk][i] = S.trk[trk].patch.p[i] = x; }
+        for (int pg = 0; pg < PG_NPG; pg++) { if (pg == PG_PLAY) continue; sticky = pg; page = 0; t_input = time_ticks(); wait_ms(220); snprintf(nm, sizeof nm, "p%d-%02d", a, pg); shot(nm); }
+        sticky = PG_TRACKS; wait_ms(100);
+        static const int L[10] = { B_FX, B_SEL, B_ENV, B_LFO, B_EDIT, B_GLO, B_HOME, B_SAVE, B_ARP, B_SEQ };
+        for (int i = 0; i < 10; i++) { press(L[i]); wait_ms(500); snprintf(nm, sizeof nm, "l%d-%02d", a, i); shot(nm); release(L[i]); wait_ms(400); if (menu_on) { tap(B_HOME); wait_ms(200); } sticky = PG_TRACKS; vis_on = 0; }
+    }
+    hold(B_HOME, 900); for (int i = 0; i < 5; i++) { snprintf(nm, sizeof nm, "m-%d", i); shot(nm); turn(ENC_SELECT, i == 4 ? 0 : 1); wait_ms(250); }
 }
 /* 3.4.5: a project of 3.4.4 (no MIX_345 mark): a synth TRIMmed up by 31 dB and drums turned down to 15, to hear the
  * basses: brought back; saved and opened again: not a second time */
@@ -3232,6 +3309,9 @@ static const struct { const char *name; void (*fn)(void); } SC[] = {
     { "freetake", sc_freetake }, { "drums285", sc_drums285 }, { "savestutter", sc_savestutter }, { "savepat", sc_savepat }, { "oversave", sc_oversave }, { "recsave", sc_recsave }, { "sections", sc_sections },
     { "boot", sc_boot }, { "reboot", sc_reboot }, { "sounds", sc_sounds }, { "ukit", sc_ukit }, { "pages", sc_pages }, { "record", sc_record },
     { "powercut", sc_powercut }, { "aftercut", sc_after_cut }, { "sample", sc_sample }, { "editor", sc_editor },
+    { "mutes346", sc_mutes346 },
+    { "allpages", sc_allpages },
+    { "six347", sc_six347 },
     { "monkey", sc_monkey }, { "import", sc_import }, { "midi", sc_midi }, { "rescue", sc_rescue }, { "calib", sc_calib }, { "settings", sc_settings }, { "play", sc_play }, { "slice345", sc_slice345 }, { "slice345-back", sc_slice345_back }, { "levels", sc_levels }, { "mixui", sc_mixui }, { "fx", sc_fx }, { "editor2", sc_editor2 }, { "serve", sc_serve }, { "vis", sc_vis }, { "banksave", sc_banksave }, { "punch", sc_punch }, { "film", sc_film }, { "inst", sc_inst }, { "lowend", sc_lowend }, { "tour", sc_tour }, { "saveproj", sc_saveproj }, { "selwalk", sc_selwalk }, { "punchsnd", sc_punchsnd }, { "midiimp", sc_midiimp }, { "arpall", sc_arpall }, { "chordrec", sc_chordrec }, { "chordbtn", sc_chordbtn }, { "playlist", sc_playlist }, { "songeng", sc_songeng }, { "midi2", sc_midi2 }, { "savecrackle", sc_savecrackle }, { "pagecost", sc_pagecost }, { "punchbig", sc_punchbig }, { "film2", sc_film2 }, { "bigproj", sc_bigproj }, { "bigcut", sc_bigcut }, { "punch2", sc_punch2 }, { "crumb", sc_crumb }, { "core2", sc_core2 }, { "issues345", sc_issues345 }, { "mix345", sc_mix345 }, { "saveload", sc_saveload }, { "nan", sc_nan } };
 static void (*tw_sc)(void);
 static void *tw_script(void *arg)

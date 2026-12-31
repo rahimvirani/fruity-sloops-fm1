@@ -556,13 +556,18 @@ static void all_off(seq_t *s, int trk)
     for (int i = 0; i < 8; i++) k->rat[i].on = 0;
     if (k->lock_step >= 0) { k->lock_step = -1; if (s->locks) s->locks(s, trk, 0, 0); }
 }
+/* the queued pattern taken. (3.4.6, asked for on YouTube) another pattern: the track is heard again, as SLOOP 2.8.5's sections
+ * did, unless MUTE HOLD is on or a song plays (its lines have their own mutes); the same pattern again: as it is */
+uint8_t seq_mute_hold;
+__attribute__((noinline)) static int unmutes(const seq_t *s, const seq_track *k) { return k->next != SEQ_NONE && k->next != k->cur && !seq_mute_hold && !s->song_play; }
+__attribute__((noinline)) static void take_next(seq_t *s, seq_track *k) { if (unmutes(s, k)) k->mute = 0; k->cur = k->next; k->next = SEQ_NONE; }
 void seq_play(seq_t *s, int on)
 {
     for (int t = 0; t < SEQ_NTRK; t++) all_off(s, t);
     s->pos = 0; s->tick = 0; s->fill_bar = 0;
     for (int t = 0; t < SEQ_NTRK; t++) {
         seq_track *k = &s->t[t];
-        if (k->next != SEQ_NONE) { k->cur = k->next; k->next = SEQ_NONE; }
+        if (k->next != SEQ_NONE) take_next(s, k);
         k->origin = 0;
     }
     s->playing = on;
@@ -595,7 +600,7 @@ void seq_queue(seq_t *s, int trk, int pat)   /* (in RAM: the main loop's quick c
     }
     for (int t = 0; t < SEQ_NTRK; t++) {
         if (trk >= 0 && t != trk) continue;
-        if (!s->playing) { s->t[t].cur = (uint8_t)pat; s->t[t].next = SEQ_NONE; }
+        if (!s->playing) { s->t[t].next = (uint8_t)pat; take_next(s, &s->t[t]); }
         else s->t[t].next = s->t[t].cur == pat && !s->switch_now ? SEQ_NONE : (uint8_t)pat;
     }
 }
@@ -782,7 +787,7 @@ uint32_t seq_song_bar(const seq_t *s)
 static void song_capture(seq_t *s, uint32_t bar)                /* what plays from this bar, if it changed */
 {
     seq_song_ev e; e.bar = (uint16_t)(bar - s->song_start); e.mute = 0;
-    for (int t = 0; t < SEQ_NTRK; t++) { e.pat[t] = s->t[t].next != SEQ_NONE ? s->t[t].next : s->t[t].cur; if (s->t[t].mute) e.mute |= (uint8_t)(1u << t); }
+    for (int t = 0; t < SEQ_NTRK; t++) { e.pat[t] = s->t[t].next != SEQ_NONE ? s->t[t].next : s->t[t].cur; if (s->t[t].mute && !unmutes(s, &s->t[t])) e.mute |= (uint8_t)(1u << t); }
     if (s->song_n) {
         seq_song_ev *l = &s->song[s->song_n - 1];
         if (l->mute == e.mute && !memcmp(l->pat, e.pat, SEQ_NTRK)) return;
@@ -940,7 +945,7 @@ void seq_advance_by(seq_t *s, uint64_t inc)
                     /* (3.4.5) the same pattern again (a chain's 2 2): it starts again only if it is not at its start by
                      * itself (its loops go on being counted: the conditions 1 in 2, 2 in 4...) */
                     if (k->next != k->cur || (c - k->origin) % plen(k)) k->origin = c;
-                    k->cur = k->next; k->next = SEQ_NONE;
+                    take_next(s, k);
                     if (s->switched) s->switched(s, t);          /* (3.4.2, #24) its sound before its first notes */
                     x = c;
                     continue;

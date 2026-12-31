@@ -11,6 +11,8 @@ area, version, out = sys.argv[1], sys.argv[2], sys.argv[3]
 t = open("web/installer.tmpl.html").read()
 js = open("web/fwpkg.js").read()
 b = json.load(open("web/brand.json")); assert version == b["base"].split()[-1], "web/brand.json: the firmware is " + version
+assert '#define FRUITY "%s"' % b["version"] in open("fw/main.c").read(), "fw/main.c: FRUITY is not web/brand.json's version"
+assert '"%s"' % b["version"] in open("phone/www/version.js").read(), "phone/www/version.js: not web/brand.json's version"
 TEST = '<div role="alert" style="background:#ffc940;color:#1a1400;padding:12px 20px;text-align:center;font-weight:700">Test build, not a release. It has never run on a real FM-1. / Version de test, jamais essayée sur un vrai FM-1.</div>'
 t = t.replace("__TEST__", "" if b["released"] else TEST)
 for k in ("name", "site", "repo"): t = t.replace("__" + k.upper() + "__", b[k])

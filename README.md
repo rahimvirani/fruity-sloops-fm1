@@ -21,17 +21,19 @@ comes around it:
 2. **Arranging** a song by looking at it.
 3. **Getting music out**, as a finished song, or as stems and MIDI for a DAW.
 4. **Getting sounds in**, and keeping everything backed up.
+5. **Less to get lost in**, when you want it: a Simple mode.
 
-All four work today, on the emulator. The real FM-1 comes next.
+All five work today, on the emulator. The real FM-1 comes next.
 
 ## What is different from SLOOP 3
 
-Compared with SLOOP 3.4.5, the version we forked.
+Compared with SLOOP 3.4.7, the version we are built on. Its new features and fixes are all in here.
 
 ### On the FM-1
 
-| | SLOOP 3.4.5 | Fruity Sloops |
+| | SLOOP 3.4.7 | Fruity Sloops |
 |---|---|---|
+| **Simple mode** | Every page, always | A setting, off at first, that leaves each button its main page or two: 40 pages become 15. The Playlist, the mixer and the punch-in effects stay, and hidden pages keep their values |
 | **Chords** | Five chord types; five black keys alter them (major/minor, 7th, sus4, 9th, inversion) | The same five types, with CoralFlower's chord buttons in place of those black keys: 6th, 7th and 9th, major and minor, sus2, sus4 |
 | **Playing chords** | A black key counts while it is held | Also LOCK (a button stays on), HOLD (the chord rings on) and a second key layout |
 | **Inversions and bass** | Voice leading on or off, and one inversion | Automatic, 1st, 2nd or 3rd inversion, set and kept, and an optional bass note one or two octaves down |
@@ -71,6 +73,8 @@ only does what the FM-1 cannot do by itself.
 - **Packs it all for FL Studio** in one zip: the stems, their notes as MIDI, and the tempo with the steps to follow.
 - **Brings sounds in.** Record with the phone or choose a sound file, trim it, slice it on its hits, and put it in one of the
   FM-1's four sample slots. The library stays on the phone, and a project gets its own samples back when you open it.
+- **Tells you when to update.** If the app is newer than your FM-1's firmware, or older, it says so. It never uses the
+  internet.
 
 It runs on iPhone and on Android 10 or later, with the same features. [More about the app](phone/README.md)
 
@@ -102,6 +106,7 @@ The [full backlog](docs/BACKLOG.md) has every item, what was checked, and what i
 | | Status |
 |---|---|
 | **Firmware**: chords, Playlist, new look, meters, automatic fills, ghost hits | Done, on the emulator |
+| **Simple mode**; SLOOP 3.4.6 and 3.4.7 taken in | Done, on the emulator |
 | **App**: connect, back up, restore | Done, on the emulator |
 | **App**: song and stems to WAV | Done, on the emulator |
 | **App**: the whole song as MIDI; stems, MIDI and tempo in one zip for FL Studio | Done, on the emulator; not yet tried in FL Studio |
@@ -149,6 +154,7 @@ make app-test     # the phone app, both chips
 |---|---|
 | [`docs/GUIDE.md`](docs/GUIDE.md) | the guide: SLOOP 3's, with the chords and the Playlist added |
 | [`docs/BACKLOG.md`](docs/BACKLOG.md) | everything done and planned |
+| [`docs/UPDATING.md`](docs/UPDATING.md) | how new SLOOP versions come in, our version numbers, how users update |
 | [`docs/RELEASE.md`](docs/RELEASE.md) | what must be tested before a release, and how it is made |
 | `app/` | the screens, chords, projects and saving |
 | `engine/`, `seq/` | SLOOP's sound engines, effects and sequencer |
@@ -180,7 +186,7 @@ Please don't report this fork's problems to SLOOP or CoralFlower.
 
 ## Licence
 
-[GPL-3.0-only](LICENSE), as SLOOP 3 and CoralFlower are. Forked in December 2026 from SLOOP 3.4.5.
+[GPL-3.0-only](LICENSE), as SLOOP 3 and CoralFlower are. Forked in December 2026 from SLOOP 3.4.5, now built on 3.4.7.
 
 FL Studio is a trademark of Image-Line. The look here is inspired by it, but every drawing is our own, and no FL Studio
 logo, icon or artwork is used. M-VAVE and FM-1 are trademarks of their owners.

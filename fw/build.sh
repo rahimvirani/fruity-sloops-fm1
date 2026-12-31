@@ -23,8 +23,9 @@ done
 "$TC/clang" -mcpu=ac791n -c hal/fm1/cpu1_entry.S -o $O/o/cpu1_entry.o
 "$TC/clang" -mcpu=ac791n -c hal/fm1/irq.S -o $O/o/irq_s.o
 RT=$(dirname "$TC")/lib/clang/23/lib/pi32v2/libclang_rt.builtins.a
-# the firmware itself, linked for RAM as the RAM apps
-"$TC/ld.lld" -T fw/ram.ld --gc-sections -o $O/ram.elf $O/o/*.o "$RT"
+# the firmware itself, linked for RAM as the RAM apps (3.4.6: -O2, a text that ends another kept once: 888 bytes;
+# Fruity Sloops: --emit-relocs, for xipcheck to know an address from a number that looks like one; not in the images)
+"$TC/ld.lld" -O2 --emit-relocs -T fw/ram.ld --gc-sections -o $O/ram.elf $O/o/*.o "$RT"
 "$TC/llvm-objcopy" -O binary --only-section=.entry --only-section=.text --only-section=.data $O/ram.elf $O/ram.bin
 "$TC/llvm-objcopy" -O binary --only-section=.xtext $O/ram.elf $O/xcode.bin
 # the entry's own words (hal/fm1/ramapp_start.S) on a word: a word stored off it faults at the very start (3.0)

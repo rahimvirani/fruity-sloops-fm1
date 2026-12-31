@@ -114,8 +114,11 @@ let fails = 0; const check = (c, w) => { console.log((c ? 'ok   ' : 'FAIL ') + w
   await pg.evaluate(() => homeSet(43, 77)); await pg.waitForTimeout(400); check(await pg.evaluate(() => HOME.r[32 + 10 + 1] === 77), 'MIXER: DLY MIX set');
   await tab('settings'); await shot('settings');
   /* 3.3.6: REC when the track changes: STOP by default, KEEP from the editor, read back */
-  const rk = await pg.evaluate(async () => { await homeRead(); const c = SET.ctl.find(x => x.id === 49); const v0 = c.s.value; await homeSet(49, 1); const v1 = c.s.value; await homeSet(49, 0); return [v0, v1, c.s.value].join(','); });
-  check(rk === '0,1,0', 'SETTINGS: REC when the track changes: STOP, then KEEP, then STOP (' + rk + ')');
+  const rk = await pg.evaluate(async () => { await homeRead(); const c = SET.ctl.find(x => x.id === 49); const v0 = c.s.value; await homeSet(49, 0); const v1 = c.s.value; await homeSet(49, 1); return [v0, v1, c.s.value].join(','); });
+  check(rk === '1,0,1', 'SETTINGS: REC when the track changes: KEEP (the default), then STOP, then KEEP (' + rk + ')');
+  /* 3.4.7, issue #66: each track's MIDI channel */
+  const mc = await pg.evaluate(async () => { const g = t => SET.ctl.find(x => x.id === 50 + t).s.value; const a = SHOWN.map(g).join(); await homeSet(50, 9); await homeSet(53, 12); const b = SHOWN.map(g).join(); await homeSet(50, 1); await homeSet(53, 10); return a + '|' + b + '|' + SHOWN.map(g).join(); });
+  check(mc === '1,2,3,4,10|9,2,3,4,12|1,2,3,4,10', 'SETTINGS: each track\'s MIDI channel (' + mc + ')');
   const sel = await pg.$$('#tab_settings select'); check(sel.length >= 18, 'SETTINGS: the settings listed (' + sel.length + ')');
   await pg.evaluate(() => homeSet(4, 1)); await pg.waitForTimeout(300); check(await pg.evaluate(() => HOME.r[4] === 1), 'SETTINGS: SPEAKER on'); await pg.evaluate(() => homeSet(4, 0));
   /* LIBRARY, KITS */

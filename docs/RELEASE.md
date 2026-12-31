@@ -30,6 +30,7 @@ ROM, and how a real UC25HQ80 behaves.
 - [ ] Sound on all five tracks, no crackles; HOME's CPU, PEAK and LATE with a full song and effects
 - [ ] USB unplugged while playing: no drop-outs
 - [ ] Every button, knob, key and light; the screen's colours and speed
+- [ ] Simple mode on, off, and still on after a power-off
 - [ ] Chords, with LOCK and HOLD; the Playlist, with undo; drum grid; piano roll; mixer
 - [ ] Save, power off, power on: all there. Pull the power while it saves: the last save is there
 - [ ] OCT- at power-on: RESCUE
@@ -54,15 +55,16 @@ ROM, and how a real UC25HQ80 behaves.
 
 ## 3. Make the release
 
-1. `web/brand.json`: the version, and `"released": true`. The yellow "test build" bar goes away.
-2. The README and `docs/GUIDE.md`: the "In development" and "Not released yet" boxes out, the install and editor links in.
-3. Build everything: `sh fw/build.sh`. It runs the installer's and the editor's tests too.
-4. All of GitHub's checks green on `main`: tests, iPhone app, Android app.
-5. A **pre-release** on GitHub, tag `v1.0-beta.1`, with `installer-fm1.html`, `fw.area`, `editor.html`, the signed Android
+1. Is there a newer SLOOP 3? If so, take it in first ([UPDATING.md](UPDATING.md)).
+2. `web/brand.json`: the version (also in `fw/main.c` and `phone/www/version.js`, the build checks), and `"released": true`. The yellow "test build" bar goes away.
+3. The README and `docs/GUIDE.md`: the "In development" and "Not released yet" boxes out, the install and editor links in.
+4. Build everything: `sh fw/build.sh`. It runs the installer's and the editor's tests too.
+5. All of GitHub's checks green on `main`: tests, iPhone app, Android app.
+6. A **pre-release** on GitHub, tag `v1.0-beta.1`, with `installer-fm1.html`, `fw.area`, `editor.html`, the signed Android
    APK and their SHA-256 sums. Notes: below.
-6. Settings > Pages > Source: **GitHub Actions**, not "Deploy from a branch": the pages are built, not kept in the repository.
-7. Actions > **Web site** > Run workflow. It refuses while `released` is false.
-8. Open the three pages on another computer, and install from the public page once.
+7. Settings > Pages > Source: **GitHub Actions**, not "Deploy from a branch": the pages are built, not kept in the repository.
+8. Actions > **Web site** > Run workflow. It refuses while `released` is false.
+9. Open the three pages on another computer, and install from the public page once.
 
 The Android APK needs a signing key that is kept for good: an update signed with another key does not install. Make it
 once, keep it in two places, and never put it in this repository:
@@ -79,12 +81,13 @@ submitted there. It still lacks `sounds` and `verify`.
 
 > **Fruity Sloops 1.0 beta 1**
 >
-> A fork of SLOOP 3.4.5 for the M-VAVE FM-1. This is a beta: back up your FM-1 first, and don't rely on it on stage.
+> A fork of SLOOP 3, built on its version 3.4.7, for the M-VAVE FM-1. This is a beta: back up your FM-1 first, and don't rely on it on stage.
 >
 > **On the FM-1**
 > - Chord buttons, after CoralFlower: 6th, 7th, 9th, sus2 and sus4, with LOCK, HOLD, inversions and a bass note
 > - A Playlist in place of the song list: insert, split, duplicate, delete and switch off clips, with undo
 > - Redrawn screens: drum grid, piano roll, mixer with meters. SLOOP's colour themes are still there
+> - Simple mode, off at first: each button keeps its main page or two
 > - Automatic fills, ghost hits, and your samples can be read back
 >
 > **With a phone** (iPhone and Android)
