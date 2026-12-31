@@ -108,6 +108,7 @@ The [full backlog](docs/BACKLOG.md) has every item, what was checked, and what i
 | **App**: connect, back up, restore | Done, on the emulator |
 | **App**: song and stems to WAV | Done, on the emulator |
 | **App**: the whole song as MIDI; stems, MIDI and tempo in one zip for FL Studio | Done, on the emulator; not yet tried in FL Studio |
+| **App**: a project FL Studio Mobile opens, with the stems in place | Planned |
 | **App**: record, import, trim and slice samples; a sample library; swapping the FM-1's 4 sample slots | Done, on the emulator |
 | **iPhone app** | Done, in the iPhone simulator; to test on a real iPhone with a real FM-1 |
 | **Android app**, with the same features | Done, on the Android emulator (12 and 16); to test on a real phone with a real FM-1 |
