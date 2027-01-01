@@ -42,7 +42,7 @@ ROM, and how a real UC25HQ80 behaves.
 
 **The phone apps, with the real FM-1**
 
-- [ ] iPhone: connects, backs up, opens an older backup, all four exports, record and send a sample
+- [ ] iPhone: connects, backs up, opens an older backup, all five exports, record and send a sample
 - [ ] Android: the same
 - [ ] A WAV export beside a recording of the FM-1's USB audio
 - [ ] The FL Studio zip opened in FL Studio
@@ -68,7 +68,8 @@ ROM, and how a real UC25HQ80 behaves.
 4. Build everything: `sh fw/build.sh`. It runs the installer's and the editor's tests too.
 5. All of GitHub's checks green on `main`: tests, iPhone app, Android app.
 6. A release on GitHub, its tag the number (`v12`), marked **pre-release** when it is for the testers, with `installer-fm1.html`, `fw.area`, `editor.html`, the signed Android
-   APK and their SHA-256 sums. Notes: below.
+   APK and their SHA-256 sums. Notes: `python3 tools/bump.py --notes 12 7` prints them all since version 7, the last one
+   released (0 for the first release). The first one starts with the summary below.
 7. Settings > Pages > Source: **GitHub Actions**, not "Deploy from a branch": the pages are built, not kept in the repository.
 8. Actions > **Web site** > Run workflow. It refuses while `released` is false.
 9. Open the three pages on another computer, and install from the public page once.
@@ -84,7 +85,9 @@ cd phone/android && FS_KEYSTORE=~/fruity.jks FS_KEYSTORE_PASSWORD=... ./gradlew 
 `fmhub.json` is the card for [The Firmware Hub](https://thefirmwarehub.com). It does nothing until the firmware is
 submitted there. It still lacks `sounds` and `verify`.
 
-## 4. The first release's notes (draft)
+## 4. The first release's summary (draft)
+
+It goes above the notes from [CHANGELOG.md](../CHANGELOG.md).
 
 > **Fruity Sloops** *(number)*
 >

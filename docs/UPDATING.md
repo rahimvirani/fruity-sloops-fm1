@@ -33,11 +33,14 @@ SLOOP 3 is alive, and its fixes should reach our users too. The version we are b
 
 - We always name the SLOOP version it is built on with it: "Fruity Sloops 12, based on SLOOP 3.4.7". SLOOP's number alone on
   ours would look like SLOOP's own release, and leave our fixes without one.
-- The number does not say how big a change is: the release's notes do. They begin with a warning if old projects no longer
+- The number does not say how big a change is: [its notes](../CHANGELOG.md) do. They begin with a warning if old projects no longer
   open, or if what a SLOOP user knows by hand has moved.
-- **Before a merge to `main`:** `python3 tools/bump.py`, then build. It writes the number in `web/brand.json`, `fw/main.c`,
+- **Every version has its release notes**, in [CHANGELOG.md](../CHANGELOG.md). Each change writes its own line under "Next",
+  as it is made: New, Fixed or Taken out, in words for the people who use it.
+- **Before a merge to `main`:** `python3 tools/bump.py`, then build. It makes "Next" that version's notes, and stops if
+  nothing is there. A change made after it goes under the new version. It writes the number in `web/brand.json`, `fw/main.c`,
   `phone/www/version.js`, and the Android and Xcode projects. The build and `make app-test` stop if they differ, and
-  GitHub's check on `main` fails if a merge came without it.
+  GitHub's check on `main` fails if a merge came without it or without its notes.
 - **A serious fix does not wait.** When SLOOP (or we) fix lost projects, a crash or an FM-1 that does not start, it is
   released as soon as it has passed every test, without waiting for other work.
 - The FM-1 shows it in the menu: HOME held, SYSTEM, KNOB 4, with SLOOP's beside it. It also gives it over USB, after

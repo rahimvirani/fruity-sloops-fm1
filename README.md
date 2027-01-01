@@ -154,6 +154,7 @@ make app-test     # the phone app, both chips
 | Path | What |
 |---|---|
 | [`docs/GUIDE.md`](docs/GUIDE.md) | the guide: SLOOP 3's, with the chords and the Playlist added |
+| [`CHANGELOG.md`](CHANGELOG.md) | the release notes: what each version adds and fixes |
 | [`docs/BACKLOG.md`](docs/BACKLOG.md) | everything done and planned |
 | [`docs/UPDATING.md`](docs/UPDATING.md) | how new SLOOP versions come in, our version numbers, how users update |
 | [`docs/RELEASE.md`](docs/RELEASE.md) | what must be tested before a release, and how it is made |

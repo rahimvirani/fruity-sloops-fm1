@@ -5,6 +5,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Every version has its release notes (CHANGELOG.md)
+        run: python3 tools/bump.py --check
       - name: One version up from what main was (tools/bump.py)
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env: { WAS: "${{ github.event.before }}" }
