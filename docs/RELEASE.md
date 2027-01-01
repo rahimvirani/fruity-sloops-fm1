@@ -100,6 +100,7 @@ submitted there. It still lacks `sounds` and `verify`.
 > **With a phone** (iPhone and Android)
 > - Backs up your projects and sounds by itself
 > - Exports the song or its stems as WAV, the notes as MIDI, or a zip for FL Studio
+> - Makes a project for FL Studio Mobile, the tempo set and each stem on its track *(only if it opened there: see the test list)*
 > - Records, trims and slices samples, and puts them on the FM-1
 >
 > **Taken out:** the built-in BREAK loop and its three sounds. A track that used them stays silent until you choose a sample.
