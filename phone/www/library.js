@@ -78,7 +78,7 @@ export class Library {
   async add(d, { name = null, at = new Date(), sounds = null } = {}) {
     const p = readProject(d), old = await this.find(p.digest), known = hex(p.digest); if (old) { if (sounds && !this.memo.names[known]) { this.memo.names[known] = sounds; await this.keep(); } return { ...old, p, fresh: false }; }
     const to = name === null ? (await this.whose(p))?.name || this.free("Song " + (this.songs.length + 1)) : this.free(cleanName(name) || "Song");
-    const newest = this.song(to)?.versions[0].at; if (newest && at <= newest && newest - at < 6e4) at = new Date(+newest + 1000);   /* (two within a second: in their order) */
+    const newest = this.song(to)?.versions[0].at; if (newest && at - newest < 1000 && newest - at < 6e4) at = new Date(+newest + 1000);   /* (two within a second: in their order) */
     const path = "Projects/" + to + "/" + stamp(at) + " " + hex(p.digest) + ".s3p";
     await this.store.write(path, d); if (sounds) { this.memo.names[known] = sounds; await this.keep(); }       /* (kept first: load() reads the memo again) */
     await this.load(); return { ...await this.find(p.digest), p, fresh: true };
@@ -118,7 +118,7 @@ export class Library {
   async remove(l) { for (const v of l) { await this.store.remove(v.path); this.seen.delete(v.path); } await this.load(); if (this.memo.on && !this.song(this.memo.on)) { this.memo.on = null; await this.keep(); } }
   async addSet(parts, at = new Date()) {
     const d = pack(parts), crc = crc32(d), old = this.sets.find(s => s.digest === crc); if (old) return { v: old, fresh: false };
-    const newest = this.sets[0]?.at; if (newest && at <= newest && newest - at < 6e4) at = new Date(+newest + 1000);
+    const newest = this.sets[0]?.at; if (newest && at - newest < 1000 && newest - at < 6e4) at = new Date(+newest + 1000);
     await this.store.write("Sounds/" + stamp(at) + " " + hex(crc) + ".s3b", d); await this.load(); return { v: this.sets.find(s => s.digest === crc), fresh: true };
   }
   /* a file from elsewhere: a project (.s3p), or a backup of SLOOP's editor or ours (.s3b). What came in, in words */
