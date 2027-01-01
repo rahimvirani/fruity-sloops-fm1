@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Fruity Sloops: a project of the library as files: the whole song or each track as WAV, its notes as MIDI, or all for FL Studio.
+// Fruity Sloops: a project of the library as files: the whole song or each track as WAV, its notes as MIDI, or all for FL Studio,
+// on a computer or on a phone (FL Studio Mobile).
 import { TRACKS } from "./fm1.js";
 import { unpack, FMS, KITS } from "./library.js";
 import { midiFile, flSteps } from "./midifile.js";
+import { flm, plain } from "./flm.js";
 import { facts, notes, render, level, even, wavHead, ALL, TEXTURE, RATE } from "./render.js";
 import { crc32, w16, w32 } from "./midi.js";
 const MOST = 700e6;                                       /* bytes at once: more, and a phone stops the app */
@@ -55,6 +57,16 @@ export async function makeFL(lib, v, a, { part = () => {}, loops = 4, ...o }) {
   const r = await make(lib, v, a, { ...o, loops, part: x => part(x * .9) }), m = await midi(lib, v, { ...o, loops, tracks: o.stems }), bars = a.bars || a.ticks * loops / 1536;
   const read = { name: "READ ME.txt", blob: new Blob([flSteps({ name: o.name, bpm: a.bpm, bars: bars % 1 ? 0 : bars, midi: m?.name, down: r.down })], { type: "text/plain" }) };
   return { ...r, files: [{ name: o.name + " " + a.bpm + " BPM.zip", blob: await zip([...r.files, ...(m ? [m] : []), read], x => part(.9 + x * .1)) }] };
+}
+/* a project FL Studio Mobile opens: a zip with it and the stems, and the notes beside it. A WAV there starts again when its clip goes on
+ * longer, in lengths of whole beats: silence makes each a whole number of bars */
+const HUE = [1, .785, .411, .077, .342, .6];                /* (the tracks' colours here, as near as its own come) */
+export async function makeFLM(lib, v, a, { part = () => {}, loops = 4, ...o }) {
+  const r = await make(lib, v, a, { ...o, loops, part: x => part(x * .9) }), title = plain(o.name), m = await midi(lib, v, { ...o, name: title, loops, tracks: o.stems }), bar = 240 / a.bpm * RATE, order = inOrder(o.stems);
+  const stems = order.map((t, i) => { const name = plain(stemName(t, o.names), "Track " + (i + 1)), blob = r.files[i].blob, n = blob.size - 44, bars = Math.max(1, Math.ceil(n / 6 / bar - 1e-6)), all = Math.max(n, 6 * Math.round(bars * bar));
+    return { name, bars, hue: HUE[t === TEXTURE ? 5 : TRACKS.indexOf(t)], path: "My Samples/" + title + "/" + name + ".wav", blob: new Blob([wavHead(all), blob.slice(44), new Uint8Array(all - n)], { type: "audio/wav" }) }; });
+  const song = { name: title + ".flm", blob: new Blob([flm({ title, bpm: a.bpm, stems })]) };
+  return { ...r, files: [{ name: title + ".zip", blob: await zip([song, ...stems.map(s => ({ name: s.path, blob: s.blob }))], x => part(.9 + x * .1)) }, ...(m ? [m] : [])] };
 }
 /* a file's CRC, a piece at a time: the page goes on meanwhile */
 async function crcOf(b, part) { let c = 0; for (let o = 0; o < b.size; o += 1 << 20) { c = crc32(new Uint8Array(await b.slice(o, o + (1 << 20)).arrayBuffer()), c); part(Math.min(1, (o + (1 << 20)) / b.size)); } return c; }

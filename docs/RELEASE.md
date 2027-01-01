@@ -46,6 +46,8 @@ ROM, and how a real UC25HQ80 behaves.
 - [ ] Android: the same
 - [ ] A WAV export beside a recording of the FM-1's USB audio
 - [ ] The FL Studio zip opened in FL Studio
+- [ ] The FL Studio Mobile zip imported in FL Studio Mobile: it opens, the tempo is right, every stem on its track from bar 1, all
+      in time to the end; then take "not yet tried" off the app (`phone/www/app.js`) and the README
 
 **Both chips** need the whole list. One person rarely has both: ask for a tester with the other one, who has a backup.
 

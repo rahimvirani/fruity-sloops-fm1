@@ -8,7 +8,7 @@ import { isSound } from "./record.js";
 import { TRACKS } from "./fm1.js";
 import { openStore } from "./store.js";
 import { canMIDI, allowed, watch } from "./ports.js";
-import { about, make, makeMidi, makeFL, zip, size, stemName, inOrder } from "./export.js";
+import { about, make, makeMidi, makeFL, makeFLM, zip, size, stemName, inOrder } from "./export.js";
 import { advice } from "./version.js";
 import "./native.js";
 const COL = ["#5aa9ff", "#4fdc82", "#ffd84a", "#ff87dd", "#ff9d3d"], NS = "http://www.w3.org/2000/svg", GAP = 60000, LOOK = 10000;
@@ -149,21 +149,24 @@ export async function mount(root, { share = true, look = LOOK, gap = GAP } = {})
     const s = lib.song(S.exp?.name) || lib.song(S.keeper?.on?.name) || lib.songs[0], out = [el("div", { class: "head" }, el("h2", {}, "Export"))];
     if (!s) return [...out, el("p", { class: "dim", style: "padding:4px" }, "Nothing to export yet. Projects appear when you plug in your FM-1, or when you add a project file.")];
     const v = s.versions.find(x => x.path === S.exp?.path) || s.versions[0], L = await lib.look(v), A = L.p ? await known(v) : { bad: L.bad }, names = lib.names(v), mine = A.bad ? [] : lib.plays(v.digest, A.slots, S.keeper?.slots), lost = mine.filter(p => p.lost);
-    const l = A.bad ? [] : inOrder(A.stems), on = l.filter(t => !S.off.has(t)), fl = S.what === "fl", stems = fl || S.what === "stems", mid = S.what === "midi", n = stems ? on.length : 1, far = A.bars ? 1 : S.loops;
+    const l = A.bad ? [] : inOrder(A.stems), on = l.filter(t => !S.off.has(t)), fl = S.what === "fl", mob = fl && S.where === "phone", stems = fl || S.what === "stems", mid = S.what === "midi", n = stems ? on.length : 1, far = A.bars ? 1 : S.loops;
     out.push(el("section", { class: "card" }, el("div", { class: "bar" },
       el("select", { "aria-label": "Project", disabled: !!S.busy, onchange: e => { S.exp = { name: e.target.value }; S.off.clear(); draw(); } }, lib.songs.map(x => el("option", { value: x.name, selected: x === s }, x.name))), bpm(L.p)),
       el("p", { class: "dim" }, (v === s.versions[0] ? "Latest backup, " : "Backup of ") + when(v.at).replace(/^[TY]/, c => c.toLowerCase())), L.p && rack(L.p, names),
       A.bad ? el("p", { class: "warn" }, A.bad) : !l.length ? el("p", { class: "warn" }, "There are no notes to play in this project.") : [
         pick("What to export", [["song", "Song"], ["stems", "Stems"], ["midi", "MIDI"], ["fl", "FL Studio"]], S.what, k => { S.what = k; }),
-        mid && el("p", { class: "dim" }, "Every note of the song, a MIDI track for each of the FM-1's, to play with other instruments."), fl && el("p", { class: "dim" }, "One zip: the stems, their notes as MIDI, and the tempo with what to do in FL Studio."),
+        mid && el("p", { class: "dim" }, "Every note of the song, a MIDI track for each of the FM-1's, to play with other instruments."), 
+        fl && pick("Which FL Studio", [["pc", "On a computer"], ["phone", "FL Studio Mobile"]], S.where || "pc", k => { S.where = k; }),
+        mob && el("p", { class: "dim" }, "A project with the tempo set and each stem on its own track. Save the zip to Files, then in FL Studio Mobile tap Import and choose it. The notes come as a MIDI file beside it. This is new and not yet tried in FL Studio Mobile."),
+        fl && !mob && el("p", { class: "dim" }, "One zip: the stems, their notes as MIDI, and the tempo with what to do in FL Studio."),
         !A.bars && el("div", {}, el("p", { class: "dim", style: "margin-bottom:8px" }, "It has no song on the Playlist, so its patterns are looped. How many times?"), pick("Times", [1, 2, 4, 8].map(k => [k, String(k)]), S.loops, k => { S.loops = k; })),
         stems && el("div", { class: "stems", role: "group", "aria-label": "Tracks to export" }, l.map(t => el("button", { role: "checkbox", "aria-checked": String(!S.off.has(t)), disabled: !!S.busy, style: "--c:" + (COL[TRACKS.indexOf(t)] || "#c9d2d8"), onclick: () => { S.off.has(t) ? S.off.delete(t) : S.off.add(t); draw(); } }, el("i"), stemName(t, names)))),
         stems && A.dust && el("p", { class: "dim" }, "DUST works on the whole mix, so it is not in the stems."),
         !mid && lost.map(p => el("p", { class: "warn" }, p.lost)),
         !mid && A.lost && el("p", { class: "warn" }, "It plays an FM patch of yours that is not backed up here. Connect the FM-1 first, or it will sound different."),
-        el("button", { class: "pri big", disabled: !!S.busy || !n || (!mid && lost.length > 0), onclick: () => work("Making the " + (fl ? "zip" : mid ? "MIDI file" : stems ? "stems" : "song"), async b => {
-          const r = await (fl ? makeFL : mid ? makeMidi : make)(lib, v, A, { name: s.name, stems: stems ? on : null, loops: S.loops, plays: mine, names, part: b }); hush(); S.made = await keep(s.name + (fl ? " for FL Studio" : mid ? " MIDI" : stems ? " stems" : ""), r); return r;
-        }, r => (r.files.length > 1 ? r.files.length + " stems are ready" : "The " + (fl ? "zip" : mid ? "MIDI file" : stems ? "stem" : "song") + " is ready") + (r.down > .1 ? ", all " + r.down.toFixed(1) + " dB lower so none clips" : "")) }, fl ? "Make the zip" : mid ? "Make the MIDI file" : stems ? "Make " + many(n, "stem") : "Make the WAV"),
+        el("button", { class: "pri big", disabled: !!S.busy || !n || (!mid && lost.length > 0), onclick: () => work("Making the " + (mob ? "project" : fl ? "zip" : mid ? "MIDI file" : stems ? "stems" : "song"), async b => {
+          const r = await (mob ? makeFLM : fl ? makeFL : mid ? makeMidi : make)(lib, v, A, { name: s.name, stems: stems ? on : null, loops: S.loops, plays: mine, names, part: b }); hush(); S.made = await keep(s.name + (mob ? " for FL Studio Mobile" : fl ? " for FL Studio" : mid ? " MIDI" : stems ? " stems" : ""), r); return r;
+        }, r => (mob ? "The project is ready" : r.files.length > 1 ? r.files.length + " stems are ready" : "The " + (fl ? "zip" : mid ? "MIDI file" : stems ? "stem" : "song") + " is ready") + (r.down > .1 ? ", all " + r.down.toFixed(1) + " dB lower so none clips" : "")) }, mob ? "Make the project" : fl ? "Make the zip" : mid ? "Make the MIDI file" : stems ? "Make " + many(n, "stem") : "Make the WAV"),
         el("p", { class: "dim" }, mid ? clock(A.seconds * far) + " at " + A.bpm + " BPM" : clock(A.seconds * far) + " and the echo's end, 44.1 kHz, 24-bit, about " + mega(size(A, n, S.loops)))]));
     for (const m of [S.made, ...await onDisk()].filter(Boolean)) out.push(el("section", { class: "card", "aria-label": m.name }, el("div", { class: "bar" }, el("div", {}, el("h2", {}, m.name), !m.path && el("p", { class: "dim" }, "Kept until this page closes")), m.path && el("button", { class: "red", disabled: !!S.busy, onclick: async () => { if (await ask("Delete " + m.name + "?", "It goes from this phone. The project stays.", "Delete", { red: true })) work("Deleting", async () => { hush(); for (const f of m.files) await store.remove(f.path); }, "Deleted"); } }, "Delete")),
       el("ul", { class: "wavs" }, m.files.map(f => { const id = m.name + "/" + f.name, going = S.playing?.id === id; return el("li", {}, /\.wav$/i.test(f.name) && el("button", { "aria-label": (going ? "Stop " : "Play ") + f.name, onclick: () => going ? (hush(), draw()) : listen(id, f) }, icon(going ? "stop" : "play", 20)), el("span", {}, f.name)); })),

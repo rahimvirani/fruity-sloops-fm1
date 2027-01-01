@@ -53,6 +53,7 @@ and samples for a new phone, not the WAV files: those can be made again.
     Samples/NAME 1a2b3c4d.fsmp                        a sample, as the FM-1 keeps it in a slot
     Export/NAME/NAME.wav, Export/NAME stems/...       the WAV files you made
     Export/NAME MIDI/..., Export/NAME for FL Studio/  the MIDI file, and the zip of stems, MIDI and tempo
+    Export/NAME for FL Studio Mobile/  a zip with its project and the stems, and the MIDI file
 
 The files are all there is: one renamed or added in the Files app shows up in the app. Samples are
 read back from Fruity Sloops only: SLOOP 3's own firmware cannot send them.

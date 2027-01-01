@@ -23,6 +23,7 @@ jobs:
           xcrun simctl io "$id" screenshot app.png; find "$docs" -type f; cat "$docs/Export/took.txt"
           node tools/dev/wav.mjs tools/dev/song.s3p song.wav; cmp song.wav "$docs/Export/Acid night/Acid night.wav"
           unzip -t "$docs/Export/Acid night for FL Studio/"*.zip; ls -l "$docs/Export/Acid night MIDI/"*.mid
+          unzip -t "$docs/Export/Acid night for FL Studio Mobile/Acid night.zip"
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: app, path: app.png }

@@ -85,6 +85,7 @@ render:
 	sh tools/dev/render.sh
 app-test:
 	node tools/dev/version-test.mjs
+	node tools/dev/flm-test.mjs
 	node tools/dev/ports-test.mjs
 	node tools/dev/app-test.mjs
 	node tools/dev/app-web-test.cjs

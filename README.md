@@ -69,6 +69,8 @@ only does what the FM-1 cannot do by itself.
 - **Writes the song as MIDI**, every note on its exact tick, with the fills, chance hits, repeats and swing the FM-1 plays.
   We compared it with what the emulated FM-1 sends from its own MIDI output: the same notes, on both chip versions.
 - **Packs it all for FL Studio** in one zip: the stems, their notes as MIDI, and the tempo with the steps to follow.
+- **Makes an FL Studio Mobile project**: the tempo set and each stem on its own track, ready for vocals and mixing. Not yet
+  tried in FL Studio Mobile itself.
 - **Brings sounds in.** Record with the phone or choose a sound file, trim it, slice it on its hits, and put it in one of the
   FM-1's four sample slots. The library stays on the phone, and a project gets its own samples back when you open it.
 - **Tells you when to update.** If the app is newer than your FM-1's firmware, or older, it says so. It never uses the
@@ -108,7 +110,7 @@ The [full backlog](docs/BACKLOG.md) has every item, what was checked, and what i
 | **App**: connect, back up, restore | Done, on the emulator |
 | **App**: song and stems to WAV | Done, on the emulator |
 | **App**: the whole song as MIDI; stems, MIDI and tempo in one zip for FL Studio | Done, on the emulator; not yet tried in FL Studio |
-| **App**: a project FL Studio Mobile opens, with the stems in place | Planned |
+| **App**: a project for FL Studio Mobile, the tempo set and the stems in place | Done, checked in [Honeydew](https://github.com/daijro/honeydew); not yet tried in FL Studio Mobile |
 | **App**: record, import, trim and slice samples; a sample library; swapping the FM-1's 4 sample slots | Done, on the emulator |
 | **iPhone app** | Done, in the iPhone simulator; to test on a real iPhone with a real FM-1 |
 | **Android app**, with the same features | Done, on the Android emulator (12 and 16); to test on a real phone with a real FM-1 |
@@ -176,6 +178,8 @@ Files changed from SLOOP 3 say so.
   without the hardware.
 - **[m-bootloader](https://github.com/jvitkauskas/m-bootloader)**, **[M-Flasher](https://github.com/jvitkauskas/m-flasher)**
   and the **[pi32v2 compiler](https://github.com/jvitkauskas/pi32v2-llvm)** by Julius Vitkauskas (MIT).
+- **[Honeydew](https://github.com/daijro/honeydew)** by daijro and its contributors (GPL-3.0-or-later): how a project for
+  FL Studio Mobile is written (`phone/www/flm.js`).
 - The factory samples are CC0 recordings from VCSL and VSCO-2 Community Edition (Versilian Studios / Sam Gossner) and the
   Sonic Pi sample set ([details](assets/CREDITS-SAMPLES.txt)).
 - The screen's font is made from [Inter](https://github.com/rsms/inter), under the
